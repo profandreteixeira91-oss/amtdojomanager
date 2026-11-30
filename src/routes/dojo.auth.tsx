@@ -282,7 +282,17 @@ function DojoAuthPage() {
       return toast.error("Falha ao entrar", { description: translateAuthError(error.message) });
     }
     // Hardening: Contas de aluno não podem acessar o Dojo Manager sob nenhuma circunstância.
-    if (signInData.user) {
+    // Dono/equipe ativo entra mesmo que algum aluno do próprio dojo use o mesmo e-mail
+    // (a RLS mostra ao dono as fichas dos seus alunos).
+    const { data: activeDojoUser } = signInData.user
+      ? await supabase
+          .from("dojo_users")
+          .select("id")
+          .eq("auth_user_id", signInData.user.id)
+          .eq("status", "active")
+          .maybeSingle()
+      : { data: null };
+    if (signInData.user && !activeDojoUser) {
       const { data: studentRows } = await supabase
         .from("dojo_students")
         .select("id")

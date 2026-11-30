@@ -87,6 +87,14 @@ export const activateStudentAccount = createServerFn({ method: "POST" })
       throw new Error("Este e-mail já criou uma senha. Faça login normalmente.");
     }
 
+    // Conta de dono/equipe nunca é vinculada a uma ficha de aluno.
+    const { isManagementEmail } = await import("@/lib/dojo/management-email.server");
+    if (await isManagementEmail(data.email)) {
+      throw new Error(
+        "Este e-mail é de uma conta de gestão do Dojo Manager. Peça à academia para cadastrar outro e-mail na sua ficha.",
+      );
+    }
+
     const primary = eligible[0];
 
     // Cria (ou reaproveita) o usuário no Auth. E-mail é único no Supabase Auth.

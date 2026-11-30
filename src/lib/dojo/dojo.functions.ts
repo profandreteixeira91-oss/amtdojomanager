@@ -491,6 +491,18 @@ export const saveDojoStudent = createServerFn({ method: "POST" })
     if (payload.lgpd_consent === true) payload.lgpd_consent_date = now;
     if (payload.terms_accepted === true) payload.terms_accepted_date = now;
     Object.keys(payload).forEach(k => payload[k] === undefined && delete payload[k]);
+    if (payload.email) {
+      payload.email = String(payload.email).trim().toLowerCase();
+      let emailChanged = true;
+      if (id) {
+        const { data: current } = await context.supabase.from("dojo_students").select("email").eq("id", id).maybeSingle();
+        emailChanged = ((current as any)?.email ?? "").trim().toLowerCase() !== payload.email;
+      }
+      if (emailChanged) {
+        const { isManagementEmail, MANAGEMENT_EMAIL_MESSAGE } = await import("@/lib/dojo/management-email.server");
+        if (await isManagementEmail(payload.email)) throw new Error(MANAGEMENT_EMAIL_MESSAGE);
+      }
+    }
     if (id) {
       // Mudança de situação (ativo/trancado/inativo) mexe nas cobranças.
       let prevStatus: string | null = null;
