@@ -83,40 +83,56 @@ import { attachPushRotationListener, subscriptionToPayload, syncPushSubscription
 import { getOwnerPushPublicKey, subscribeOwnerPush } from "@/lib/dojo/owner-push.functions";
 
 
+import { getVerifiedUser } from "@/lib/auth/verified-user";
+
+const ACCESS_CHECK_MS = 5 * 60_000;
+type PanelAccess = "owner" | "student" | "staff";
+let accessCache: { userId: string; access: PanelAccess; at: number } | null = null;
+
+/**
+ * Quem pode ficar no painel do dono:
+ *  - contas de aluno (dojo_students.user_id) vão para o App do Aluno;
+ *  - contas de equipe (dojo_staff_accounts) vão para o Portal da Equipe, mesmo digitando a URL do painel.
+ * O resultado fica guardado por 5 minutos por usuário; se a consulta falhar, não guarda e libera como antes.
+ */
+async function panelAccessOf(userId: string): Promise<PanelAccess> {
+  if (
+    accessCache &&
+    accessCache.userId === userId &&
+    Date.now() - accessCache.at < ACCESS_CHECK_MS
+  ) {
+    return accessCache.access;
+  }
+  const [students, staff] = await Promise.all([
+    supabase.from("dojo_students").select("id").eq("user_id", userId).limit(1),
+    supabase.from("dojo_staff_accounts").select("id").eq("auth_user_id", userId).limit(1),
+  ]);
+  const access: PanelAccess = students.data?.length
+    ? "student"
+    : staff.data?.length
+      ? "staff"
+      : "owner";
+  if (!students.error && !staff.error) accessCache = { userId, access, at: Date.now() };
+  return access;
+}
 
 export const Route = createFileRoute("/dojo/app")({
   head: () => ({ meta: [{ title: "Painel — AMT Dojo Manager" }] }),
   ssr: false,
+  // Roda a cada clique no menu: a sessão é lida localmente e as conferências no servidor ficam guardadas por
+  // alguns minutos (getVerifiedUser e panelAccessOf), para a troca de página não esperar a rede toda vez.
   beforeLoad: async ({ location }) => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    const user = await getVerifiedUser();
+    if (!user) {
       // Sessão salva que o servidor recusa (conta excluída, token revogado):
       // limpa antes de ir ao login, senão o login a reaproveita e devolve para cá.
       await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       throw redirect({ to: "/dojo/auth", search: { redirect: location.href } });
     }
-    // Bloqueia contas de aluno: e-mails vinculados a dojo_students só
-    // podem acessar o App do Aluno, nunca o painel do Dojo Manager.
-    const { data: studentRows } = await supabase
-      .from("dojo_students")
-      .select("id")
-      .eq("user_id", data.user.id)
-      .limit(1);
-    if (studentRows && studentRows.length > 0) {
-      throw redirect({ to: "/app" });
-    }
-    // Bloqueia contas de equipe (professores): o login da equipe tem base e
-    // portal próprios. Mesmo digitando a URL do painel do dono, a conta é
-    // devolvida ao Portal da Equipe.
-    const { data: staffRows } = await supabase
-      .from("dojo_staff_accounts")
-      .select("id")
-      .eq("auth_user_id", data.user.id)
-      .limit(1);
-    if (staffRows && staffRows.length > 0) {
-      throw redirect({ to: "/dojo/staff" });
-    }
-    return { user: data.user };
+    const access = await panelAccessOf(user.id);
+    if (access === "student") throw redirect({ to: "/app" });
+    if (access === "staff") throw redirect({ to: "/dojo/staff" });
+    return { user };
   },
   component: DojoLayout,
 });

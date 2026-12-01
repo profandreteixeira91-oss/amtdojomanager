@@ -11,6 +11,7 @@ import { Loader2, ShieldAlert } from "lucide-react";
 import { useEffect } from "react";
 
 import { staffSupabase as supabase } from "@/lib/dojo/staff-auth/staff-client";
+import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { getStaffSession } from "@/lib/dojo/staff-portal.functions";
 import { StaffProvider } from "@/components/dojo/staff/staff-context";
 import { StaffShell } from "@/components/dojo/staff/StaffShell";
@@ -20,13 +21,13 @@ import { Card } from "@/components/ui/card";
 export const Route = createFileRoute("/dojo/staff/_portal")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
+    const user = await getVerifiedUser(supabase);
+    if (!user) {
       // Sessão recusada pelo servidor: limpa para o login não reaproveitá-la (loop).
       await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       throw redirect({ to: "/dojo/staff/auth", search: { redirect: location.href } });
     }
-    return { user: data.user };
+    return { user };
   },
   component: StaffPortalLayout,
 });

@@ -3,7 +3,7 @@
 // CacheFirst para assets hashados do app).
 // A registração acontece apenas em produção via src/lib/pwa/register.ts.
 
-const CACHE_NAV = "amt-nav-v1";
+const CACHE_NAV = "amt-nav-v2";
 const CACHE_ASSETS = "amt-assets-v1";
 
 self.addEventListener("install", () => {
@@ -36,6 +36,26 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/~oauth")
   )
     return;
+
+  // Painel do dono e Portal da Equipe (/dojo/*): sempre a versão publicada. A página guardada só aparece sem
+  // internet. Antes, rede lenta (>2,5 s) mostrava a página de uma versão anterior, que pedia arquivos que já não
+  // existem e caía em "Não conseguimos carregar esta tela" até a versão nova chegar.
+  if (req.mode === "navigate" && (url.pathname === "/dojo" || url.pathname.startsWith("/dojo/"))) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAV);
+        try {
+          const res = await fetch(req);
+          if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+          return res;
+        } catch {
+          const cached = await cache.match(req);
+          return cached ?? new Response("Offline", { status: 503, statusText: "Offline" });
+        }
+      })(),
+    );
+    return;
+  }
 
   if (req.mode === "navigate") {
     // NetworkFirst com timeout de 2.5s. Se o servidor demorar ou falhar,

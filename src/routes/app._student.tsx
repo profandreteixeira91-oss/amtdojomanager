@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect } from "react";
 import { studentAppIcon } from "@/lib/student-app/icons";
 import { studentSupabase as supabase } from "@/lib/student-auth/student-client";
+import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { BottomNav } from "@/components/student/BottomNav";
 import { StudentThemeProvider } from "@/components/student/StudentThemeProvider";
 import { getMyBranding, getMyStudent } from "@/lib/student/student.functions";
@@ -23,10 +24,13 @@ import { getVapidPublicKey, subscribeMyPush } from "@/lib/student/push.functions
 export const Route = createFileRoute("/app/_student")({
   ssr: false,
   beforeLoad: async ({ location, context }) => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/app/login", search: { redirect: location.href } as never });
+    const user = await getVerifiedUser(supabase);
+    if (!user) throw redirect({ to: "/app/login", search: { redirect: location.href } as never });
     const { data: studentId, error } = await supabase.rpc("get_my_student_id");
-    if (error || !studentId) {
+    // Falha de rede (erro sem código do banco) não derruba a sessão: as funções do servidor conferem o acesso
+    // de qualquer forma, e a revalidação periódica do perfil cuida do bloqueio.
+    const transient = !!error && !error.code;
+    if (!transient && (error || !studentId)) {
       await context.queryClient.cancelQueries({ queryKey: ["student"] });
       context.queryClient.removeQueries({ queryKey: ["student"] });
       await supabase.auth.signOut();
