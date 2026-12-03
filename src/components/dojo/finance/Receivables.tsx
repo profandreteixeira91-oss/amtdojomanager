@@ -27,6 +27,8 @@ import { EntryDrawer } from "./EntryDrawer";
 import { inFinanceMonth, useFinanceMonth } from "./month";
 import { entryMonth } from "@/lib/dojo/finance-dates";
 import { ShareInvoiceMenu } from "./ShareInvoice";
+import { EditPaymentButton } from "./EditPaymentButton";
+import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
 import { invoiceKindLabel, isTuitionInvoice } from "@/lib/dojo/invoice-kind";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -396,6 +398,7 @@ function InvoiceList({
                   <div className="text-xs min-w-0">
                     <div className="truncate">{brDate(r.due_date)}</div>
                     {overdueDays > 0 && <div className="text-red-600 truncate">{overdueDays}d atraso</div>}
+                    {r.status === "paid" && r.method && <div className="truncate text-muted-foreground">{invoiceMethodLabel(r.method)}</div>}
                   </div>
                   <div className="min-w-0">
                     {(() => {
@@ -427,7 +430,10 @@ function InvoiceList({
                       </>
                     )}
                     {r.status === "paid" && (
-                      <ShareInvoiceMenu invoice={r} />
+                      <>
+                        <EditPaymentButton invoice={r} />
+                        <ShareInvoiceMenu invoice={r} />
+                      </>
                     )}
                     <Button size="icon" variant="ghost" title="Excluir" onClick={() => onDelete(r.id)} className="shrink-0 h-8 w-8">
                       <Trash2 className="h-4 w-4 text-destructive" />

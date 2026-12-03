@@ -42,6 +42,7 @@ export type TuitionInvoice = {
 import { diffDaysISO, todayISO } from "@/lib/dates";
 import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
 import { ShareInvoiceMenu } from "./ShareInvoice";
+import { EditPaymentButton } from "./EditPaymentButton";
 import type { InvoiceRow } from "./shared";
 
 const DUE_SOON_DAYS = 5;
@@ -135,6 +136,7 @@ export function TuitionRow({
             </Button>
           )}
           {/* Enviar cobrança/comprovante: WhatsApp da academia (automático, se conectado), WhatsApp do aparelho, e-mail, SMS */}
+          {st === "paid" && <EditPaymentButton invoice={inv} />}
           {st !== "cancelled" && <ShareInvoiceMenu invoice={inv as unknown as InvoiceRow} />}
           {hasDetails && (
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setOpen((v) => !v)} aria-label="Detalhes">

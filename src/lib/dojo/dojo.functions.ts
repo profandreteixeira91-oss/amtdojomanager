@@ -1104,6 +1104,51 @@ export const markDojoInvoicePaid = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Formas de pagamento aceitas no registro manual de recebimento. */
+export const MANUAL_PAYMENT_METHODS = ["cash", "pix", "debit_card", "credit_card", "boleto", "transfer", "payment_link", "other"] as const;
+
+/**
+ * Corrige um recebimento já registrado: forma de pagamento (ex.: marcou Dinheiro em vez de PIX) e, se informado, a
+ * data. Só cobranças pagas e registradas à mão: pagamento confirmado online pelo AMT Pay (tem lançamento na carteira)
+ * vem do Asaas e não muda. A forma só existe na cobrança (dojo_invoices.method) — relatórios e fluxo de caixa leem
+ * dali, então a correção já vale em todo o Financeiro.
+ */
+export const updateDojoInvoicePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: unknown) => z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido"),
+    method: z.enum(MANUAL_PAYMENT_METHODS),
+    paid_at: z.string().datetime().optional(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: invoice, error: invErr } = await context.supabase
+      .from("dojo_invoices")
+      .select("id, status, method, paid_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (invErr) throw new Error(invErr.message);
+    if (!invoice) throw new Error("Cobrança não encontrada");
+    if (invoice.status !== "paid") throw new Error("Só dá para corrigir a forma de pagamento de cobranças já recebidas.");
+
+    const { count: online } = await context.supabase
+      .from("dojo_wallet_transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("reference_type", "invoice")
+      .eq("reference_id", data.id);
+    if ((online ?? 0) > 0) {
+      throw new Error("Este pagamento foi confirmado online pelo AMT Pay: a forma de pagamento vem do banco e não pode ser alterada.");
+    }
+    if (data.paid_at && new Date(data.paid_at).getTime() > Date.now() + 60_000) {
+      throw new Error("A data do recebimento não pode ser no futuro.");
+    }
+
+    const patch: Record<string, unknown> = { method: data.method };
+    if (data.paid_at) patch.paid_at = data.paid_at;
+    const { error } = await context.supabase.from("dojo_invoices").update(patch as never).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true, previous: { method: invoice.method, paid_at: invoice.paid_at } };
+  });
+
 export const deleteDojoInvoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido") }).parse(i))
