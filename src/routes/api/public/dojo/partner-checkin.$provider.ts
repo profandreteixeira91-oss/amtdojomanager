@@ -72,6 +72,18 @@ export const Route = createFileRoute("/api/public/dojo/partner-checkin/$provider
           return Response.json({ approved: false, reason: "student_not_found" }, { status: 404 });
         }
 
+        // Limite diário de check-ins por aluno da academia (renova à meia-noite).
+        {
+          const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+          if (await dailyLimitError(ownerId, studentId, "staff")) {
+            await supabaseAdmin.from("dojo_partner_checkins").insert({
+              provider, external_user: externalUser, token, status: "denied",
+              reason: "daily_limit", payload, unit_id: cfg.unit_id, owner_id: ownerId,
+            });
+            return Response.json({ approved: false, reason: "daily_limit" }, { status: 409 });
+          }
+        }
+
         const { data: att, error: attErr } = await supabaseAdmin
           .from("dojo_attendance")
           .insert({

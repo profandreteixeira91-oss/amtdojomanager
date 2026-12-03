@@ -20,10 +20,14 @@ export const startFaceRecognition = createServerFn({ method: "POST" })
     // 1. Get check-in settings for confidence
     const { data: settings } = await supa
       .from("dojo_checkin_settings")
-      .select("face_min_confidence")
+      .select("face_min_confidence, allow_photo_checkin, face_recognition_enabled")
       .eq("owner_id", context.userId)
       .maybeSingle();
-      
+    // Check-in por foto da turma: uma única opção em Check-in › Configurações (as duas colunas antigas valem).
+    if (!(settings?.allow_photo_checkin === true || settings?.face_recognition_enabled === true)) {
+      throw new Error("O check-in por foto da turma está desativado em Check-in › Configurações.");
+    }
+
     const minConfidence = settings?.face_min_confidence ?? 0.95;
 
     // 2. Get students of this class and their reference photos
@@ -138,6 +142,16 @@ export const confirmSmartCheckins = createServerFn({ method: "POST" })
       if (c.status !== 'confirmed') continue;
 
       try {
+        // Limite diário de check-ins por aluno (renova à meia-noite).
+        {
+          const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+          const msg = await dailyLimitError(context.userId, c.studentId, "staff");
+          if (msg) {
+            errors.push({ studentId: c.studentId, reason: "daily_limit", error: msg });
+            continue;
+          }
+        }
+
         // Use smart validation (as override since it's confirmed by admin/teacher in the UI)
         const validation = await validateAndResolveCheckin(
           supa, 

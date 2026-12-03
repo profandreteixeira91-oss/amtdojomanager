@@ -78,6 +78,13 @@ export const checkinByUnitQr = createServerFn({ method: "POST" })
       await assertCheckinAllowed(supabaseAdmin, me.id);
     }
 
+    // 4.2) Limite diário de check-ins por aluno (renova à meia-noite)
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(tokenRow.owner_id, me.id, "student");
+      if (msg) throw new Error(msg);
+    }
+
     // 5) Resolve a turma (janela, matrícula, duplicidade).
     // Se o aluno está no horário de mais de uma turma, devolvemos a lista para
     // que o app exiba o seletor — o check-in é validado após a escolha.

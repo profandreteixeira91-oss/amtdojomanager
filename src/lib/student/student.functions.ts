@@ -479,6 +479,13 @@ export const selfCheckin = createServerFn({ method: "POST" })
       await assertCheckinAllowed(context.supabase, me.id);
     }
 
+    // Limite diário de check-ins por aluno (renova à meia-noite)
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(me.owner_id, me.id, "student");
+      if (msg) throw new Error(msg);
+    }
+
     // Validação por localização (apenas para check-in por app/GPS)
     if (data.method === "app" && s?.geo_required) {
       if (s.geo_lat == null || s.geo_lng == null) {

@@ -248,34 +248,65 @@ export const manualCheckin = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
-    // Pode forçar o check-in quem é dono do aluno ou professor. O admin da
-    // plataforma não age em alunos de outra academia.
-    // (O papel "admin" era dado a todo cadastro, inclusive alunos, e não serve para isso.)
-    const [{ data: studentRow }, isTeacher] = await Promise.all([
+    const [{ data: studentRow }, isTeacher, { data: settings }] = await Promise.all([
       context.supabase.from("dojo_students").select("owner_id").eq("id", data.studentId).maybeSingle(),
       context.supabase.rpc("has_role", { _user_id: context.userId, _role: "moderator" as any }), // 'teacher' mapping to 'moderator' enum
+      context.supabase
+        .from("dojo_checkin_settings")
+        .select("allow_admin_exception, allow_teacher_exception")
+        .eq("owner_id", context.userId)
+        .maybeSingle(),
     ]);
-    const isOverride = studentRow?.owner_id === context.userId || !!isTeacher.data;
+    if (!studentRow) throw new Error("Aluno não encontrado");
+
+    // Limite diário de check-ins por aluno: vale também para o dono (não há exceção).
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(studentRow.owner_id, data.studentId, "staff");
+      if (msg) throw new Error(msg);
+    }
+
+    // Exceção de horário (check-in fora da janela da aula), conforme Check-in › Configurações:
+    // dono do aluno → "Permitir exceções manuais para Administradores"; professor → "... para Professores".
+    // (O papel "admin" da plataforma não age em alunos de outra academia.)
+    const isOwner = studentRow.owner_id === context.userId;
+    const exceptionAllowed = isOwner
+      ? (settings as any)?.allow_admin_exception !== false
+      : !!isTeacher.data && (settings as any)?.allow_teacher_exception !== false;
 
     const validation = await validateAndResolveCheckin(
       context.supabase,
       data.studentId,
       context.userId,
-      isOverride,
+      exceptionAllowed,
       data.classId
     );
 
-    if (!validation.isValid && !data.force) {
+    // `force` (pedido após "fora da janela") só vale quando a exceção é permitida — e nunca passa por cima de
+    // duplicidade nem de turma ambígua.
+    if (!validation.isValid) {
       if (validation.reason === "outside_window") {
-        throw new Error("OUTSIDE_WINDOW");
-      }
-      if (validation.reason === "multiple_classes") {
+        if (!exceptionAllowed) {
+          throw new Error(
+            "Fora da janela de horário da aula. As exceções manuais estão desativadas em Check-in › Configurações.",
+          );
+        }
+        if (!data.force) throw new Error("OUTSIDE_WINDOW");
+      } else if (validation.reason === "multiple_classes") {
         return { error: "MULTIPLE_CLASSES", availableClasses: validation.availableClasses };
+      } else if (validation.reason === "duplicate_checkin") {
+        throw new Error("Este aluno já tem check-in nesta aula.");
+      } else if (!(exceptionAllowed && data.force)) {
+        throw new Error("Não há nenhuma aula disponível para check-in neste momento.");
       }
-      if (validation.reason === "duplicate_checkin") {
-        throw new Error("Você já realizou o check-in desta aula.");
-      }
-      throw new Error("Não há nenhuma aula disponível para check-in neste momento.");
+    }
+
+    let warning: string | null = null;
+    try {
+      const { overdueWarning } = await import("@/lib/dojo/financial-block.server");
+      warning = await overdueWarning(context.supabase, data.studentId);
+    } catch {
+      /* aviso é opcional */
     }
 
     const { data: row, error } = await context.supabase
@@ -302,7 +333,7 @@ export const manualCheckin = createServerFn({ method: "POST" })
         tag: `attendance-${row.id}`,
       }, "attendance_confirmed");
     } catch {}
-    return { id: row.id };
+    return { id: row.id, warning };
   });
 
 export const checkinByCode = createServerFn({ method: "POST" })
@@ -325,10 +356,46 @@ export const checkinByCode = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!student) throw new Error("Aluno não encontrado para este código");
 
-    // Regra do plano: suspensão de check-ins por inadimplência
+    // Forma de check-in habilitada no kiosk (Check-in › Configurações) e intervalo mínimo entre check-ins.
+    const isPin = /^\d+$/.test(code);
+    const { data: settings } = await context.supabase
+      .from("dojo_checkin_settings")
+      .select("allow_pin_checkin, allow_qr_checkin, min_interval_minutes")
+      .eq("owner_id", student.owner_id)
+      .maybeSingle();
+    const s = settings as any;
+    if (isPin ? s?.allow_pin_checkin === false : s?.allow_qr_checkin === false) {
+      throw new Error(isPin ? "O check-in por PIN está desativado nesta academia." : "O check-in por QR pessoal está desativado nesta academia.");
+    }
+
+    // Regra do plano / da academia: suspensão de check-ins por inadimplência
     {
       const { assertCheckinAllowed } = await import("@/lib/dojo/financial-block.server");
       await assertCheckinAllowed(context.supabase, student.id);
+    }
+
+    // Limite diário de check-ins por aluno (renova à meia-noite)
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(student.owner_id, student.id, "student");
+      if (msg) throw new Error(msg);
+    }
+
+    const minInterval = s?.min_interval_minutes ?? 30;
+    if (minInterval > 0) {
+      const { data: last } = await context.supabase
+        .from("dojo_attendance")
+        .select("checked_in_at")
+        .eq("student_id", student.id)
+        .order("checked_in_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (last?.checked_in_at) {
+        const diffMin = (Date.now() - new Date(last.checked_in_at).getTime()) / 60000;
+        if (diffMin < minInterval) {
+          throw new Error(`Aguarde ${Math.ceil(minInterval - diffMin)} minuto(s) para um novo check-in.`);
+        }
+      }
     }
 
     const validation = await validateAndResolveCheckin(
@@ -359,7 +426,7 @@ export const checkinByCode = createServerFn({ method: "POST" })
         student_id: student.id,
         unit_id: data.unitId ?? student.unit_id ?? null,
         class_id: validation.classId,
-        method: /^\d+$/.test(code) ? "pin" : "qr",
+        method: isPin ? "pin" : "qr",
         created_by: context.userId,
         owner_id: context.userId,
         checked_in_at: new Date().toISOString(),
@@ -367,7 +434,14 @@ export const checkinByCode = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (e2) throw new Error(e2.message);
-    return { id: att.id, student };
+    let warning: string | null = null;
+    try {
+      const { overdueWarning } = await import("@/lib/dojo/financial-block.server");
+      warning = await overdueWarning(context.supabase, student.id);
+    } catch {
+      /* aviso é opcional */
+    }
+    return { id: att.id, student, warning };
   });
 
 // ============ CHECK-IN RETROATIVO ============
@@ -416,6 +490,12 @@ export const retroactiveCheckin = createServerFn({ method: "POST" })
     const { data: dup } = await dupQ.limit(1);
     if (dup && dup.length > 0) {
       throw new Error("Já existe um check-in para este aluno nesta data/turma.");
+    }
+    // Limite diário de check-ins por aluno no dia do check-in retroativo.
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(context.userId, data.studentId, "staff", when);
+      if (msg) throw new Error(msg);
     }
 
     const { data: row, error } = await context.supabase

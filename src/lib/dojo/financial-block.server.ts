@@ -77,10 +77,40 @@ export async function evaluateFinancialBlock(
   return { daysLate, checkinBlocked, loginBlocked };
 }
 
-/** Lança erro amigável quando o aluno está impedido de fazer check-in. */
+/** Opções de atraso da academia (Check-in › Configurações), lidas com service-role. */
+async function overdueSettings(studentId: string): Promise<{ block: boolean; warn: boolean }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const sb = supabaseAdmin as any;
+  const { data: st } = await sb.from("dojo_students").select("owner_id").eq("id", studentId).maybeSingle();
+  if (!st?.owner_id) return { block: false, warn: false };
+  const { data } = await sb
+    .from("dojo_checkin_settings")
+    .select("block_on_overdue, warn_on_overdue")
+    .eq("owner_id", st.owner_id)
+    .maybeSingle();
+  return { block: data?.block_on_overdue === true, warn: data?.warn_on_overdue !== false };
+}
+
+/**
+ * Lança erro amigável quando o aluno está impedido de fazer check-in:
+ *  - regra do plano (suspend_checkin, com tolerância em dias), ou
+ *  - opção da academia "Bloquear check-in de alunos com mensalidade em atraso" (qualquer atraso, todos os planos).
+ */
 export async function assertCheckinAllowed(client: QueryClient, studentId: string): Promise<void> {
   const status = await evaluateFinancialBlock(client, studentId);
   if (status.checkinBlocked) throw new Error(CHECKIN_BLOCK_MESSAGE);
+  if (status.daysLate > 0 && (await overdueSettings(studentId)).block) throw new Error(CHECKIN_BLOCK_MESSAGE);
+}
+
+/**
+ * Aviso (sem bloquear) de mensalidade em atraso, quando a academia liga
+ * "Avisar (sem bloquear) mensalidade em atraso". `null` = nada a avisar.
+ */
+export async function overdueWarning(client: QueryClient, studentId: string): Promise<string | null> {
+  const status = await evaluateFinancialBlock(client, studentId);
+  if (status.daysLate <= 0) return null;
+  if (!(await overdueSettings(studentId)).warn) return null;
+  return `Mensalidade em atraso há ${status.daysLate} dia${status.daysLate === 1 ? "" : "s"}.`;
 }
 
 /** Avalia o bloqueio de login para uma lista de fichas do mesmo e-mail. */

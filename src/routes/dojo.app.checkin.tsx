@@ -39,6 +39,7 @@ import { listUnitQrTokens, regenerateUnitQrToken } from "@/lib/dojo/unit-qr.func
 import { Camera } from "lucide-react";
 import { PhotoCheckinFlow } from "@/components/dojo/checkin/PhotoCheckinFlow";
 import { addDaysISO, dayISO, todayISO } from "@/lib/dates";
+import { dailyCheckinLimitOf } from "@/lib/dojo/checkin-rules";
 import { DojoPageHero, SUBNAV_CLS, SUBNAV_TABSLIST_CLS, SUBNAV_TRIGGER_CLS } from "@/components/dojo/DojoPageHero";
 import { enumLabel, CHECKIN_METHOD_LABEL, PARTNER_CHECKIN_STATUS_LABEL } from "@/lib/dojo/enum-labels";
 
@@ -275,6 +276,7 @@ function KioskPanel() {
     if (!c) return;
     try {
       const r = await byCode({ data: { code: c, unitId: unitId || null } });
+      if ((r as any).warning) toast.warning((r as any).warning);
       const msg = welcomeTpl.replace(/\{\{name\}\}/g, r.student.full_name?.split(" ")[0] ?? "");
       setLastCheckin({ name: r.student.full_name, photo: (r.student as any).photo_url ?? null, message: msg, method: /^\d+$/.test(c) ? "PIN" : "QR" });
       setPin("");
@@ -298,6 +300,16 @@ function KioskPanel() {
       await el.requestFullscreen().catch(() => {});
       setIsFullscreen(true);
     } else {
+      // "PIN de saída do modo Kiosk" (Check-in › Configurações): pedido ao sair pelo botão.
+      const exitPin = String(settingsQ.data?.kiosk_pin ?? "").trim();
+      if (exitPin) {
+        const typed = window.prompt("Digite o PIN de saída do modo Kiosk");
+        if (typed == null) return;
+        if (typed.trim() !== exitPin) {
+          toast.error("PIN incorreto");
+          return;
+        }
+      }
       await document.exitFullscreen().catch(() => {});
       setIsFullscreen(false);
     }
@@ -455,7 +467,9 @@ function KioskPanel() {
                 <div className="grid grid-cols-2 gap-2 pt-1 md:grid-cols-5">
                   <ActionButton icon={History} label="Check-in retroativo" onClick={() => setShowRetro(true)} dark={isFullscreen} />
                   <ActionButton icon={UserPlus} label="Visitante" onClick={() => setShowVisitor(true)} dark={isFullscreen} />
-                  <ActionButton icon={Camera} label="Foto Turma" onClick={() => setShowPhoto(true)} dark={isFullscreen} />
+                  {(settingsQ.data?.allow_photo_checkin || settingsQ.data?.face_recognition_enabled) && (
+                    <ActionButton icon={Camera} label="Foto Turma" onClick={() => setShowPhoto(true)} dark={isFullscreen} />
+                  )}
                   <ActionButton icon={Shield} label="Gympass" onClick={() => setShowPartner("gympass")} dark={isFullscreen} />
                   <ActionButton icon={Shield} label="TotalPass" onClick={() => setShowPartner("totalpass")} dark={isFullscreen} />
                 </div>
@@ -792,6 +806,7 @@ function SearchDialog({ open, onOpenChange, unitId, onSuccess }: any) {
       }
 
       toast.success(`Presença registrada: ${s.full_name}`);
+      if ((res as any)?.warning) toast.warning(`${s.full_name}: ${(res as any).warning}`);
       qc.invalidateQueries({ queryKey: ["dojo-checkin-dashboard"] });
       qc.invalidateQueries({ queryKey: ["dojo-att"] });
       qc.invalidateQueries({ queryKey: ["dojo-present"] });
@@ -1229,20 +1244,16 @@ function SettingsPanel() {
       const d = q.data as any;
       setState({
         minIntervalMinutes: d.min_interval_minutes ?? 30,
-        allowMultipleDaily: d.allow_multiple_daily ?? true,
-        requireCheckout: d.require_checkout ?? false,
+        dailyCheckinLimit: dailyCheckinLimitOf(d),
         welcomeMessage: d.welcome_message ?? "Bem-vindo, {{name}}! Bom treino 🥋",
         blockOnOverdue: d.block_on_overdue ?? false,
         warnOnOverdue: d.warn_on_overdue ?? true,
-        warnOnMedical: d.warn_on_medical ?? true,
-        requirePartnerValidation: d.require_partner_validation ?? true,
         kioskPin: d.kiosk_pin ?? "",
         geoRequired: d.geo_required ?? false,
         geoLat: d.geo_lat ?? null,
         geoLng: d.geo_lng ?? null,
         geoRadiusM: d.geo_radius_m ?? 50,
         geoAddress: d.geo_address ?? "",
-        facialRecognitionEnabled: d.face_recognition_enabled ?? false,
         checkinWindowPreMins: d.checkin_window_pre_mins ?? 10,
         checkinWindowPostMins: d.checkin_window_post_mins ?? 30,
         allowAdminException: d.allow_admin_exception ?? true,
@@ -1252,16 +1263,15 @@ function SettingsPanel() {
         allowPinCheckin: d.allow_pin_checkin ?? true,
         allowQrCheckin: d.allow_qr_checkin ?? true,
         allowFixedQrCheckin: d.allow_fixed_qr_checkin ?? true,
-        allowPhotoCheckin: d.allow_photo_checkin ?? false,
+        // Foto da turma: uma única opção (as duas colunas antigas valem).
+        allowPhotoCheckin: d.allow_photo_checkin === true || d.face_recognition_enabled === true,
       });
     } else if (!q.isLoading) {
       setState({
-        minIntervalMinutes: 30, allowMultipleDaily: true, requireCheckout: false,
+        minIntervalMinutes: 30, dailyCheckinLimit: null,
         welcomeMessage: "Bem-vindo, {{name}}! Bom treino 🥋",
-        blockOnOverdue: false, warnOnOverdue: true, warnOnMedical: true,
-        requirePartnerValidation: true, kioskPin: "",
+        blockOnOverdue: false, warnOnOverdue: true, kioskPin: "",
         geoRequired: false, geoLat: null, geoLng: null, geoRadiusM: 50, geoAddress: "",
-        facialRecognitionEnabled: false,
         checkinWindowPreMins: 10, checkinWindowPostMins: 30,
         allowAdminException: true, allowTeacherException: true, blockDuplicateCheckin: true,
         allowGpsCheckin: true, allowPinCheckin: true, allowQrCheckin: true,
@@ -1284,15 +1294,34 @@ function SettingsPanel() {
     <Card>
       <CardHeader><CardTitle>Configurações do módulo</CardTitle></CardHeader>
       <CardContent className="space-y-5">
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid md:grid-cols-3 gap-4">
+          <div>
+            <Label>Limite de check-ins por aluno por dia</Label>
+            <Input
+              type="number"
+              min={1}
+              max={20}
+              value={state.dailyCheckinLimit ?? ""}
+              placeholder="Sem limite"
+              onChange={(e) => {
+                const n = parseInt(e.target.value);
+                upd("dailyCheckinLimit", Number.isFinite(n) && n >= 1 ? Math.min(n, 20) : null);
+              }}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Renova à meia-noite. Vale para app, kiosk, manual, retroativo, equipe, foto e parceiros. Em branco = sem limite.
+            </p>
+          </div>
           <div>
             <Label>Intervalo mínimo entre check-ins (min)</Label>
             <Input type="number" min={0} value={state.minIntervalMinutes ?? 0}
               onChange={(e) => upd("minIntervalMinutes", parseInt(e.target.value) || 0)} />
+            <p className="mt-1 text-xs text-muted-foreground">Para o check-in feito pelo próprio aluno (app e kiosk).</p>
           </div>
           <div>
             <Label>PIN de saída do modo Kiosk</Label>
             <Input value={state.kioskPin ?? ""} onChange={(e) => upd("kioskPin", e.target.value)} placeholder="ex: 1234" />
+            <p className="mt-1 text-xs text-muted-foreground">Pedido ao sair da tela cheia do kiosk pelo botão.</p>
           </div>
         </div>
 
@@ -1325,16 +1354,36 @@ function SettingsPanel() {
 
 
         <div className="space-y-2">
-          <SettingRow label="Permitir múltiplos check-ins no mesmo dia" v={state.allowMultipleDaily} onChange={(v) => upd("allowMultipleDaily", v)} />
-          <SettingRow label="Exigir check-out (saída)" v={state.requireCheckout} onChange={(v) => upd("requireCheckout", v)} />
-          <SettingRow label="Bloquear check-in de alunos com mensalidade em atraso" v={state.blockOnOverdue} onChange={(v) => upd("blockOnOverdue", v)} />
-          <SettingRow label="Avisar (sem bloquear) mensalidade em atraso" v={state.warnOnOverdue} onChange={(v) => upd("warnOnOverdue", v)} />
-          <SettingRow label="Avisar sobre atestado médico vencido" v={state.warnOnMedical} onChange={(v) => upd("warnOnMedical", v)} />
-          <SettingRow label="Exigir validação oficial para Gympass/TotalPass" v={state.requirePartnerValidation} onChange={(v) => upd("requirePartnerValidation", v)} />
-          <SettingRow label="Habilitar Check-in Inteligente por Foto (Reconhecimento Facial)" v={state.facialRecognitionEnabled} onChange={(v) => upd("facialRecognitionEnabled", v)} />
-          <SettingRow label="Impedir check-ins duplicados para a mesma aula" v={state.blockDuplicateCheckin} onChange={(v) => upd("blockDuplicateCheckin", v)} />
-          <SettingRow label="Permitir exceções manuais para Administradores" v={state.allowAdminException} onChange={(v) => upd("allowAdminException", v)} />
-          <SettingRow label="Permitir exceções manuais para Professores" v={state.allowTeacherException} onChange={(v) => upd("allowTeacherException", v)} />
+          <SettingRow
+            label="Bloquear check-in de alunos com mensalidade em atraso"
+            hint="Bloqueia a partir do 1º dia de atraso, em todos os planos. Para dar tolerância em dias, use as Regras de cada plano (Planos)."
+            v={state.blockOnOverdue}
+            onChange={(v) => upd("blockOnOverdue", v)}
+          />
+          <SettingRow
+            label="Avisar (sem bloquear) mensalidade em atraso"
+            hint="O check-in passa e o kiosk ou o check-in manual mostram há quantos dias a mensalidade está atrasada."
+            v={state.warnOnOverdue}
+            onChange={(v) => upd("warnOnOverdue", v)}
+          />
+          <SettingRow
+            label="Impedir check-ins duplicados para a mesma aula"
+            hint="Um check-in por aula (por dia na turma, ou por horário quando a turma tem mais de um no dia)."
+            v={state.blockDuplicateCheckin}
+            onChange={(v) => upd("blockDuplicateCheckin", v)}
+          />
+          <SettingRow
+            label="Permitir exceções manuais para Administradores"
+            hint="O dono pode registrar check-in manual fora da janela de horário da aula."
+            v={state.allowAdminException}
+            onChange={(v) => upd("allowAdminException", v)}
+          />
+          <SettingRow
+            label="Permitir exceções manuais para Professores"
+            hint="A equipe pode registrar check-in fora da janela de horário (Portal da Equipe)."
+            v={state.allowTeacherException}
+            onChange={(v) => upd("allowTeacherException", v)}
+          />
         </div>
 
         <div className="rounded-lg border p-4 space-y-4">
@@ -1452,10 +1501,13 @@ function SettingsPanel() {
   );
 }
 
-function SettingRow({ label, v, onChange }: { label: string; v?: boolean; onChange: (v: boolean) => void }) {
+function SettingRow({ label, hint, v, onChange }: { label: string; hint?: string; v?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border p-3">
-      <div className="text-sm">{label}</div>
+    <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+      <div className="min-w-0">
+        <div className="text-sm">{label}</div>
+        {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+      </div>
       <Switch checked={!!v} onCheckedChange={onChange} />
     </div>
   );

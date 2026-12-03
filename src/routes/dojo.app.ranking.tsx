@@ -9,7 +9,10 @@ import { todayISO } from "@/lib/dates";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { listRankingClasses, getClassRanking } from "@/lib/dojo/rankings.functions";
+import { listRankingClasses, getClassRanking, getAcademyRanking } from "@/lib/dojo/rankings.functions";
+
+/** Valor do seletor para o ranking geral da academia (o mesmo "Ranking geral" do app do aluno). */
+const GERAL = "__geral__";
 
 export const Route = createFileRoute("/dojo/app/ranking")({
   component: RankingPage,
@@ -28,6 +31,7 @@ type Period = "all" | "year" | "month" | "week";
 function RankingPage() {
   const listClasses = useServerFn(listRankingClasses);
   const getRanking = useServerFn(getClassRanking);
+  const getAcademy = useServerFn(getAcademyRanking);
   const [classId, setClassId] = useState<string>("");
   const [period, setPeriod] = useState<Period>("all");
   // Data de referência do período exibido (permite navegar por períodos anteriores)
@@ -52,18 +56,21 @@ function RankingPage() {
   });
 
   const classes = classesQ.data ?? [];
+  const isGeral = classId === GERAL;
   const activeClass = useMemo(
-    () => classes.find((c: any) => c.id === classId) ?? classes[0],
-    [classes, classId],
+    () => (isGeral ? undefined : classes.find((c: any) => c.id === classId) ?? classes[0]),
+    [classes, classId, isGeral],
   );
-  const effectiveClassId = activeClass?.id ?? "";
+  const effectiveClassId = isGeral ? GERAL : activeClass?.id ?? "";
 
   const rankingQ = useQuery({
     queryKey: ["ranking", "class", effectiveClassId, period, period === "all" ? "all" : reference],
-    queryFn: () =>
-      getRanking({
-        data: { classId: effectiveClassId, period, ...(period === "all" ? {} : { reference }) },
-      }),
+    queryFn: () => {
+      const periodData = { period, ...(period === "all" ? {} : { reference }) };
+      return isGeral
+        ? getAcademy({ data: periodData })
+        : getRanking({ data: { classId: effectiveClassId, ...periodData } });
+    },
     enabled: !!effectiveClassId,
     staleTime: 30_000,
   });
@@ -119,9 +126,18 @@ function RankingPage() {
                 Quem está mais firme no tatame?
               </h1>
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-neutral-600">
-                Classificação por check-ins. Selecione a turma e o período.
+                Classificação por check-ins — os mesmos números do app do aluno. Selecione a turma (ou o ranking geral) e o período.
               </p>
 
+              {isGeral && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <HeroChip icon={Users}>Ranking geral · todos os alunos ativos</HeroChip>
+                  <HeroChip icon={TrendingUp}>{periodLabel[period]}</HeroChip>
+                  {period !== "all" && (
+                    <HeroChip icon={CalendarDays}>{formatPeriodRangeLabel(period, reference)}</HeroChip>
+                  )}
+                </div>
+              )}
               {activeClass && (
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
                   <HeroChip>
@@ -148,6 +164,12 @@ function RankingPage() {
                 <SelectValue placeholder={classesQ.isLoading ? "Carregando turmas…" : "Selecione a turma"} />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={GERAL}>
+                  <span className="inline-flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                    Ranking geral da academia
+                  </span>
+                </SelectItem>
                 {classes.map((c: any) => (
                   <SelectItem key={c.id} value={c.id}>
                     <span className="inline-flex items-center gap-2">
@@ -353,7 +375,9 @@ function RankingPage() {
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-neutral-100 text-neutral-500 dark:bg-neutral-50">
                 <Users className="h-5 w-5" />
               </div>
-              <p className="text-sm text-muted-foreground">Nenhum aluno matriculado nesta turma ainda.</p>
+              <p className="text-sm text-muted-foreground">
+                {isGeral ? "Nenhum aluno ativo na academia ainda." : "Nenhum aluno matriculado nesta turma ainda."}
+              </p>
             </div>
           ) : (
             <ul className="divide-y divide-neutral-200/70 dark:divide-neutral-100">

@@ -628,6 +628,23 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
     relacionadas: ["qr-parede", "kiosk", "checkin-manual"],
   },
   {
+    id: "limite-checkin-dia",
+    tema: "Check-in",
+    perguntas: [
+      "Como limito a quantidade de check-ins por aluno por dia?",
+      "limite diário de check-in",
+      "aluno fazendo dois check-ins no mesmo dia",
+      "só um check-in por dia",
+      "impedir check-in duplicado",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin) › aba “Configurações”, preencha “Limite de check-ins por aluno por dia” (em branco = sem limite) e clique em “Salvar”.
+- O limite renova à meia-noite.
+- Vale para todas as formas: app, kiosk, check-in manual e retroativo, Portal da Equipe, foto da turma e Gympass/TotalPass.
+- “Impedir check-ins duplicados para a mesma aula” evita duas presenças na mesma aula.`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["checkin-config", "checkin-manual"],
+  },
+  {
     id: "qr-parede",
     tema: "Check-in",
     perguntas: [

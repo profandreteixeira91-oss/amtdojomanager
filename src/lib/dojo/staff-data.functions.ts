@@ -317,16 +317,42 @@ export const staffRegisterCheckin = createServerFn({ method: "POST" })
     await assertOwned(admin, "dojo_students", data.student_id, staff.owner_id);
     if (data.class_id) await assertOwned(admin, "dojo_classes", data.class_id, staff.owner_id);
 
+    // Limite diário de check-ins por aluno da academia (Check-in › Configurações; renova à meia-noite).
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(staff.owner_id, data.student_id, "staff");
+      if (msg) throw new Error(msg);
+    }
+
+    // Nunca duas presenças do aluno na mesma turma no mesmo dia.
     const day = todayISO();
-    const { data: dup } = await admin
-      .from("dojo_attendance")
-      .select("id")
-      .eq("owner_id", staff.owner_id)
-      .eq("student_id", data.student_id)
-      .gte("checked_in_at", `${day}T00:00:00-03:00`)
-      .lte("checked_in_at", `${day}T23:59:59-03:00`)
-      .limit(1);
-    if (dup && dup.length > 0) throw new Error("Este aluno já possui check-in registrado hoje.");
+    if (data.class_id) {
+      const { data: dup } = await admin
+        .from("dojo_attendance")
+        .select("id")
+        .eq("student_id", data.student_id)
+        .eq("class_id", data.class_id)
+        .gte("checked_in_at", `${day}T00:00:00-03:00`)
+        .lte("checked_in_at", `${day}T23:59:59-03:00`)
+        .limit(1);
+      if (dup && dup.length > 0) throw new Error("Este aluno já possui check-in nesta turma hoje.");
+    }
+
+    // Fora da janela de horário da aula só com "Permitir exceções manuais para Professores" ligada.
+    {
+      const { data: cs } = await admin
+        .from("dojo_checkin_settings")
+        .select("allow_teacher_exception")
+        .eq("owner_id", staff.owner_id)
+        .maybeSingle();
+      if ((cs as { allow_teacher_exception?: boolean } | null)?.allow_teacher_exception === false) {
+        const { validateAndResolveCheckin } = await import("@/lib/dojo/attendance.functions");
+        const v = await validateAndResolveCheckin(admin, data.student_id, staff.owner_id, false, data.class_id ?? null);
+        if (!v.isValid && v.reason === "outside_window") {
+          throw new Error("Fora da janela de horário da aula. A academia não permite exceções manuais para a equipe.");
+        }
+      }
+    }
 
     const { error } = await admin.from("dojo_attendance").insert({
       owner_id: staff.owner_id,

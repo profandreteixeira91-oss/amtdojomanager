@@ -936,7 +936,12 @@ export const registerLessonDelivery = createServerFn({ method: "POST" })
         .lt("checked_in_at", new Date(dayStart.getTime() + 86400000).toISOString());
       if (eAlready) throw new Error(eAlready.message);
       const present = new Set((already ?? []).map((r: { student_id: string | null }) => r.student_id));
-      const rows = data.presentStudentIds.filter((sid) => !present.has(sid)).map((sid) => ({
+      // Limite diário de check-ins por aluno da academia: quem já atingiu não ganha outra presença.
+      const { filterByDailyLimit } = await import("@/lib/dojo/daily-checkin.server");
+      const allowed = new Set(
+        await filterByDailyLimit(context.userId, data.presentStudentIds.filter((sid) => !present.has(sid)), plan.date as string),
+      );
+      const rows = data.presentStudentIds.filter((sid) => allowed.has(sid)).map((sid) => ({
         owner_id: context.userId,
         student_id: sid,
         class_id: plan.class_id,

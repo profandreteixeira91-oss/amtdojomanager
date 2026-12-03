@@ -181,6 +181,8 @@ export const registerVisitor = createServerFn({ method: "POST" })
 const settingsSchema = z.object({
   minIntervalMinutes: z.number().int().min(0).max(1440).optional(),
   allowMultipleDaily: z.boolean().optional(),
+  /** Limite diário de check-ins por aluno (null = sem limite). Guardado em extras.daily_checkin_limit. */
+  dailyCheckinLimit: z.number().int().min(1).max(20).nullable().optional(),
   requireCheckout: z.boolean().optional(),
   welcomeMessage: z.string().max(400).optional(),
   blockOnOverdue: z.boolean().optional(),
@@ -223,8 +225,24 @@ export const saveCheckinSettings = createServerFn({ method: "POST" })
   .validator((i: unknown) => settingsSchema.parse(i))
   .handler(async ({ data, context }) => {
     const payload: any = { owner_id: context.userId };
+    // Limite diário: extras.daily_checkin_limit (mescla com as outras chaves de extras) e a opção antiga
+    // "Permitir múltiplos check-ins no mesmo dia" sincronizada (desligada = limite 1).
+    if (data.dailyCheckinLimit !== undefined) {
+      const { data: cur } = await context.supabase
+        .from("dojo_checkin_settings")
+        .select("extras")
+        .eq("owner_id", context.userId)
+        .maybeSingle();
+      const extras = { ...(((cur as any)?.extras as Record<string, unknown> | null) ?? {}) };
+      if (data.dailyCheckinLimit == null) delete extras.daily_checkin_limit;
+      else extras.daily_checkin_limit = data.dailyCheckinLimit;
+      payload.extras = extras;
+      payload.allow_multiple_daily = data.dailyCheckinLimit !== 1;
+    }
     if (data.minIntervalMinutes !== undefined) payload.min_interval_minutes = data.minIntervalMinutes;
-    if (data.allowMultipleDaily !== undefined) payload.allow_multiple_daily = data.allowMultipleDaily;
+    if (data.allowMultipleDaily !== undefined && data.dailyCheckinLimit === undefined) {
+      payload.allow_multiple_daily = data.allowMultipleDaily;
+    }
     if (data.requireCheckout !== undefined) payload.require_checkout = data.requireCheckout;
     if (data.welcomeMessage !== undefined) payload.welcome_message = data.welcomeMessage;
     if (data.blockOnOverdue !== undefined) payload.block_on_overdue = data.blockOnOverdue;
@@ -246,8 +264,14 @@ export const saveCheckinSettings = createServerFn({ method: "POST" })
     if (data.allowPinCheckin !== undefined) payload.allow_pin_checkin = data.allowPinCheckin;
     if (data.allowQrCheckin !== undefined) payload.allow_qr_checkin = data.allowQrCheckin;
     if (data.allowFixedQrCheckin !== undefined) payload.allow_fixed_qr_checkin = data.allowFixedQrCheckin;
-    if (data.allowPhotoCheckin !== undefined) payload.allow_photo_checkin = data.allowPhotoCheckin;
-    if (data.facialRecognitionEnabled !== undefined) payload.face_recognition_enabled = data.facialRecognitionEnabled;
+    // Foto da turma: uma única opção na tela; as duas colunas antigas ficam iguais.
+    if (data.allowPhotoCheckin !== undefined) {
+      payload.allow_photo_checkin = data.allowPhotoCheckin;
+      payload.face_recognition_enabled = data.allowPhotoCheckin;
+    }
+    if (data.facialRecognitionEnabled !== undefined && data.allowPhotoCheckin === undefined) {
+      payload.face_recognition_enabled = data.facialRecognitionEnabled;
+    }
     const { error } = await context.supabase
       .from("dojo_checkin_settings")
       .upsert(payload, { onConflict: "owner_id" });
@@ -413,6 +437,13 @@ export const simulatePartnerCheckin = createServerFn({ method: "POST" })
       }
     }
 
+
+    // Limite diário de check-ins por aluno (renova à meia-noite).
+    {
+      const { dailyLimitError } = await import("@/lib/dojo/daily-checkin.server");
+      const msg = await dailyLimitError(context.userId, student.id, "staff");
+      if (msg) throw new Error(msg);
+    }
 
     const { data: att, error: attErr } = await context.supabase
       .from("dojo_attendance")
