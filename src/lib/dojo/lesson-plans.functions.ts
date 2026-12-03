@@ -1,4 +1,4 @@
-import { calendarISO } from "@/lib/dates";
+import { brDateTime, brDayStart, calendarISO } from "@/lib/dates";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -923,10 +923,20 @@ export const registerLessonDelivery = createServerFn({ method: "POST" })
 
     // 4) Cria presenças (apenas alunos marcados como presentes)
     if (data.presentStudentIds.length && plan.class_id) {
-      const checkedAt = plan.start_time
-        ? new Date(`${plan.date}T${(plan.start_time as string).slice(0, 8)}`).toISOString()
-        : new Date(`${plan.date}T12:00:00`).toISOString();
-      const rows = data.presentStudentIds.map((sid) => ({
+      // Horário da aula no fuso do Brasil (sem o fuso, o servidor UTC gravava 3 h antes).
+      const checkedAt = brDateTime(plan.date as string, plan.start_time ? (plan.start_time as string) : "12:00").toISOString();
+      // Quem já tem presença nesta turma no dia (check-in pelo app, QR, manual) não ganha outra.
+      const dayStart = brDayStart(plan.date as string);
+      const { data: already, error: eAlready } = await context.supabase
+        .from("dojo_attendance")
+        .select("student_id")
+        .in("student_id", data.presentStudentIds)
+        .eq("class_id", plan.class_id)
+        .gte("checked_in_at", dayStart.toISOString())
+        .lt("checked_in_at", new Date(dayStart.getTime() + 86400000).toISOString());
+      if (eAlready) throw new Error(eAlready.message);
+      const present = new Set((already ?? []).map((r: { student_id: string | null }) => r.student_id));
+      const rows = data.presentStudentIds.filter((sid) => !present.has(sid)).map((sid) => ({
         owner_id: context.userId,
         student_id: sid,
         class_id: plan.class_id,
@@ -938,8 +948,10 @@ export const registerLessonDelivery = createServerFn({ method: "POST" })
         created_by: context.userId,
         notes: "Registrado via Planos de Aula",
       }));
-      const { error: eAtt } = await context.supabase.from("dojo_attendance").insert(rows);
-      if (eAtt) throw new Error(eAtt.message);
+      if (rows.length) {
+        const { error: eAtt } = await context.supabase.from("dojo_attendance").insert(rows);
+        if (eAtt) throw new Error(eAtt.message);
+      }
     }
 
     return { ok: true, historyId: history?.id };

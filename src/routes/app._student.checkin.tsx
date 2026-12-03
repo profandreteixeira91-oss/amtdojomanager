@@ -1,4 +1,4 @@
-import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyAttendance, selfCheckin, getMyStudent } from "@/lib/student/student.functions";
@@ -138,8 +138,12 @@ function CheckinPage() {
     }
   }
 
-  // Auto check-in ao abrir via QR fixo da academia (URL com token)
+  // Auto check-in ao abrir via QR fixo da academia (URL com token).
+  // O token sai do endereço assim que o check-in é disparado: senão, ao reabrir o app (aba restaurada, app
+  // voltando do segundo plano, recarregar a página) a tela montava de novo e refazia o check-in sozinha —
+  // era a origem dos check-ins duplicados no fim da aula. Escanear o QR outra vez continua funcionando.
   const autoTriggered = useMemo(() => ({ done: false }), []);
+  const navigate = useNavigate();
   useEffect(() => {
     if (
       search.auto === "fixed_qr" &&
@@ -148,7 +152,9 @@ function CheckinPage() {
       methods?.allowFixedQr
     ) {
       autoTriggered.done = true;
-      doUnitQrCheckin(search.t);
+      const token = search.t;
+      void navigate({ to: "/app/checkin", search: {}, replace: true });
+      doUnitQrCheckin(token);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search.auto, search.t, methods?.allowFixedQr]);

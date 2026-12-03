@@ -69,6 +69,21 @@ export function todayISO(): string {
   return dayFormatter.format(new Date());
 }
 
+/**
+ * Instante (Date) da meia-noite de um dia do calendário no fuso do Brasil, para filtrar timestamps
+ * (`checked_in_at >= brDayStart(dia)`). O Brasil não tem horário de verão desde 2019 (UTC-3 fixo).
+ * Nunca usar `setHours(0,0,0,0)` ou `new Date(y, m, d)` no servidor: ele roda em UTC e o "dia" começaria às 21h.
+ */
+export function brDayStart(iso: string = todayISO()): Date {
+  return new Date(`${iso}T00:00:00-03:00`);
+}
+
+/** Instante de um horário local (`HH:MM[:SS]`) de um dia do calendário no fuso do Brasil. */
+export function brDateTime(iso: string, time: string): Date {
+  const t = time.length === 5 ? `${time}:00` : time.slice(0, 8);
+  return new Date(`${iso}T${t}-03:00`);
+}
+
 /** Hora atual "HH:MM" no fuso do Brasil. */
 export function nowTimeBR(): string {
   const parts = partsFormatter.formatToParts(new Date());

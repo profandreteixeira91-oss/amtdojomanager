@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PRESENT_STATUSES } from "@/lib/dojo/attendance-status";
+import { brDayStart, dayISO, monthStartISO, todayISO } from "@/lib/dates";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 
@@ -110,32 +111,36 @@ export async function validateAndResolveCheckin(
     const currentMatch = validMatches.find((m: any) => m.class_id === classIdToUse) || validMatches[0];
     const [sh, sm, ssec] = String(currentMatch.start_time).split(":").map(Number);
     const startMin = sh * 60 + sm + (ssec || 0) / 60;
-    const winStart = startMin - preWindow;
-    const winEnd = startMin + postWindow;
-    // Build ISO timestamps for today's window in the academy timezone.
-    // We reuse the same TZ-derived "today" (YYYY-MM-DD) captured via Intl.
-    const todayParts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(now).reduce((acc: any, p) => { acc[p.type] = p.value; return acc; }, {});
-    const todayLocal = `${todayParts.year}-${todayParts.month}-${todayParts.day}`;
-    const toHHMM = (mins: number) => {
-      const clamped = Math.max(0, Math.min(24 * 60 - 1, Math.round(mins)));
-      const H = String(Math.floor(clamped / 60)).padStart(2, "0");
-      const M = String(clamped % 60).padStart(2, "0");
-      return `${H}:${M}:00`;
-    };
-    const fromIso = `${todayLocal}T${toHHMM(winStart)}`;
-    const toIso = `${todayLocal}T${toHHMM(winEnd)}`;
-    const { count } = await supabase
-      .from("dojo_attendance")
-      .select("id", { count: "exact", head: true })
-      .eq("student_id", studentId)
-      .eq("class_id", classIdToUse)
-      .gte("checked_in_at", fromIso)
-      .lte("checked_in_at", toIso);
+    // Instante real de um minuto do dia local (o banco guarda em UTC). Antes as janelas eram montadas como
+    // "2026-12-01T17:20:00" sem fuso, o banco lia como UTC e a busca olhava 3 h antes: a trava nunca achava o
+    // check-in anterior e o aluno ficava com presença duplicada (ex.: o app reaberto refazia o check-in do QR).
+    const at = (mins: number) => new Date(now.getTime() - (nowMinutes - mins) * 60_000).toISOString();
+    const winFrom = at(startMin - preWindow);
+    const winTo = at(startMin + postWindow);
+    // Turma com um único horário hoje: um check-in por dia. Com mais de um horário (ex.: 08:00 e 18:00): um por horário.
+    const sameClassToday = schedules.filter((s: any) => s.class_id === classIdToUse).length;
+    const [classFrom, classTo] = sameClassToday <= 1 ? [at(0), at(24 * 60)] : [winFrom, winTo];
+    const [sameClass, noClass] = await Promise.all([
+      supabase
+        .from("dojo_attendance")
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", studentId)
+        .eq("class_id", classIdToUse)
+        .in("status", PRESENT_STATUSES as unknown as string[])
+        .gte("checked_in_at", classFrom)
+        .lt("checked_in_at", classTo),
+      // Presença lançada sem turma (ex.: manual/retroativa) dentro da janela desta aula também conta.
+      supabase
+        .from("dojo_attendance")
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", studentId)
+        .is("class_id", null)
+        .in("status", PRESENT_STATUSES as unknown as string[])
+        .gte("checked_in_at", winFrom)
+        .lte("checked_in_at", winTo),
+    ]);
 
-    if (count && count > 0) {
+    if ((sameClass.count ?? 0) > 0 || (noClass.count ?? 0) > 0) {
       return { classId: classIdToUse, isValid: false, reason: "duplicate_checkin" };
     }
   }
@@ -183,16 +188,32 @@ export const listAttendance = createServerFn({ method: "GET" })
       .parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
-    let q = context.supabase
-      .from("dojo_attendance")
-      .select("*, dojo_students(id, full_name), dojo_units(id, name)")
-      .order("checked_in_at", { ascending: false })
-      .limit(data.limit ?? 200);
-    if (data.unitId) q = q.eq("unit_id", data.unitId);
-    if (data.studentId) q = q.eq("student_id", data.studentId);
-    if (data.from) q = q.gte("checked_in_at", data.from);
-    if (data.to) q = q.lte("checked_in_at", data.to);
-    const { data: rows, error } = await q;
+    const build = () => {
+      let q = context.supabase
+        .from("dojo_attendance")
+        .select("*, dojo_students(id, full_name), dojo_units(id, name)")
+        .order("checked_in_at", { ascending: false })
+        .order("id", { ascending: false });
+      if (data.unitId) q = q.eq("unit_id", data.unitId);
+      if (data.studentId) q = q.eq("student_id", data.studentId);
+      if (data.from) q = q.gte("checked_in_at", data.from);
+      if (data.to) q = q.lte("checked_in_at", data.to);
+      return q;
+    };
+    // Histórico de UM aluno sem limite informado (ficha do aluno): traz tudo, em páginas de 1000 (limite do
+    // PostgREST). Antes a ficha pedia só 200 e mostrava esse corte como "Total", diferente do app do aluno.
+    if (data.studentId && data.limit == null) {
+      const PAGE = 1000;
+      const all: any[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data: rows, error } = await build().range(from, from + PAGE - 1);
+        if (error) throw new Error(error.message);
+        all.push(...(rows ?? []));
+        if (!rows || rows.length < PAGE) break;
+      }
+      return all;
+    }
+    const { data: rows, error } = await build().limit(data.limit ?? 200);
     if (error) throw new Error(error.message);
     return rows ?? [];
   });
@@ -200,10 +221,11 @@ export const listAttendance = createServerFn({ method: "GET" })
 export const attendanceStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const now = new Date();
-    const startDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const startWeek = new Date(now.getTime() - 7 * 86400000).toISOString();
-    const startMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    // "Hoje" e "mês" no fuso do Brasil (o servidor roda em UTC), iguais aos da tela de Check-in.
+    const today = todayISO();
+    const startDay = brDayStart(today).toISOString();
+    const startWeek = new Date(brDayStart(today).getTime() - 7 * 86400000).toISOString();
+    const startMonth = brDayStart(monthStartISO(today)).toISOString();
     const [d, w, m] = await Promise.all([
       context.supabase.from("dojo_attendance").select("id", { count: "exact", head: true }).in("status", PRESENT_STATUSES as unknown as string[]).gte("checked_in_at", startDay),
       context.supabase.from("dojo_attendance").select("id", { count: "exact", head: true }).in("status", PRESENT_STATUSES as unknown as string[]).gte("checked_in_at", startWeek),
@@ -380,10 +402,9 @@ export const retroactiveCheckin = createServerFn({ method: "POST" })
     if (!student) throw new Error("Aluno não encontrado");
 
     // Duplicidade: mesmo aluno, mesmo dia e mesma turma
-    const dayStart = new Date(when);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(when);
-    dayEnd.setHours(23, 59, 59, 999);
+    // Dia do check-in no fuso do Brasil (setHours no servidor UTC fazia o "dia" ir das 21h às 20h59).
+    const dayStart = brDayStart(dayISO(when));
+    const dayEnd = new Date(dayStart.getTime() + 86400000 - 1);
 
     let dupQ = context.supabase
       .from("dojo_attendance")

@@ -68,16 +68,24 @@ export const getClassRanking = createServerFn({ method: "GET" })
     // Conta TODOS os check-ins do aluno (mesma leitura do perfil do aluno):
     // não filtra por class_id nem por status — reflete o total exibido em
     // "Frequência → Total" na ficha individual.
-    let attQuery = supabaseAdmin
-      .from("dojo_attendance")
-      .select("student_id, checked_in_at")
-      .in("student_id", studentIds)
-      .in("status", PRESENT_STATUSES as unknown as string[]);
-    if (sinceIso) attQuery = attQuery.gte("checked_in_at", sinceIso);
-    if (untilIso) attQuery = attQuery.lt("checked_in_at", untilIso);
-
-    const { data: attendance, error: attErr } = await attQuery;
-    if (attErr) throw new Error(attErr.message);
+    // Paginado: o PostgREST devolve no máximo 1000 linhas por requisição. Sem isso, turmas cujos alunos somam
+    // mais de 1000 check-ins no período tinham o ranking cortado (e diferente do ranking do app do aluno).
+    const PAGE = 1000;
+    const attendance: Array<{ student_id: string }> = [];
+    for (let from = 0; ; from += PAGE) {
+      let attQuery = supabaseAdmin
+        .from("dojo_attendance")
+        .select("student_id")
+        .in("student_id", studentIds)
+        .in("status", PRESENT_STATUSES as unknown as string[])
+        .order("id", { ascending: true });
+      if (sinceIso) attQuery = attQuery.gte("checked_in_at", sinceIso);
+      if (untilIso) attQuery = attQuery.lt("checked_in_at", untilIso);
+      const { data: page, error: attErr } = await attQuery.range(from, from + PAGE - 1);
+      if (attErr) throw new Error(attErr.message);
+      attendance.push(...((page ?? []) as Array<{ student_id: string }>));
+      if (!page || page.length < PAGE) break;
+    }
 
     const counts: Record<string, number> = {};
     for (const id of studentIds) counts[id] = 0;

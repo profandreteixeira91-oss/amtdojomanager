@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { dayISO } from "@/lib/dates";
+import { dayISO, brDayStart, monthStartISO } from "@/lib/dates";
 
 // ---------- Search students ----------
 export const searchStudents = createServerFn({ method: "GET" })
@@ -38,8 +38,8 @@ export const checkinDashboard = createServerFn({ method: "GET" })
     const weekAgo = new Date(startDayDate.getTime() - 7 * 86400000);
     const startWeek = weekAgo.toISOString();
     
-    const monthStart = new Date(startDayDate.getFullYear(), startDayDate.getMonth(), 1);
-    const startMonth = monthStart.toISOString();
+    // Início do mês no fuso do Brasil (new Date(y, m, 1) no servidor UTC começava às 21h do último dia do mês anterior).
+    const startMonth = brDayStart(monthStartISO(brToday)).toISOString();
     
     const supa = context.supabase;
 
@@ -119,7 +119,8 @@ export const checkinDashboard = createServerFn({ method: "GET" })
 export const presentNowList = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const startDay = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+    // "Hoje" no fuso do Brasil (setHours no servidor UTC incluía os check-ins de ontem a partir das 21h).
+    const startDay = brDayStart().toISOString();
     const { data, error } = await context.supabase
       .from("dojo_attendance")
       .select("id, checked_in_at, method, dojo_students(id, full_name, photo_url)")

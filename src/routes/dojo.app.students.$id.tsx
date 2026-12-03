@@ -152,7 +152,7 @@ function StudentDetail() {
   const { data: branding } = useDojoBranding();
   const attendance = useQuery({
     queryKey: ["dojo-attendance", id],
-    queryFn: () => attendanceFn({ data: { studentId: id, limit: 200 } }),
+    queryFn: () => attendanceFn({ data: { studentId: id } }),
   });
   const studentClassesFn = useServerFn(listStudentClasses);
   const studentClasses = useQuery({
