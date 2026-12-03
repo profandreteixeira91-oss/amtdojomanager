@@ -467,7 +467,7 @@ export const saveDojoStudent = createServerFn({ method: "POST" })
     current_belt_id: z.string().uuid().optional().nullable(),
     current_degree: z.number().int().min(0).max(20).optional().nullable(),
     status: z.enum(["active","inactive","frozen"]).optional(),
-    notes: z.string().max(2000).optional().nullable(),
+    notes: z.string().max(20000).optional().nullable(),
     anamnesis: z.record(z.string(), z.any()).optional(),
     has_medical_clearance: z.boolean().optional(),
     medical_clearance_date: z.string().optional().nullable(),

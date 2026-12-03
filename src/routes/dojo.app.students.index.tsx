@@ -1,5 +1,5 @@
 import { formatDegree, degreeSuffix, degreeUnit, formatBeltFull } from "@/lib/dojo/degree-label";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ComponentType } from "react";
@@ -234,6 +234,7 @@ function StudentsPage() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 20;
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   const [form, setForm] = useState<StudentForm>(emptyForm);
   // Pré-cadastro da matrícula online sendo analisado: salvar = aprovar (aluno ativo + plano).
   const [approving, setApproving] = useState(false);
@@ -319,9 +320,22 @@ function StudentsPage() {
     if (target) {
       openEdit(target);
       try { sessionStorage.removeItem("dojo-edit-student"); } catch {}
+      // Veio do perfil ("Cadastro completo"): ao fechar a edição, volta para o perfil.
+      let back: string | null = null;
+      try { back = sessionStorage.getItem("dojo-edit-student-return"); sessionStorage.removeItem("dojo-edit-student-return"); } catch {}
+      if (back === editId) setReturnToProfile(editId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data]);
+
+  const [returnToProfile, setReturnToProfile] = useState<string | null>(null);
+  useEffect(() => {
+    if (open || !returnToProfile) return;
+    const back = returnToProfile;
+    setReturnToProfile(null);
+    navigate({ to: "/dojo/app/students/$id", params: { id: back } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, returnToProfile]);
 
   const filtered = (q.data ?? []).filter((s: any) => {
     if (s.status === "pending") return false;

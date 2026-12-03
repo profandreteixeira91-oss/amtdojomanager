@@ -237,9 +237,9 @@ Pai e filho podem usar o mesmo e-mail no app: o app mostra um seletor de aluno.`
       "gerar mensalidade do aluno",
     ],
     resposta: `1. Em [Alunos](/dojo/app/students), busque o aluno e clique em “Abrir”.
-2. Na ficha, abra a aba “Plano”.
-3. Escolha o plano, o dia de vencimento e a data de início.
-4. Clique em “Criar matrícula”.
+2. No perfil, abra “Plano e financeiro” › “Plano” e clique em “Cadastrar plano”.
+3. Escolha o plano, o dia de vencimento e a data de início (o valor é opcional; em branco usa o do plano, 0,00 = bolsista).
+4. Clique em “Cadastrar”.
 
 As mensalidades passam a ser geradas sozinhas (Financeiro › Contas a receber).`,
     tela: "/dojo/app/students",
@@ -256,7 +256,8 @@ As mensalidades passam a ser geradas sozinhas (Financeiro › Contas a receber).
       "mudar valor da mensalidade de um aluno",
       "mudar dia de vencimento do aluno",
     ],
-    resposta: `Abra a ficha do aluno em [Alunos](/dojo/app/students) › aba “Plano” e use “Trocar de plano”. Ali você escolhe o novo plano, o dia de vencimento e a data de início.`,
+    resposta: `Abra o perfil do aluno em [Alunos](/dojo/app/students) › “Plano e financeiro” › “Plano” e clique em “Trocar plano”. Escolha o novo plano, o valor (opcional), o dia de vencimento e o início da nova vigência. O novo valor entra na próxima cobrança.
+Para só mudar o valor ou o dia de vencimento do plano atual, use “Editar” no mesmo cartão.`,
     tela: "/dojo/app/students",
     relacionadas: ["matricular-plano", "criar-plano"],
   },
@@ -291,8 +292,8 @@ O aluno preenche os dados, escolhe o plano e já recebe a cobrança da 1ª mensa
       "aluno machucado vai ficar parado",
       "suspender mensalidade",
     ],
-    resposta: `1. Abra a ficha do aluno em [Alunos](/dojo/app/students).
-2. Clique em “Cancelar matrícula” e escolha **“Trancar matrícula”**.
+    resposta: `1. Abra o perfil do aluno em [Alunos](/dojo/app/students).
+2. Clique em “Mais ações” › **“Trancar matrícula”**.
 3. Se quiser, preencha “Reativar automaticamente em” (em branco = tempo indeterminado) e confirme.
 
 Trancar suspende as mensalidades que ainda não venceram e os lembretes; o aluno continua cadastrado e pode ser reativado a qualquer momento.`,
@@ -310,7 +311,7 @@ Trancar suspende as mensalidades que ainda não venceram e os lembretes; o aluno
       "cancelar matrícula definitivamente",
       "desmatricular aluno",
     ],
-    resposta: `Na ficha do aluno ([Alunos](/dojo/app/students)), clique em “Cancelar matrícula”. Há duas opções:
+    resposta: `No perfil do aluno ([Alunos](/dojo/app/students)), clique em “Mais ações” › “Cancelar matrícula”. Há duas opções:
 - **“Trancar matrícula”**: pausa as cobranças e pode ser revertida. Na dúvida, prefira esta.
 - **“Cancelar definitivamente”**: encerra a matrícula e **apaga todos os registros** do aluno (presenças, mensalidades, contratos, graduações, avaliações, fotos) e o acesso ao app. Não tem volta.`,
     tela: "/dojo/app/students",
@@ -326,7 +327,7 @@ Trancar suspende as mensalidades que ainda não venceram e os lembretes; o aluno
       "destrancar matrícula",
       "reativar matrícula",
     ],
-    resposta: `Abra a ficha do aluno em [Alunos](/dojo/app/students) e use “Reativar matrícula”. Se você definiu uma data em “Reativar automaticamente em”, a reativação acontece sozinha nesse dia.
+    resposta: `Abra o perfil do aluno em [Alunos](/dojo/app/students) e clique em “Reativar matrícula” (no topo ou no aviso de matrícula trancada). Se você definiu uma data em “Reativar automaticamente em”, a reativação acontece sozinha nesse dia.
 Aluno com matrícula cancelada definitivamente não pode ser reativado: cadastre de novo.`,
     tela: "/dojo/app/students",
     relacionadas: ["trancar-matricula"],
@@ -341,7 +342,13 @@ Aluno com matrícula cancelada definitivamente não pode ser reativado: cadastre
       "editar dados do aluno",
       "corrigir telefone do aluno",
     ],
-    resposta: `Em [Alunos](/dojo/app/students), clique em “Abrir” na linha do aluno. A ficha mostra faixa, plano, presença do mês e mensalidades, com as abas Dados, Academia, Plano, Turmas, Frequência, Graduações, Certificados, Competições, Contratos, Documentos, Anamnese, LGPD, Observações e Benefícios. Para corrigir dados, use a aba “Dados”.`,
+    resposta: `Em [Alunos](/dojo/app/students), clique em “Abrir” na linha do aluno. O perfil abre na **Visão geral** (plano, financeiro, frequência, faixa, contato, turmas e atividade recente), com avisos do que precisa de atenção (cobrança vencida, aluno sem plano, sem telefone). As outras seções:
+- **Cadastro**: Dados pessoais, Saúde, Termos e LGPD, App e check-in (PIN, QR e código de senha) e Benefícios.
+- **Plano e financeiro**: Plano, Mensalidades (receber, corrigir, enviar e cobrança avulsa) e Contratos.
+- **Evolução**: Graduações, Certificados e Competições.
+- **Frequência**: Presenças e Turmas.
+- **Anotações**: anotações da equipe e o histórico do aluno.
+Para corrigir dados, clique em “Editar dados” no topo (ou em “Editar” no bloco). Faixas, turmas e unidade ficam em “Mais ações” › “Cadastro completo”.`,
     tela: "/dojo/app/students",
     relacionadas: ["analise-atleta", "anamnese"],
   },
@@ -355,7 +362,7 @@ Aluno com matrícula cancelada definitivamente não pode ser reativado: cadastre
       "relatório do aluno",
       "frequência do aluno no ano",
     ],
-    resposta: `Na ficha do aluno, abra a **Análise Individual do Atleta**: índice de performance, check-ins dos últimos 365 dias, maior sequência, frequência mensal e por dia da semana, mapa de calor anual, avaliações, graduações, medalhas e alertas automáticos.`,
+    resposta: `No perfil do aluno, clique em “Desempenho” para abrir a **Análise Individual do Atleta**: índice de performance, check-ins dos últimos 365 dias, maior sequência, frequência mensal e por dia da semana, mapa de calor anual, avaliações, graduações, medalhas e alertas automáticos.`,
     tela: "/dojo/app/students",
     relacionadas: ["ficha-aluno", "aplicar-avaliacao"],
   },
@@ -369,7 +376,7 @@ Aluno com matrícula cancelada definitivamente não pode ser reativado: cadastre
       "tipo sanguíneo e plano de saúde",
       "lesão do aluno",
     ],
-    resposta: `A saúde básica (tipo sanguíneo e plano de saúde) é preenchida no cadastro, e a ficha completa fica na aba “Anamnese” da ficha do aluno ([Alunos](/dojo/app/students)).`,
+    resposta: `A saúde básica (tipo sanguíneo e plano de saúde) é preenchida no cadastro, e a ficha completa fica no perfil do aluno ([Alunos](/dojo/app/students)) › “Cadastro” › “Saúde”, onde dá para editar direto em “Editar”.`,
     tela: "/dojo/app/students",
     relacionadas: ["ficha-aluno", "lgpd"],
   },
@@ -383,7 +390,7 @@ Aluno com matrícula cancelada definitivamente não pode ser reativado: cadastre
       "termo de responsabilidade",
       "consentimento lgpd",
     ],
-    resposta: `As autorizações são marcadas na etapa final do cadastro: LGPD, biometria facial e termo de responsabilidade são obrigatórias; o uso de imagem é opcional. Depois, consulte na aba “LGPD” da ficha do aluno.`,
+    resposta: `As autorizações são marcadas na etapa final do cadastro: LGPD, biometria facial e termo de responsabilidade são obrigatórias; o uso de imagem é opcional. Depois, consulte no perfil do aluno › “Cadastro” › “Termos e LGPD”.`,
     tela: "/dojo/app/students",
     relacionadas: ["cadastrar-aluno", "contrato-matricula"],
   },
@@ -562,7 +569,7 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
       "tirar aluno da turma",
       "lista de alunos da turma",
     ],
-    resposta: `Em [Turmas](/dojo/app/classes), use “Gerenciar alunos da turma” na turma desejada. Também dá para ver as turmas de cada aluno na aba “Turmas” da ficha dele.`,
+    resposta: `Em [Turmas](/dojo/app/classes), use “Gerenciar alunos da turma” na turma desejada. Também dá para ver as turmas de cada aluno no perfil dele › “Frequência” › “Turmas”.`,
     tela: "/dojo/app/classes",
     relacionadas: ["criar-turma", "limite-turma"],
   },
@@ -670,7 +677,22 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
     ],
     resposta: `Abra [Check-in](/dojo/app/checkin) › aba “Kiosk” num tablet ou computador da recepção. O aluno se identifica com o PIN ou o QR pessoal dele (aba “PIN/QR”). Ative essas formas na aba “Configurações”.`,
     tela: "/dojo/app/checkin",
-    relacionadas: ["checkin-config", "checkin-manual"],
+    relacionadas: ["checkin-config", "checkin-manual", "pin-qr-aluno"],
+  },
+  {
+    id: "pin-qr-aluno",
+    tema: "Check-in",
+    perguntas: [
+      "Onde vejo o PIN e o QR Code do aluno?",
+      "pin do aluno",
+      "qr code do aluno",
+      "aluno esqueceu o pin",
+      "gerar novo pin",
+      "imprimir qr do aluno",
+    ],
+    resposta: `No perfil do aluno ([Alunos](/dojo/app/students)) › “Cadastro” › “App e check-in”, o bloco “Check-in” mostra o PIN e o QR Code pessoal. Use “Novo PIN” ou “Novo QR” para trocar (o código anterior deixa de funcionar) e “Baixar QR” para imprimir. O QR é o mesmo da carteirinha do app.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["kiosk", "senha-aluno"],
   },
   {
     id: "checkin-manual",
@@ -713,7 +735,7 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
 - “Painel”: presentes agora, check-ins de hoje, média diária e horário de pico.
 - “Presentes”: quem está no dojo.
 - “Histórico” e “Relatórios”: presenças por período.
-A frequência de cada aluno fica na ficha dele (aba “Frequência”).`,
+A frequência de cada aluno fica no perfil dele › “Frequência” (calendário das últimas 12 semanas e histórico de check-ins).`,
     tela: "/dojo/app/checkin",
     relacionadas: ["ranking", "checkin-manual"],
   },
@@ -801,7 +823,7 @@ Faixas “global AMT” já vêm prontas e não podem ser editadas; as suas fica
 2. Em “Critério para próxima graduação”, escolha o modo: tempo mínimo, mínimo de aulas (check-ins), mediante avaliação ou mérito (decisão do instrutor).
 3. Preencha meses e/ou aulas mínimas e clique em “Salvar”.
 
-Em [Graduações](/dojo/app/graduations) cada aluno mostra o progresso. Na ficha do aluno dá para mudar o critério só para ele.`,
+Em [Graduações](/dojo/app/graduations) cada aluno mostra o progresso. No perfil do aluno › “Evolução” › “Graduações” dá para mudar o critério só para ele.`,
     tela: "/dojo/app/belts",
     tutorial: "criterios-graduacao",
     relacionadas: ["graduar-aluno", "faixas"],
@@ -1182,7 +1204,7 @@ Pagamentos pelo AMT Pay dão baixa sozinhos.`,
       "gerar cobrança do mês",
       "mensalidades automáticas",
     ],
-    resposta: `As mensalidades são geradas sozinhas a partir da matrícula do aluno no plano (dia de vencimento e data de início escolhidos na matrícula). Se um aluno não tem cobranças, confira na ficha dele › aba “Plano” se há matrícula ativa. Acompanhe em [Financeiro](/dojo/app/finance) › “Mensalidades” ou “Contas a receber”.`,
+    resposta: `As mensalidades são geradas sozinhas a partir da matrícula do aluno no plano (dia de vencimento e data de início escolhidos na matrícula). Se um aluno não tem cobranças, confira no perfil dele › “Plano e financeiro” › “Plano” se há matrícula ativa (o perfil também avisa “Aluno sem plano ativo”). Acompanhe em [Financeiro](/dojo/app/finance) › “Mensalidades” ou “Contas a receber”.`,
     tela: "/dojo/app/finance",
     relacionadas: ["matricular-plano", "dar-baixa"],
   },
@@ -1249,7 +1271,7 @@ Pagamentos pelo AMT Pay dão baixa sozinhos.`,
 2. Escreva as cláusulas e insira as variáveis do aluno (nome, CPF, plano…) pelo painel “Variáveis”.
 3. Clique em “Salvar”.
 
-O contrato é gerado na última etapa do cadastro do aluno ou na ficha dele › aba “Contratos” › “Novo contrato”.`,
+O contrato é gerado na última etapa do cadastro do aluno ou no perfil dele › “Plano e financeiro” › “Contratos” › “Novo contrato”.`,
     tela: "/dojo/app/contracts/templates",
     tutorial: "contratos-digitais",
     relacionadas: ["contratos-emitidos", "pin-financeiro"],
@@ -1263,7 +1285,7 @@ O contrato é gerado na última etapa do cadastro do aluno ou na ficha dele › 
       "status do contrato",
       "histórico de contratos",
     ],
-    resposta: `Em [Contratos emitidos](/dojo/app/contracts/issued) ficam todos os contratos gerados, com o status e a linha do tempo de cada um. Os do aluno também aparecem na ficha dele (aba “Contratos”).`,
+    resposta: `Em [Contratos emitidos](/dojo/app/contracts/issued) ficam todos os contratos gerados, com o status e a linha do tempo de cada um. Os do aluno também aparecem no perfil dele › “Plano e financeiro” › “Contratos”.`,
     tela: "/dojo/app/contracts/issued",
     relacionadas: ["contrato-matricula"],
   },
@@ -1355,10 +1377,10 @@ Para divulgar, em [QR do App](/dojo/app/student-app-qr) use “Imprimir cartaz�
       "código da academia",
       "aluno trocar senha",
     ],
-    resposta: `1. Abra a ficha do aluno em [Alunos](/dojo/app/students) e, na área “Senha do app”, clique em “Gerar código” (ou “Gerar novo código”).
+    resposta: `1. Abra o perfil do aluno em [Alunos](/dojo/app/students) › “Cadastro” › “App e check-in” e, no bloco “App do aluno”, clique em “Gerar código de recuperação” (ou “Gerar novo código”).
 2. Passe o código ao aluno: na tela de login do app ele escolhe redefinir a senha com o **código da academia** e cria uma senha nova.
 
-Se a ficha diz que o aluno ainda não ativou o app, ele mesmo cria a senha no primeiro acesso.`,
+Se o perfil diz que o aluno ainda não ativou o app, ele mesmo cria a senha no primeiro acesso.`,
     tela: "/dojo/app/students",
     tutorial: "app-aluno-acesso",
     relacionadas: ["app-acesso"],
