@@ -628,14 +628,14 @@ body:has(.dojo-theme) [data-sidebar="sidebar"][data-mobile="true"] {
 }
 :is(.dojo-theme, body:has(.dojo-theme)) [data-sidebar="group-label"] {
   font-size: 0.625rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgb(255 255 255 / 0.62);
 }
 :is(.dojo-theme, body:has(.dojo-theme)) [data-sidebar="menu-button"] {
   border-radius: 9px;
-  font-weight: 700;
+  font-weight: 400; /* sem negrito: leitura mais leve */
   color: #ffffff;
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
@@ -655,6 +655,7 @@ body:has(.dojo-theme) [data-sidebar="sidebar"][data-mobile="true"] {
 }
 :is(.dojo-theme, body:has(.dojo-theme)) [data-sidebar="menu-button"][data-active="true"] {
   box-shadow: 0 4px 12px -4px rgb(60 0 0 / 0.45);
+  font-weight: 400;
 }
 :is(.dojo-theme, body:has(.dojo-theme)) [data-sidebar="sidebar"] :focus-visible {
   outline-color: #ffffff;

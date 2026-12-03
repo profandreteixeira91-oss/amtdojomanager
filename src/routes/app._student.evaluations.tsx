@@ -1,58 +1,36 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { ArrowLeft, CalendarClock, ChevronRight, ClipboardCheck, Sparkles, Target } from "lucide-react";
 import { getMyEvaluations } from "@/lib/student/student.functions";
-import {
-  ClipboardCheck,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  ChevronRight,
-  Award,
-  ArrowLeft,
-} from "lucide-react";
+import { methodOptions, sessionTemplate, summarize, type Criterion, type TemplateSnapshot } from "@/lib/dojo/evaluation-scoring";
+import { CategoryBars, ResultChip, ScoreRing } from "@/components/dojo/evaluations/EvalUi";
 
 export const Route = createFileRoute("/app/_student/evaluations")({
   head: () => ({ meta: [{ title: "Minhas avaliações — Portal do Aluno" }] }),
   component: EvaluationsPage,
 });
 
-type Session = Awaited<ReturnType<typeof getMyEvaluations>>[number];
+type Session = Awaited<ReturnType<typeof getMyEvaluations>>[number] & { template_snapshot?: unknown; plan?: any };
 
-function fmtDate(iso?: string | null) {
+function fmt(iso?: string | null, time = false) {
   if (!iso) return "";
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo", day: "2-digit", month: "short", year: time ? undefined : "numeric",
+    ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });
 }
-
-const RESULT_META: Record<string, { label: string; tone: string; Icon: React.ComponentType<{ className?: string }> }> = {
-  approved: { label: "Aprovado", tone: "bg-emerald-50 text-emerald-800 ring-emerald-200", Icon: CheckCircle2 },
-  failed: { label: "Não aprovado", tone: "bg-red-50 text-red-800 ring-red-200", Icon: XCircle },
-  conditional: { label: "Aprovado condicional", tone: "bg-amber-50 text-amber-800 ring-amber-200", Icon: Award },
-  review: { label: "Em revisão", tone: "bg-blue-50 text-blue-800 ring-blue-200", Icon: Clock },
-};
-const STATUS_META: Record<string, { label: string; tone: string }> = {
-  draft: { label: "Rascunho", tone: "bg-neutral-100 text-neutral-700" },
-  scheduled: { label: "Agendada", tone: "bg-blue-50 text-blue-700 ring-1 ring-blue-200" },
-  in_progress: { label: "Em andamento", tone: "bg-amber-50 text-amber-800 ring-1 ring-amber-200" },
-  finished: { label: "Finalizada", tone: "bg-neutral-100 text-neutral-700" },
-};
+const planOf = (s: Session) => (Array.isArray(s.plan) ? s.plan[0] : s.plan) ?? null;
 
 function EvaluationsPage() {
   const fn = useServerFn(getMyEvaluations);
   const { data, isLoading } = useQuery({ queryKey: ["student", "my-evaluations"], queryFn: () => fn({}) });
   const [selected, setSelected] = useState<Session | null>(null);
-
   const list = (data ?? []) as Session[];
-  const stats = {
-    total: list.length,
-    approved: list.filter((s) => s.result === "approved").length,
-    avg: (() => {
-      const done = list.filter((s) => s.percentage != null);
-      if (done.length === 0) return null;
-      return Math.round(done.reduce((a, s) => a + (s.percentage ?? 0), 0) / done.length);
-    })(),
-  };
+  const upcoming = list.filter((s) => s.status === "scheduled").sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
+  const done = list.filter((s) => s.status === "done").sort((a, b) => String(b.finished_at).localeCompare(String(a.finished_at)));
+  const avg = done.length ? Math.round(done.reduce((a, s) => a + Number(s.percentage ?? 0), 0) / done.length) : null;
 
   if (selected) return <EvaluationDetail session={selected} onBack={() => setSelected(null)} />;
 
@@ -60,228 +38,144 @@ function EvaluationsPage() {
     <div className="space-y-4">
       <header>
         <h1 className="text-lg font-bold" style={{ color: "var(--sa-title)" }}>Minhas avaliações</h1>
-        <p className="text-xs text-neutral-500">Acompanhe suas avaliações técnicas e notas.</p>
+        <p className="text-xs text-neutral-500">Suas avaliações técnicas, notas e o retorno do professor.</p>
       </header>
 
-      {list.length > 0 && (
+      {done.length > 0 && (
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Total" value={stats.total} />
-          <Stat label="Aprovadas" value={stats.approved} tone="ok" />
-          <Stat label="Média" value={stats.avg != null ? `${stats.avg}%` : "—"} />
+          <Stat label="Concluídas" value={done.length} />
+          <Stat label="Aprovadas" value={done.filter((s) => s.result === "approved" || s.result === "conditional").length} />
+          <Stat label="Média" value={avg != null ? `${avg}%` : "—"} />
         </div>
       )}
 
       {isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl bg-neutral-100" />
-          ))}
-        </div>
+        <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-neutral-100" />)}</div>
       ) : list.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-neutral-100">
           <ClipboardCheck className="mx-auto h-8 w-8 text-neutral-300" />
           <p className="mt-2 text-sm font-medium text-neutral-600">Nenhuma avaliação ainda</p>
-          <p className="mt-1 text-xs text-neutral-400">
-            Quando seu instrutor registrar uma avaliação, ela aparecerá aqui.
-          </p>
+          <p className="mt-1 text-xs text-neutral-400">Quando seu professor agendar ou concluir uma avaliação, ela aparece aqui.</p>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {list.map((s) => {
-            const result = s.result ? RESULT_META[s.result] : null;
-            const status = STATUS_META[s.status ?? ""] ?? STATUS_META.draft;
-            const pct = s.percentage;
-            const finished = s.status === "finished";
-            return (
-              <li key={s.id}>
-                <button
-                  onClick={() => setSelected(s)}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-neutral-100 transition active:scale-[0.99]"
-                >
-                  <div
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white"
-                    style={{ background: "var(--sa-primary, #dc2626)" }}
-                  >
-                    <ClipboardCheck className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold" style={{ color: "var(--sa-title)" }}>
-                      {s.template?.title ?? "Avaliação"}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                      {finished && result ? (
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${result.tone}`}>
-                          <result.Icon className="h-3 w-3" />
-                          {result.label}
-                        </span>
-                      ) : (
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${status.tone}`}>
-                          {status.label}
-                        </span>
-                      )}
-                      {pct != null && (
-                        <span className="text-[10px] font-medium text-neutral-500">{pct}%</span>
-                      )}
-                      <span className="text-[10px] text-neutral-400">
-                        {fmtDate(s.finished_at ?? s.scheduled_at ?? s.started_at)}
-                      </span>
+        <>
+          {upcoming.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Próximas</h2>
+              {upcoming.map((s) => {
+                const tpl = sessionTemplate(s as any);
+                return (
+                  <div key={s.id} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><CalendarClock className="h-5 w-5" /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold" style={{ color: "var(--sa-title)" }}>{tpl?.title ?? "Avaliação"}</div>
+                      <div className="text-xs text-sky-700">{fmt(s.scheduled_at, true)}</div>
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-neutral-300" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                );
+              })}
+            </section>
+          )}
+          {done.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Concluídas</h2>
+              {done.map((s) => {
+                const tpl = sessionTemplate(s as any);
+                return (
+                  <button key={s.id} type="button" onClick={() => setSelected(s)}
+                    className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-neutral-100 transition active:scale-[0.99]">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-sm font-black text-white" style={{ background: "var(--sa-primary, #dc2626)" }}>
+                      {Math.round(Number(s.percentage ?? 0))}%
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold" style={{ color: "var(--sa-title)" }}>{tpl?.title ?? "Avaliação"}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <ResultChip result={s.result} />
+                        <span className="text-[11px] text-neutral-400">{fmt(s.finished_at)}</span>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-neutral-300" />
+                  </button>
+                );
+              })}
+            </section>
+          )}
+        </>
       )}
-
-      <Link
-        to="/app/graduations"
-        className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100"
-      >
-        <div>
-          <div className="text-sm font-semibold" style={{ color: "var(--sa-title)" }}>Ver minhas graduações</div>
-          <div className="text-xs text-neutral-500">Histórico de faixas e graus</div>
-        </div>
-        <ChevronRight className="h-4 w-4 text-neutral-300" />
-      </Link>
     </div>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string | number; tone?: "ok" }) {
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div
-      className="rounded-2xl p-3 text-center shadow-sm ring-1 ring-neutral-100"
-      style={{ background: "var(--sa-card, #fff)" }}
-    >
-      <div className={`text-lg font-bold ${tone === "ok" ? "text-emerald-600" : ""}`} style={tone ? undefined : { color: "var(--sa-title)" }}>
-        {value}
-      </div>
-      <div className="mt-0.5 text-[10px] uppercase tracking-wider text-neutral-400">{label}</div>
+    <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-neutral-100">
+      <div className="text-lg font-black" style={{ color: "var(--sa-title)" }}>{value}</div>
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{label}</div>
     </div>
   );
 }
 
 function EvaluationDetail({ session, onBack }: { session: Session; onBack: () => void }) {
-  const structure = (session.template?.structure ?? { categories: [] }) as {
-    categories: Array<{
-      id: string;
-      name: string;
-      weight: number;
-      criteria: Array<{ id: string; name: string; weight: number; max_score: number }>;
-    }>;
-  };
+  const tpl = sessionTemplate(session as any) as TemplateSnapshot | null;
   const scores = (session.scores ?? {}) as Record<string, number>;
-  const criteriaNotes = {} as Record<string, string>;
-  const result = session.result ? RESULT_META[session.result] : null;
+  const sum = useMemo(() => (tpl ? summarize(tpl.structure, scores, tpl.passing_score) : null), [tpl, scores]);
+  const plan = planOf(session);
+  const label = (cr: Criterion, v: number) => {
+    const opts = tpl ? methodOptions(tpl.method) : null;
+    if (!opts) return null;
+    const f = cr.max_score > cr.min_score ? (v - cr.min_score) / (cr.max_score - cr.min_score) : 1;
+    return opts.reduce((b, o) => (Math.abs(o.frac - f) < Math.abs(b.frac - f) ? o : b), opts[0]).label;
+  };
 
   return (
     <div className="space-y-4">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-xs font-medium text-neutral-500">
-        <ArrowLeft className="h-3.5 w-3.5" /> Voltar
-      </button>
-
-      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-        <div className="text-[10px] uppercase tracking-wider text-neutral-400">
-          {session.template?.method ?? ""} {session.template?.modality ? `· ${session.template.modality}` : ""}
-        </div>
-        <h1 className="mt-0.5 text-lg font-bold" style={{ color: "var(--sa-title)" }}>
-          {session.template?.title ?? "Avaliação"}
-        </h1>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-neutral-400">Nota</div>
-            <div className="text-2xl font-bold" style={{ color: "var(--sa-title)" }}>
-              {session.total_score != null && session.max_score != null
-                ? `${session.total_score.toFixed(1)}/${session.max_score}`
-                : "—"}
-            </div>
-            {session.percentage != null && (
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-100">
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: `${Math.min(100, session.percentage)}%`,
-                    background: session.result === "approved" ? "#10b981" : "var(--sa-primary, #dc2626)",
-                  }}
-                />
-              </div>
-            )}
-            {session.template?.passing_score != null && (
-              <div className="mt-1 text-[10px] text-neutral-500">
-                Mínimo: {session.template.passing_score}
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-neutral-400">Resultado</div>
-            {result ? (
-              <div className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${result.tone}`}>
-                <result.Icon className="h-3.5 w-3.5" /> {result.label}
-              </div>
-            ) : (
-              <div className="mt-1 text-xs text-neutral-500">Aguardando</div>
-            )}
-            {session.finished_at && (
-              <div className="mt-2 text-[10px] text-neutral-400">Concluída em {fmtDate(session.finished_at)}</div>
-            )}
+      <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-neutral-500"><ArrowLeft className="h-4 w-4" /> Voltar</button>
+      <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+        <div className="flex items-center gap-4">
+          <ScoreRing value={Number(session.percentage ?? sum?.percentage ?? 0)} passing={sum?.passingPct} label="nota" />
+          <div className="min-w-0">
+            <div className="text-base font-bold" style={{ color: "var(--sa-title)" }}>{tpl?.title ?? "Avaliação"}</div>
+            <div className="mt-1"><ResultChip result={session.result} /></div>
+            <div className="mt-1 text-xs text-neutral-500">{fmt(session.finished_at)}{sum?.passingPct != null ? ` · mínimo ${Math.round(sum.passingPct)}%` : ""}</div>
           </div>
         </div>
-      </section>
+      </div>
 
-      {structure.categories.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-            Detalhamento por critério
-          </h2>
-          {structure.categories.map((cat) => (
-            <div key={cat.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-              <div className="mb-3 text-sm font-semibold" style={{ color: "var(--sa-title)" }}>{cat.name}</div>
-              <ul className="space-y-2">
-                {cat.criteria.map((c) => {
-                  const score = scores[c.id];
-                  const note = criteriaNotes[c.id];
-                  const pct = score != null && c.max_score > 0 ? (score / c.max_score) * 100 : null;
-                  return (
-                    <li key={c.id} className="border-t border-neutral-100 pt-2 first:border-t-0 first:pt-0">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-xs font-medium text-neutral-700">{c.name}</span>
-                        <span className="text-xs font-semibold tabular-nums" style={{ color: "var(--sa-title)" }}>
-                          {score != null ? `${score}/${c.max_score}` : "—"}
-                        </span>
-                      </div>
-                      {pct != null && (
-                        <div className="mt-1 h-1 overflow-hidden rounded-full bg-neutral-100">
-                          <div
-                            className="h-full"
-                            style={{
-                              width: `${Math.max(0, Math.min(100, pct))}%`,
-                              background: pct >= 60 ? "#10b981" : pct >= 40 ? "#f59e0b" : "#ef4444",
-                            }}
-                          />
-                        </div>
-                      )}
-                      {note && (
-                        <div className="mt-1 rounded-lg bg-neutral-50 px-2 py-1.5 text-[11px] text-neutral-600">
-                          {note}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </section>
+      {(plan?.strong_points || plan?.improvement_points || plan?.next_evaluation_at) && (
+        <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+          <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: "var(--sa-title)" }}><Sparkles className="h-4 w-4 text-amber-500" /> Retorno do professor</div>
+          {plan.strong_points && <div><div className="text-xs font-semibold text-emerald-700">Pontos fortes</div><p className="whitespace-pre-wrap text-sm text-neutral-700">{plan.strong_points}</p></div>}
+          {plan.improvement_points && <div><div className="text-xs font-semibold text-amber-700">O que melhorar</div><p className="whitespace-pre-wrap text-sm text-neutral-700">{plan.improvement_points}</p></div>}
+          {plan.next_evaluation_at && <div className="flex items-center gap-1.5 text-xs text-neutral-600"><Target className="h-3.5 w-3.5" /> Próxima avaliação: <b>{new Date(`${plan.next_evaluation_at}T12:00:00`).toLocaleDateString("pt-BR")}</b></div>}
+        </div>
       )}
 
-      {session.observations && (
-        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-          <div className="text-[10px] uppercase tracking-wider text-neutral-400">Observações do instrutor</div>
-          <p className="mt-1 whitespace-pre-wrap text-xs text-neutral-700">{session.observations}</p>
-        </section>
+      {sum && sum.categories.length > 0 && (
+        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+          <div className="mb-3 text-sm font-bold" style={{ color: "var(--sa-title)" }}>Desempenho por categoria</div>
+          <CategoryBars categories={sum.categories} passing={sum.passingPct} />
+        </div>
       )}
+
+      {tpl?.structure.categories.map((cat) => (
+        <div key={cat.id} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-neutral-100">
+          <div className="border-b px-4 py-2.5 text-sm font-semibold" style={{ color: "var(--sa-title)" }}>{cat.name}</div>
+          <ul className="divide-y">
+            {cat.criteria.map((cr) => {
+              const v = scores[cr.id];
+              const has = typeof v === "number";
+              return (
+                <li key={cr.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                  <span className="min-w-0 text-neutral-700">{cr.name}</span>
+                  <span className="shrink-0 tabular-nums text-neutral-900">
+                    {has ? <>{label(cr, v) ? <b>{label(cr, v)}</b> : <b>{v}</b>}<span className="text-neutral-400">{label(cr, v) ? "" : `/${cr.max_score}`}</span></> : <span className="text-neutral-400">—</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }

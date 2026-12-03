@@ -1,176 +1,213 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
-import {
-  listEvalTechniques, saveEvalTechnique, deleteEvalTechnique, listEvalCategories,
-} from "@/lib/dojo/evaluations.functions";
-import { Card, CardContent } from "@/components/ui/card";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Archive, Check, Dumbbell, FolderTree, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
-} from "@/components/ui/dialog";
-import { Plus, Pencil, Trash2, Search } from "lucide-react";
-import { toast } from "sonner";
+  deleteEvalCategory, deleteEvalTechnique, listEvalCategories, listEvalTechniques, saveEvalCategory, saveEvalTechnique,
+} from "@/lib/dojo/evaluations.functions";
+import { Chip, Hint } from "@/components/dojo/evaluations/EvalUi";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dojo/app/evaluations/techniques")({
   component: TechniquesPage,
 });
 
-const emptyForm = () => ({
-  id: undefined as string | undefined,
-  name: "",
-  description: "",
-  category_id: "",
-  image_url: "",
-  default_score: 10,
-  required: false,
-  tags: "" as string,
-  archived: false,
-});
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const ALL = "__all__";
+const NONE = "__none__";
 
+type TechForm = { id?: string; name: string; description: string; category_id: string; default_score: number; required: boolean; tags: string; archived: boolean };
+const emptyTech = (category_id = ""): TechForm => ({ name: "", description: "", category_id, default_score: 10, required: false, tags: "", archived: false });
+
+/** Banco de técnicas: categorias (à esquerda) e técnicas da categoria escolhida. Usado para montar modelos. */
 function TechniquesPage() {
-  const listFn = useServerFn(listEvalTechniques);
-  const saveFn = useServerFn(saveEvalTechnique);
-  const delFn = useServerFn(deleteEvalTechnique);
-  const catFn = useServerFn(listEvalCategories);
   const qc = useQueryClient();
+  const catsFn = useServerFn(listEvalCategories);
+  const techFn = useServerFn(listEvalTechniques);
+  const saveCatFn = useServerFn(saveEvalCategory);
+  const delCatFn = useServerFn(deleteEvalCategory);
+  const saveTechFn = useServerFn(saveEvalTechnique);
+  const delTechFn = useServerFn(deleteEvalTechnique);
+  const cats = useQuery({ queryKey: ["eval-categories"], queryFn: () => catsFn() });
+  const techs = useQuery({ queryKey: ["eval-techniques"], queryFn: () => techFn() });
 
-  const { data } = useQuery({ queryKey: ["eval-techniques"], queryFn: () => listFn() });
-  const { data: cats } = useQuery({ queryKey: ["eval-categories"], queryFn: () => catFn() });
-
+  const [sel, setSel] = useState<string>(ALL);
   const [q, setQ] = useState("");
-  const [catFilter, setCatFilter] = useState("all");
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(emptyForm());
+  const [showArchived, setShowArchived] = useState(false);
+  const [newCat, setNewCat] = useState("");
+  const [editCat, setEditCat] = useState<{ id: string; name: string } | null>(null);
+  const [form, setForm] = useState<TechForm | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const filtered = useMemo(() => {
-    return (data ?? []).filter((t: any) => {
-      if (catFilter !== "all" && t.category_id !== catFilter) return false;
-      if (q && !t.name.toLowerCase().includes(q.toLowerCase())) return false;
-      return true;
-    });
-  }, [data, q, catFilter]);
+  const catList = (cats.data ?? []) as any[];
+  const techList = (techs.data ?? []) as any[];
+  const countBy = (cid: string | null) => techList.filter((t) => !t.archived && (cid === null ? !t.category_id : t.category_id === cid)).length;
 
-  const openNew = () => { setForm(emptyForm()); setOpen(true); };
-  const openEdit = (t: any) => {
-    setForm({
-      id: t.id, name: t.name, description: t.description ?? "",
-      category_id: t.category_id ?? "", image_url: t.image_url ?? "",
-      default_score: t.default_score, required: t.required,
-      tags: (t.tags ?? []).join(", "), archived: t.archived,
-    });
-    setOpen(true);
-  };
+  const rows = useMemo(() => techList
+    .filter((t) => showArchived || !t.archived)
+    .filter((t) => sel === ALL || (sel === NONE ? !t.category_id : t.category_id === sel))
+    .filter((t) => !q || fold(`${t.name} ${(t.tags ?? []).join(" ")}`).includes(fold(q))), [techList, sel, q, showArchived]);
 
-  const save = async () => {
-    if (!form.name.trim()) return toast.error("Nome obrigatório");
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["eval-categories"] }); qc.invalidateQueries({ queryKey: ["eval-techniques"] }); };
+
+  async function addCategory() {
+    const name = newCat.trim();
+    if (!name) return;
+    if (catList.some((c) => fold(c.name) === fold(name))) return toast.error("Já existe uma categoria com esse nome.");
     try {
-      await saveFn({
-        data: {
-          id: form.id,
-          name: form.name,
-          description: form.description || null,
-          category_id: form.category_id || null,
-          image_url: form.image_url || null,
-          default_score: Number(form.default_score),
-          required: form.required,
-          tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean),
-          archived: form.archived,
-        },
-      });
-      setOpen(false);
-      qc.invalidateQueries({ queryKey: ["eval-techniques"] });
-      toast.success("Salvo");
+      const r = await saveCatFn({ data: { name, order_index: catList.length } });
+      setNewCat(""); refresh(); setSel(r.id);
     } catch (e: any) { toast.error(e.message); }
-  };
-
-  const remove = async (id: string) => {
-    if (!confirm("Excluir técnica?")) return;
+  }
+  async function renameCategory() {
+    if (!editCat?.name.trim()) return setEditCat(null);
+    const cur = catList.find((c) => c.id === editCat.id);
     try {
-      await delFn({ data: { id } });
-      qc.invalidateQueries({ queryKey: ["eval-techniques"] });
+      await saveCatFn({ data: { id: editCat.id, name: editCat.name.trim(), description: cur?.description ?? null, order_index: cur?.order_index ?? 0, archived: cur?.archived ?? false } });
+      setEditCat(null); refresh();
     } catch (e: any) { toast.error(e.message); }
-  };
+  }
+  async function removeCategory(c: any) {
+    const n = countBy(c.id);
+    if (!confirm(`Excluir a categoria “${c.name}”?${n ? `\n\nAs ${n} técnica(s) dela continuam no banco, sem categoria.` : ""}\nModelos já montados não mudam.`)) return;
+    try { await delCatFn({ data: { id: c.id } }); if (sel === c.id) setSel(ALL); refresh(); } catch (e: any) { toast.error(e.message); }
+  }
+  async function saveTech() {
+    if (!form) return;
+    if (!form.name.trim()) return toast.error("Dê um nome à técnica.");
+    setSaving(true);
+    try {
+      await saveTechFn({ data: {
+        id: form.id, name: form.name.trim(), description: form.description || null, category_id: form.category_id || null,
+        default_score: Number(form.default_score) || 10, required: form.required,
+        tags: form.tags.split(",").map((s) => s.trim()).filter(Boolean), archived: form.archived,
+      } });
+      setForm(null); refresh(); toast.success("Técnica salva");
+    } catch (e: any) { toast.error(e.message); } finally { setSaving(false); }
+  }
+  async function removeTech(t: any) {
+    if (!confirm(`Excluir “${t.name}” do banco de técnicas?\nModelos já montados não mudam.`)) return;
+    try { await delTechFn({ data: { id: t.id } }); refresh(); } catch (e: any) { toast.error(e.message); }
+  }
+
+  const loading = cats.isLoading || techs.isLoading;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-black uppercase tracking-tight text-neutral-900">Biblioteca de técnicas</h2>
-          <p className="text-sm text-neutral-500 font-medium">Cadastre técnicas reutilizáveis em vários modelos.</p>
-        </div>
-        <Button onClick={openNew} className="bg-red-600 hover:bg-red-700 font-bold shadow-sm"><Plus className="h-4 w-4 mr-1.5" /> Nova técnica</Button>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-          <Input className="pl-10 h-10 border-neutral-200 bg-white shadow-sm" placeholder="Buscar técnica..." value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <select className="border border-neutral-200 rounded-md px-3 py-2 bg-white text-sm text-neutral-900 shadow-sm focus:ring-red-500" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-          <option value="all">Todas as categorias</option>
-          {(cats ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </div>
-
-      <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((t: any) => (
-          <Card key={t.id} className="overflow-hidden border-neutral-200 bg-white hover:bg-neutral-50 transition-all shadow-sm">
-            <CardContent className="p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-bold text-neutral-900 truncate">{t.name}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                    {t.category?.name ?? "Sem categoria"} • {t.default_score} pts
-                  </div>
+      <Hint>O banco de técnicas agiliza a montagem de modelos: no editor, escolha uma categoria daqui e as técnicas dela entram como critérios. Técnicas novas digitadas num modelo também são guardadas aqui.</Hint>
+      <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="rounded-2xl border bg-white p-3 shadow-sm">
+          <div className="mb-2 flex items-center gap-2 px-1 text-sm font-bold"><FolderTree className="h-4 w-4 text-red-600" /> Categorias</div>
+          <nav className="space-y-0.5">
+            {[{ id: ALL, name: "Todas as técnicas", n: techList.filter((t) => !t.archived).length }, ...catList.map((c) => ({ id: c.id, name: c.name, n: countBy(c.id), raw: c })),
+              ...(countBy(null) ? [{ id: NONE, name: "Sem categoria", n: countBy(null) }] : [])].map((c: any) => (
+              editCat?.id === c.id ? (
+                <div key={c.id} className="flex items-center gap-1">
+                  <Input className="h-8" autoFocus value={editCat?.name ?? ""} onChange={(e) => setEditCat((cur) => (cur ? { ...cur, name: e.target.value } : cur))} onKeyDown={(e) => { if (e.key === "Enter") void renameCategory(); if (e.key === "Escape") setEditCat(null); }} />
+                  <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => void renameCategory()}><Check className="h-4 w-4" /></Button>
                 </div>
-                <div className="flex gap-1 shrink-0">
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-neutral-400 hover:text-neutral-900" onClick={() => openEdit(t)}><Pencil className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-neutral-400 hover:text-red-500 hover:bg-red-50" onClick={() => remove(t.id)}><Trash2 className="h-4 w-4" /></Button>
+              ) : (
+                <div key={c.id} className={cn("group flex items-center gap-1 rounded-lg", sel === c.id ? "bg-red-50" : "hover:bg-neutral-50")}>
+                  <button type="button" onClick={() => setSel(c.id)} className={cn("flex min-w-0 flex-1 items-center justify-between gap-2 px-2.5 py-2 text-left text-sm", sel === c.id ? "font-semibold text-red-700" : "text-neutral-700")}>
+                    <span className="truncate">{c.name}</span>
+                    <span className="shrink-0 text-xs text-neutral-400">{c.n}</span>
+                  </button>
+                  {c.raw && (
+                    <div className="hidden shrink-0 pr-1 group-hover:flex">
+                      <button type="button" className="rounded p-1 text-neutral-400 hover:text-neutral-700" onClick={() => setEditCat({ id: c.id, name: c.name })} aria-label="Renomear"><Pencil className="h-3.5 w-3.5" /></button>
+                      <button type="button" className="rounded p-1 text-neutral-400 hover:text-red-600" onClick={() => void removeCategory(c.raw)} aria-label="Excluir"><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
+                  )}
                 </div>
-              </div>
-              {t.tags?.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {t.tags.map((tag: string) => <Badge key={tag} variant="secondary" className="text-[9px] font-black uppercase tracking-tight bg-neutral-100 text-neutral-600 border-0">{tag}</Badge>)}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-        {filtered.length === 0 && (
-          <div className="col-span-full text-sm font-medium text-neutral-400 p-10 text-center border-2 border-dashed border-neutral-100 rounded-2xl bg-white shadow-sm">
-            Nenhuma técnica cadastrada.
+              )
+            ))}
+          </nav>
+          <div className="mt-3 flex gap-1.5 border-t pt-3">
+            <Input className="h-9" placeholder="Nova categoria" value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void addCategory(); }} />
+            <Button size="icon" className="h-9 w-9 shrink-0 bg-neutral-900 hover:bg-neutral-800" onClick={() => void addCategory()} aria-label="Adicionar categoria"><Plus className="h-4 w-4" /></Button>
           </div>
-        )}
-      </div>
+        </aside>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-lg">
-          <DialogHeader><DialogTitle className="text-xl font-black uppercase tracking-tight text-neutral-900">{form.id ? "Editar" : "Nova"} técnica</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <Input className="border-neutral-200 bg-white shadow-sm" placeholder="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Textarea className="border-neutral-200 bg-white shadow-sm" rows={2} placeholder="Descrição" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            <div className="grid grid-cols-2 gap-2">
-              <select className="border border-neutral-200 rounded p-2 bg-white text-sm shadow-sm" value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
-                <option value="">Categoria...</option>
-                {(cats ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <Input className="border-neutral-200 bg-white shadow-sm" type="number" min={0} placeholder="Pontos" value={form.default_score} onChange={(e) => setForm({ ...form, default_score: Number(e.target.value) })} />
+        <section className="rounded-2xl border bg-white shadow-sm">
+          <div className="flex flex-col gap-2 border-b p-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <Input className="h-10 pl-9" placeholder="Buscar técnica ou etiqueta…" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <Input className="border-neutral-200 bg-white shadow-sm" placeholder="URL da imagem (opcional)" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} />
-            <Input className="border-neutral-200 bg-white shadow-sm" placeholder="Etiquetas separadas por vírgula" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.required} onChange={(e) => setForm({ ...form, required: e.target.checked })} />
-              Obrigatória
-            </label>
+            <label className="flex items-center gap-2 text-xs text-neutral-600"><input type="checkbox" className="accent-red-600" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Mostrar arquivadas</label>
+            <Button className="h-10 bg-red-600 hover:bg-red-700" onClick={() => setForm(emptyTech(sel !== ALL && sel !== NONE ? sel : ""))}><Plus className="mr-1.5 h-4 w-4" /> Nova técnica</Button>
           </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button onClick={save} className="bg-red-600 hover:bg-red-700 font-bold">Salvar técnica</Button>
+          {loading ? (
+            <div className="py-16 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-neutral-400" /></div>
+          ) : rows.length === 0 ? (
+            <div className="px-4 py-14 text-center">
+              <Dumbbell className="mx-auto h-8 w-8 text-neutral-300" />
+              <div className="mt-2 text-sm text-neutral-500">{q ? "Nenhuma técnica encontrada." : "Nenhuma técnica nesta categoria ainda."}</div>
+            </div>
+          ) : (
+            <ul className="divide-y">
+              {rows.map((t) => (
+                <li key={t.id} className={cn("flex items-start gap-3 px-4 py-3", t.archived && "opacity-60")}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-neutral-900">{t.name}</span>
+                      {t.required && <Chip tone="gray">obrigatória</Chip>}
+                      {t.archived && <Chip tone="amber" icon={Archive}>arquivada</Chip>}
+                    </div>
+                    {t.description && <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{t.description}</p>}
+                    <div className="mt-1 flex flex-wrap gap-1 text-[11px] text-neutral-400">
+                      <span>{t.default_score} pts</span>
+                      {sel === ALL && t.category?.name && <span>· {t.category.name}</span>}
+                      {(t.tags ?? []).map((tag: string) => <span key={tag} className="rounded bg-neutral-100 px-1.5 text-neutral-600">{tag}</span>)}
+                    </div>
+                  </div>
+                  <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Editar"
+                    onClick={() => setForm({ id: t.id, name: t.name, description: t.description ?? "", category_id: t.category_id ?? "", default_score: Number(t.default_score ?? 10), required: !!t.required, tags: (t.tags ?? []).join(", "), archived: !!t.archived })}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-red-600" aria-label="Excluir" onClick={() => void removeTech(t)}><Trash2 className="h-4 w-4" /></Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <Dialog open={!!form} onOpenChange={(v) => !v && setForm(null)}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-md">
+          <DialogHeader>
+            <DialogTitle>{form?.id ? "Editar técnica" : "Nova técnica"}</DialogTitle>
+            <DialogDescription>Fica no banco de técnicas para usar nos modelos.</DialogDescription>
+          </DialogHeader>
+          {form && (
+            <div className="space-y-3">
+              <Input autoFocus placeholder="Nome (ex.: Armlock da guarda)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Textarea rows={2} placeholder="Descrição / o que observar (opcional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <div className="grid grid-cols-2 gap-2">
+                <select className="h-10 rounded-md border border-input bg-background px-2 text-sm" value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}>
+                  <option value="">Sem categoria</option>
+                  {catList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <label className="flex items-center gap-2 text-sm text-neutral-600">
+                  <Input className="h-10 w-20" type="number" min={1} value={form.default_score} onChange={(e) => setForm({ ...form, default_score: Number(e.target.value) })} /> pts
+                </label>
+              </div>
+              <Input placeholder="Etiquetas separadas por vírgula (ex.: guarda, finalização)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
+              <div className="flex flex-wrap gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="checkbox" className="accent-neutral-900" checked={form.required} onChange={(e) => setForm({ ...form, required: e.target.checked })} /> Obrigatória nos modelos</label>
+                {form.id && <label className="flex items-center gap-2"><input type="checkbox" className="accent-amber-600" checked={form.archived} onChange={(e) => setForm({ ...form, archived: e.target.checked })} /> Arquivada</label>}
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setForm(null)}><X className="mr-1 h-4 w-4" /> Cancelar</Button>
+            <Button className="bg-red-600 hover:bg-red-700" disabled={saving} onClick={() => void saveTech()}>{saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Salvar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

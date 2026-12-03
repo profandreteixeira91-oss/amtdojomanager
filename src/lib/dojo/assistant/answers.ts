@@ -898,13 +898,13 @@ O plano é salvo sozinho. Para reaproveitar, use “Salvar como modelo”.`,
       "dar nota para o aluno",
       "avaliação técnica",
     ],
-    resposta: `1. Em [Avaliações](/dojo/app/evaluations/sessions), clique em “Nova Avaliação”.
-2. Escolha o modelo e o aluno e clique em “Criar e Iniciar”.
-3. Dê a nota de cada critério e escreva as observações (“Salvar” para continuar depois).
-4. Finalize com “Aprovar”, “Condicional”, “Revisão” ou “Reprovar”.
+    resposta: `1. Em [Avaliações](/dojo/app/evaluations), clique em “Nova avaliação”.
+2. Escolha o modelo, marque o aluno (ou vários, num dia de exame) e escolha “Aplicar agora” ou agende a data.
+3. Dê a nota de cada critério: a nota final aparece na hora, com os pesos, e tudo é salvo sozinho.
+4. Clique em “Concluir avaliação”: confira o resultado sugerido, escreva o retorno ao aluno (aparece no app) e, se o modelo tiver faixa de destino, registre a graduação.
 
-Precisa de um modelo pronto: crie em Avaliações › Modelos.`,
-    tela: "/dojo/app/evaluations/sessions",
+Precisa de um modelo: em Avaliações › Modelos use um pronto da AMT ou crie o seu.`,
+    tela: "/dojo/app/evaluations",
     tutorial: "aplicar-avaliacao",
     relacionadas: ["modelo-avaliacao", "analise-atleta"],
   },
@@ -917,8 +917,11 @@ Precisa de um modelo pronto: crie em Avaliações › Modelos.`,
       "montar prova teórica e prática",
       "categorias e técnicas da avaliação",
     ],
-    resposta: `Em [Avaliações](/dojo/app/evaluations), use a seção “Modelos” para montar provas teóricas e práticas com critérios. “Categorias” e “Técnicas” organizam o que é avaliado, e “Configurações” ajusta as regras do módulo.`,
-    tela: "/dojo/app/evaluations",
+    resposta: `Em [Modelos](/dojo/app/evaluations/templates) clique em “Criar do zero” ou, em “Prontos da AMT”, em “Usar este modelo”.
+- Escolha a modalidade, a faixa de quem faz e a de destino, e como o professor dá a nota (número, checklist, escala 1–5, conceito A–D…).
+- Monte as categorias e os critérios, com pontos, peso, obrigatório e eliminatório. O [banco de técnicas](/dojo/app/evaluations/techniques) agiliza.
+- Defina a nota mínima: o sistema sugere aprovado ou reprovado ao concluir.`,
+    tela: "/dojo/app/evaluations/templates",
     relacionadas: ["aplicar-avaliacao"],
   },
   {

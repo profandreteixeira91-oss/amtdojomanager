@@ -273,9 +273,12 @@ export const getMyEvaluations = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("dojo_eval_sessions")
       .select(
-        "id, status, result, total_score, max_score, percentage, scheduled_at, started_at, finished_at, observations, scores, template:dojo_evaluations(title, method, modality, passing_score, structure)",
+        // Cópia do modelo guardada na avaliação (o aluno não lê o modelo em si) + retorno do professor.
+        // Só agendadas e concluídas: rascunhos e notas parciais ficam no painel do professor.
+        "id, status, result, total_score, max_score, percentage, scheduled_at, started_at, finished_at, scores, template_snapshot, plan:dojo_eval_plans(strong_points, improvement_points, comments, next_evaluation_at)",
       )
       .eq("student_id", me.id)
+      .in("status", ["done", "scheduled"])
       .order("scheduled_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);

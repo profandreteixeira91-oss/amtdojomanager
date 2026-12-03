@@ -5162,6 +5162,7 @@ export type Database = {
           created_at: string
           evaluator_id: string | null
           finished_at: string | null
+          graduation_id: string | null
           id: string
           max_score: number
           observations: string | null
@@ -5174,6 +5175,7 @@ export type Database = {
           status: string
           student_id: string
           template_id: string | null
+          template_snapshot: Json | null
           total_score: number
           updated_at: string
         }
@@ -5182,6 +5184,7 @@ export type Database = {
           created_at?: string
           evaluator_id?: string | null
           finished_at?: string | null
+          graduation_id?: string | null
           id?: string
           max_score?: number
           observations?: string | null
@@ -5194,6 +5197,7 @@ export type Database = {
           status?: string
           student_id: string
           template_id?: string | null
+          template_snapshot?: Json | null
           total_score?: number
           updated_at?: string
         }
@@ -5202,6 +5206,7 @@ export type Database = {
           created_at?: string
           evaluator_id?: string | null
           finished_at?: string | null
+          graduation_id?: string | null
           id?: string
           max_score?: number
           observations?: string | null
@@ -5214,6 +5219,7 @@ export type Database = {
           status?: string
           student_id?: string
           template_id?: string | null
+          template_snapshot?: Json | null
           total_score?: number
           updated_at?: string
         }

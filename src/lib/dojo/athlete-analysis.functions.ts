@@ -279,7 +279,7 @@ export const getAthleteTechnical = createServerFn({ method: "GET" })
 
     const { data: sessions } = await supabase
       .from("dojo_eval_sessions")
-      .select("id, finished_at, percentage, scores, total_score, max_score, result, template_id, dojo_evaluations(title, structure)")
+      .select("id, finished_at, percentage, scores, total_score, max_score, result, template_id, template_snapshot, dojo_evaluations(title, structure, method, passing_score)")
       .eq("student_id", data.studentId)
       .not("finished_at", "is", null)
       .order("finished_at", { ascending: false })
@@ -289,16 +289,14 @@ export const getAthleteTechnical = createServerFn({ method: "GET" })
     const latest = sessions?.[0];
     let radar: { axis: string; value: number }[] = [];
     if (latest) {
-      const structure = (latest as any).dojo_evaluations?.structure ?? {};
-      const cats = Array.isArray(structure.categories) ? structure.categories : [];
-      const scores = (latest.scores ?? {}) as Record<string, any>;
-      radar = cats.slice(0, 12).map((c: any, idx: number) => {
-        const catScores = Object.entries(scores)
-          .filter(([k]) => k.startsWith(`cat_${idx}_`) || k.startsWith(`${c.id ?? idx}_`))
-          .map(([, v]) => Number(v) || 0);
-        const avg = catScores.length ? catScores.reduce((a, b) => a + b, 0) / catScores.length : 0;
-        return { axis: String(c.name ?? c.title ?? `Categoria ${idx + 1}`), value: Math.round(avg * 10) / 10 };
-      });
+      // Nota por categoria pelas mesmas regras da avaliação (pesos, cópia do modelo). Antes procurava notas por
+      // prefixos ("cat_0_…") que não existem e o radar saía zerado.
+      const { sessionTemplate, summarize } = await import("@/lib/dojo/evaluation-scoring");
+      const tpl = sessionTemplate({ template_snapshot: (latest as any).template_snapshot, template: (latest as any).dojo_evaluations });
+      if (tpl) {
+        const sum = summarize(tpl.structure, (latest.scores ?? {}) as Record<string, number>, tpl.passing_score);
+        radar = sum.categories.slice(0, 12).map((c) => ({ axis: c.name, value: c.percentage }));
+      }
       // Fallback: se estrutura vazia, usa percentual geral em uma única dimensão
       if (radar.length === 0) radar = [{ axis: "Geral", value: Number(latest.percentage) || 0 }];
     }

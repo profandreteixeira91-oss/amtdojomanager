@@ -1,314 +1,536 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
-  getEvalSession, updateEvalSession, finishEvalSession,
-  getEvalPlan, saveEvalPlan,
-} from "@/lib/dojo/evaluations.functions";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+  AlertTriangle, ArrowLeft, Award, CalendarClock, CheckCircle2, ChevronDown, Cloud, CloudOff, Loader2, Lock, Printer, RotateCcw, X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
-import { ArrowLeft, Save, CheckCircle2, XCircle, RotateCcw, Plus } from "lucide-react";
-
-const RESULT_LABEL: Record<string, string> = {
-  approved: "Aprovado",
-  failed: "Reprovado",
-  review: "Revisão",
-  conditional: "Aprovado c/ ressalvas",
-};
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { finishEvalSession, getEvalSession, reopenEvalSession, updateEvalSession } from "@/lib/dojo/evaluations.functions";
+import {
+  METHOD_INFO, RESULT_INFO, clampScore, fracToScore, methodOptions, summarize,
+  type Criterion, type EvalMethod, type EvalResult, type TemplateSnapshot,
+} from "@/lib/dojo/evaluation-scoring";
+import { Avatar, CategoryBars, Hint, ResultChip, ScoreRing, StatusChip, fmtDate } from "@/components/dojo/evaluations/EvalUi";
+import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dojo/app/evaluations/sessions/$id")({
-  component: SessionRunner,
+  component: SessionPage,
 });
 
-function SessionRunner() {
+type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
+
+function SessionPage() {
   const { id } = Route.useParams();
   const getFn = useServerFn(getEvalSession);
-  const updFn = useServerFn(updateEvalSession);
-  const finFn = useServerFn(finishEvalSession);
-  const getPlanFn = useServerFn(getEvalPlan);
-  const savePlanFn = useServerFn(saveEvalPlan);
+  const { data: sess, isLoading, error } = useQuery({ queryKey: ["eval-session", id], queryFn: () => getFn({ data: { id } }) });
+
+  if (isLoading) return <div className="grid place-items-center py-24"><Loader2 className="h-6 w-6 animate-spin text-neutral-400" /></div>;
+  if (error || !sess) {
+    return (
+      <div className="mx-auto max-w-md py-20 text-center">
+        <p className="text-sm text-red-600">Não foi possível abrir esta avaliação{error ? `: ${(error as Error).message}` : "."}</p>
+        <Button asChild variant="outline" className="mt-4"><Link to="/dojo/app/evaluations">Voltar para Avaliações</Link></Button>
+      </div>
+    );
+  }
+  const tpl = (sess as any).tpl as TemplateSnapshot | null;
+  if (!tpl) {
+    return <div className="mx-auto max-w-md py-20 text-center text-sm text-neutral-600">O modelo desta avaliação foi excluído e ela não guardou uma cópia. Exclua esta avaliação e crie outra.</div>;
+  }
+  return sess.status === "done" ? <SessionReport sess={sess as any} tpl={tpl} /> : <SessionRunner key={sess.updated_at} sess={sess as any} tpl={tpl} />;
+}
+
+// ======================================================================= Aplicação
+function SessionRunner({ sess, tpl }: { sess: any; tpl: TemplateSnapshot }) {
   const qc = useQueryClient();
+  const updFn = useServerFn(updateEvalSession);
+  const [scores, setScores] = useState<Record<string, number>>(() => ({ ...(sess.scores ?? {}) }));
+  const [obs, setObs] = useState<string>(sess.observations ?? "");
+  const [save, setSave] = useState<SaveState>("idle");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [openCats, setOpenCats] = useState<Set<string>>(() => new Set(tpl.structure.categories.map((c) => c.id)));
+  const pending = useRef<{ scores: Record<string, number>; obs: string } | null>(null);
+  const timer = useRef<number | null>(null);
 
-  const { data: sess, isLoading } = useQuery({
-    queryKey: ["eval-session", id],
-    queryFn: () => getFn({ data: { id } }),
-  });
-  const { data: plan } = useQuery({
-    queryKey: ["eval-plan", id],
-    queryFn: () => getPlanFn({ data: { session_id: id } }),
-  });
+  const sum = useMemo(() => summarize(tpl.structure, scores, tpl.passing_score), [tpl, scores]);
 
-  const [scores, setScores] = useState<Record<string, number>>({});
-  const [obs, setObs] = useState("");
-  const [planForm, setPlanForm] = useState({
-    strong_points: "",
-    improvement_points: "",
-    comments: "",
-    next_evaluation_at: "",
-  });
-  const initialized = useRef(false);
-
-  useEffect(() => {
-    if (sess && !initialized.current) {
-      setScores((sess.scores as any) ?? {});
-      setObs(sess.observations ?? "");
-      initialized.current = true;
-    }
-  }, [sess]);
-
-  useEffect(() => {
-    if (plan) {
-      setPlanForm({
-        strong_points: plan.strong_points ?? "",
-        improvement_points: plan.improvement_points ?? "",
-        comments: plan.comments ?? "",
-        next_evaluation_at: plan.next_evaluation_at ?? "",
-      });
-    }
-  }, [plan]);
-
-  const structure = (sess?.template?.structure as any) ?? { categories: [] };
-  const total = useMemo(
-    () => Object.values(scores).reduce((s, v) => s + (Number(v) || 0), 0),
-    [scores],
-  );
-  const max = sess?.max_score ?? 0;
-  const percent = max > 0 ? Math.round((total / max) * 1000) / 10 : 0;
-
-  const setScore = (id: string, v: number) => setScores({ ...scores, [id]: v });
-
-  const saveProgress = async (extraStatus?: string) => {
+  const flush = useCallback(async () => {
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    setSave("saving");
     try {
-      await updFn({
-        data: {
-          id,
-          scores: scores as any,
-          observations: obs,
-          status: extraStatus ?? (sess?.status === "draft" ? "in_progress" : sess?.status),
-          started_at: sess?.started_at ?? new Date().toISOString(),
-        },
-      });
-      toast.success("Progresso salvo");
-      qc.invalidateQueries({ queryKey: ["eval-session", id] });
+      const r = await updFn({ data: { id: sess.id, scores: p.scores, observations: p.obs } });
+      setSave(pending.current ? "dirty" : "saved");
+      setSavedAt(r.savedAt);
+      qc.invalidateQueries({ queryKey: ["eval-sessions"] });
     } catch (e: any) {
-      toast.error(e.message);
+      pending.current = pending.current ?? p;
+      setSave("error");
+      toast.error("Não foi possível salvar", { description: e.message });
     }
+  }, [updFn, sess.id, qc]);
+
+  const queue = (nextScores: Record<string, number>, nextObs: string) => {
+    pending.current = { scores: nextScores, obs: nextObs };
+    setSave("dirty");
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void flush(), 1200);
   };
 
-  const finish = async (result: "approved" | "failed" | "review" | "conditional") => {
+  const setScore = (cr: Criterion, v: number | null) => {
+    const next = { ...scores };
+    if (v === null) delete next[cr.id];
+    else next[cr.id] = v;
+    if (next[cr.id] === scores[cr.id] && (v === null) === !(cr.id in scores)) return;
+    setScores(next);
+    queue(next, obs);
+  };
+
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (pending.current) { e.preventDefault(); e.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    return () => { window.removeEventListener("beforeunload", onUnload); void flush(); };
+  }, [flush]);
+
+  useBlocker({
+    shouldBlockFn: async () => {
+      if (!pending.current) return false;
+      await flush();
+      return false;
+    },
+  });
+
+  const student = sess.student;
+  const toggleCat = (cid: string) => setOpenCats((s) => { const n = new Set(s); n.has(cid) ? n.delete(cid) : n.add(cid); return n; });
+
+  return (
+    <div className="pb-28 lg:pb-6">
+      <RunnerHeader sess={sess} tpl={tpl} save={save} savedAt={savedAt} onFinish={async () => { await flush(); setFinishOpen(true); }} canFinish={sum.answered > 0} />
+
+      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-4">
+          {sess.status === "scheduled" && sess.scheduled_at && (
+            <Hint><CalendarClock className="mr-1 inline h-3.5 w-3.5" />Agendada para <b>{fmtDate(sess.scheduled_at, true)}</b>. Pode aplicar agora mesmo: ao dar a primeira nota ela passa para “Em andamento”.</Hint>
+          )}
+          <Hint>
+            <b>{METHOD_INFO[tpl.method].label}:</b> {METHOD_INFO[tpl.method].help} As notas são salvas automaticamente.
+          </Hint>
+
+          {tpl.structure.categories.map((cat) => {
+            const cr = sum.categories.find((c) => c.id === cat.id);
+            const open = openCats.has(cat.id);
+            return (
+              <section key={cat.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+                <button type="button" onClick={() => toggleCat(cat.id)} className="flex w-full items-center gap-3 border-b bg-neutral-50/60 px-4 py-3 text-left">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-bold text-neutral-900">{cat.name}</div>
+                    <div className="text-xs text-neutral-500">{cr?.answered ?? 0} de {cat.criteria.length} avaliados{cat.weight !== 1 ? ` · peso ${cat.weight}` : ""}</div>
+                  </div>
+                  <span className={cn("text-sm font-black tabular-nums", (cr?.answered ?? 0) === 0 ? "text-neutral-300" : "text-neutral-900")}>{Math.round(cr?.percentage ?? 0)}%</span>
+                  <ChevronDown className={cn("h-4 w-4 text-neutral-400 transition", open && "rotate-180")} />
+                </button>
+                {open && (
+                  <ul className="divide-y">
+                    {cat.criteria.map((c) => (
+                      <CriterionRow key={c.id} cr={c} method={tpl.method} value={scores[c.id]} onChange={(v) => setScore(c, v)}
+                        failing={sum.eliminatoryFailed.some((x) => x.id === c.id)} />
+                    ))}
+                    {cat.criteria.length === 0 && <li className="px-4 py-4 text-sm text-neutral-400">Sem critérios nesta categoria.</li>}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+
+          <section className="rounded-2xl border bg-white p-4 shadow-sm">
+            <label className="text-sm font-bold text-neutral-900">Observações do professor</label>
+            <p className="text-xs text-neutral-500">Anotações gerais sobre a avaliação (ficam no histórico).</p>
+            <Textarea className="mt-2 min-h-[96px]" placeholder="Ex.: boa postura, precisa melhorar a pegada…" value={obs}
+              onChange={(e) => { setObs(e.target.value); queue(scores, e.target.value); }} />
+          </section>
+        </div>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-20 space-y-4">
+            <ScorePanel sum={sum} tpl={tpl} />
+          </div>
+        </aside>
+      </div>
+
+      {/* Resumo fixo no celular */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-3xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              <span className="text-xl font-black tabular-nums">{Math.round(sum.percentage)}%</span>
+              {sum.passingPct != null && <span className="text-xs text-neutral-500">mín. {Math.round(sum.passingPct)}%</span>}
+            </div>
+            <div className="text-[11px] text-neutral-500">{sum.answered}/{sum.count} critérios · <SaveLabel save={save} savedAt={savedAt} /></div>
+          </div>
+          <Button className="h-11 bg-red-600 px-5 font-semibold hover:bg-red-700" disabled={sum.answered === 0} onClick={async () => { await flush(); setFinishOpen(true); }}>Concluir</Button>
+        </div>
+      </div>
+
+      <FinishDialog open={finishOpen} onOpenChange={setFinishOpen} sess={sess} tpl={tpl} scores={scores} obs={obs} studentName={student?.full_name} />
+    </div>
+  );
+}
+
+function SaveLabel({ save, savedAt }: { save: SaveState; savedAt: string | null }) {
+  if (save === "saving") return <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Salvando…</span>;
+  if (save === "dirty") return <span>Alterações não salvas…</span>;
+  if (save === "error") return <span className="inline-flex items-center gap-1 text-red-600"><CloudOff className="h-3 w-3" /> Erro ao salvar</span>;
+  if (save === "saved" && savedAt) return <span className="inline-flex items-center gap-1 text-emerald-700"><Cloud className="h-3 w-3" /> Salvo às {new Date(savedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>;
+  return <span className="inline-flex items-center gap-1"><Cloud className="h-3 w-3" /> Salvamento automático</span>;
+}
+
+function RunnerHeader({ sess, tpl, save, savedAt, onFinish, canFinish }: { sess: any; tpl: TemplateSnapshot; save: SaveState; savedAt: string | null; onFinish: () => void; canFinish: boolean }) {
+  const student = sess.student;
+  return (
+    <div className="sticky top-14 z-20 -mx-3 border-b bg-white/95 px-3 py-3 backdrop-blur sm:-mx-4 sm:px-4 md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+      <div className="flex items-center gap-3">
+        <Button asChild variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Voltar">
+          <Link to="/dojo/app/evaluations"><ArrowLeft className="h-4 w-4" /></Link>
+        </Button>
+        <Avatar name={student?.full_name} url={student?.photo_url} size={40} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-bold text-neutral-900">{student?.full_name ?? "Aluno"}</div>
+          <div className="truncate text-xs text-neutral-500">{tpl.title}{student?.belt?.name ? ` · ${student.belt.name}` : ""}</div>
+        </div>
+        <div className="hidden text-xs text-neutral-500 sm:block"><SaveLabel save={save} savedAt={savedAt} /></div>
+        <StatusChip status={sess.status} />
+        <Button className="hidden h-10 bg-red-600 font-semibold hover:bg-red-700 lg:inline-flex" disabled={!canFinish} onClick={onFinish}>
+          <CheckCircle2 className="mr-1.5 h-4 w-4" /> Concluir avaliação
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ScorePanel({ sum, tpl }: { sum: ReturnType<typeof summarize>; tpl: TemplateSnapshot }) {
+  return (
+    <div className="space-y-4 rounded-2xl border bg-white p-4 shadow-sm">
+      <div className="flex items-center gap-4">
+        <ScoreRing value={sum.percentage} passing={sum.passingPct} label="nota" />
+        <div className="min-w-0 text-sm">
+          <div className="font-semibold text-neutral-900">{sum.points} / {sum.maxPoints} pts</div>
+          <div className="text-xs text-neutral-500">{sum.answered} de {sum.count} critérios avaliados</div>
+          {sum.passingPct != null ? (
+            <div className="mt-1 text-xs text-neutral-500">Mínimo para aprovar: <b className="text-neutral-800">{Math.round(sum.passingPct)}%</b> ({tpl.passing_score} pts)</div>
+          ) : (
+            <div className="mt-1 text-xs text-neutral-500">Modelo sem nota mínima: você define o resultado.</div>
+          )}
+        </div>
+      </div>
+      {sum.answered > 0 && sum.suggested && (
+        <div className={cn("rounded-xl px-3 py-2 text-sm font-semibold", sum.suggested === "approved" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>
+          {sum.answered < sum.count ? "Até agora: " : "Resultado: "}{RESULT_INFO[sum.suggested].label}
+        </div>
+      )}
+      {sum.eliminatoryFailed.length > 0 && (
+        <Hint tone="warn">Eliminatório abaixo do mínimo: <b>{sum.eliminatoryFailed.map((c) => c.name).join(", ")}</b>.</Hint>
+      )}
+      {sum.requiredMissing.length > 0 && (
+        <Hint tone="warn">Obrigatórios sem nota: {sum.requiredMissing.map((c) => c.name).join(", ")}.</Hint>
+      )}
+      <CategoryBars categories={sum.categories} passing={sum.passingPct} />
+    </div>
+  );
+}
+
+function CriterionRow({ cr, method, value, onChange, failing }: { cr: Criterion; method: EvalMethod; value: number | undefined; onChange: (v: number | null) => void; failing: boolean }) {
+  const opts = methodOptions(method);
+  const has = typeof value === "number";
+  const [text, setText] = useState(has ? String(value) : "");
+  useEffect(() => { setText(typeof value === "number" ? String(value) : ""); }, [value]);
+  const range = cr.max_score - cr.min_score;
+  const curFrac = has && range > 0 ? (value! - cr.min_score) / range : null;
+  const selected = opts && curFrac != null ? opts.reduce((best, o) => (Math.abs(o.frac - curFrac) < Math.abs(best.frac - curFrac) ? o : best), opts[0]) : null;
+
+  return (
+    <li className={cn("flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center", failing && "bg-red-50/50")}>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-neutral-900">{cr.name}</span>
+          {cr.required && <span className="rounded bg-neutral-900 px-1.5 py-px text-[10px] font-bold uppercase text-white">Obrigatório</span>}
+          {cr.eliminatory && <span className="rounded bg-red-600 px-1.5 py-px text-[10px] font-bold uppercase text-white">Eliminatório</span>}
+        </div>
+        {cr.description && <p className="mt-0.5 text-xs leading-relaxed text-neutral-500">{cr.description}</p>}
+        <p className="mt-0.5 text-[11px] text-neutral-400">{cr.min_score}–{cr.max_score} pts{cr.weight !== 1 ? ` · peso ${cr.weight}` : ""}</p>
+      </div>
+      <div className="flex items-center gap-1.5 self-start sm:self-center">
+        {opts ? (
+          <div className="flex flex-wrap gap-1">
+            {opts.map((o) => {
+              const on = selected?.label === o.label;
+              const good = o.frac >= 0.75;
+              return (
+                <button key={o.label} type="button" onClick={() => onChange(fracToScore(cr, o.frac))} title={`${o.label} = ${fracToScore(cr, o.frac)} pts`}
+                  className={cn("h-10 min-w-10 rounded-lg border px-3 text-sm font-semibold transition",
+                    on ? (good ? "border-emerald-600 bg-emerald-600 text-white" : o.frac === 0 ? "border-red-600 bg-red-600 text-white" : "border-neutral-900 bg-neutral-900 text-white")
+                       : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400")}>
+                  {method === "checklist" || method === "pass_fail" ? o.label : o.short}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            <div className="flex gap-1">
+              {[["0", 0], ["½", 0.5], ["Máx", 1]].map(([l, f]) => (
+                <button key={String(l)} type="button" onClick={() => onChange(fracToScore(cr, Number(f)))}
+                  className="h-10 rounded-lg border border-neutral-200 px-2.5 text-xs font-semibold text-neutral-600 hover:border-neutral-400">{l}</button>
+              ))}
+            </div>
+            <div className="relative">
+              <Input type="number" inputMode="decimal" step="0.5" min={cr.min_score} max={cr.max_score} value={text}
+                onChange={(e) => setText(e.target.value)}
+                onBlur={() => onChange(clampScore(cr, text))}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                className={cn("h-10 w-24 pr-9 text-center text-base font-bold", has && "border-neutral-900")} />
+              <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-neutral-400">/{cr.max_score}</span>
+            </div>
+          </>
+        )}
+        {has && (
+          <button type="button" onClick={() => onChange(null)} className="grid h-10 w-8 place-items-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700" title="Limpar nota" aria-label="Limpar nota">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function FinishDialog({ open, onOpenChange, sess, tpl, scores, obs, studentName }: {
+  open: boolean; onOpenChange: (v: boolean) => void; sess: any; tpl: TemplateSnapshot; scores: Record<string, number>; obs: string; studentName?: string;
+}) {
+  const qc = useQueryClient();
+  const finFn = useServerFn(finishEvalSession);
+  const sum = useMemo(() => summarize(tpl.structure, scores, tpl.passing_score), [tpl, scores]);
+  const [result, setResult] = useState<EvalResult | null>(null);
+  const [fb, setFb] = useState({ strong_points: "", improvement_points: "", comments: "", next_evaluation_at: "" });
+  const [grad, setGrad] = useState<boolean>(tpl.auto_graduate);
+  const [busy, setBusy] = useState(false);
+  const endBelt = sess.end_belt;
+
+  useEffect(() => {
+    if (open) {
+      setResult(sum.suggested);
+      const p = sess.plan;
+      setFb({ strong_points: p?.strong_points ?? "", improvement_points: p?.improvement_points ?? "", comments: p?.comments ?? "", next_evaluation_at: p?.next_evaluation_at ?? "" });
+      setGrad(!!tpl.end_belt_id && (tpl.auto_graduate || sum.suggested === "approved"));
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const approvedLike = result === "approved" || result === "conditional";
+  const blocked = sum.requiredMissing.length > 0;
+
+  async function confirm() {
+    if (!result) return toast.error("Escolha o resultado.");
+    setBusy(true);
     try {
-      await updFn({ data: { id, scores: scores as any, observations: obs } });
-      await finFn({ data: { id, result } });
-      await savePlanFn({
-        data: {
-          session_id: id,
-          strong_points: planForm.strong_points || null,
-          improvement_points: planForm.improvement_points || null,
-          comments: planForm.comments || null,
-          next_evaluation_at: planForm.next_evaluation_at || null,
-        },
-      });
-      toast.success("Avaliação finalizada");
-      qc.invalidateQueries({ queryKey: ["eval-session", id] });
+      const r = await finFn({ data: { id: sess.id, result, scores, observations: obs, feedback: fb, register_graduation: approvedLike && grad && !!tpl.end_belt_id } });
+      qc.invalidateQueries({ queryKey: ["eval-session", sess.id] });
+      qc.invalidateQueries({ queryKey: ["eval-sessions"] });
+      qc.invalidateQueries({ queryKey: ["eval-stats"] });
+      onOpenChange(false);
+      toast.success("Avaliação concluída", { description: r.graduation_id ? "Graduação registrada e aluno avisado no app." : "O aluno foi avisado no app." });
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-lg flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="border-b px-5 pb-3 pt-5">
+          <DialogTitle>Concluir avaliação</DialogTitle>
+          <DialogDescription>{studentName} · {tpl.title}</DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="flex items-center gap-4 rounded-xl bg-neutral-50 p-3 ring-1 ring-neutral-200">
+            <ScoreRing value={sum.percentage} passing={sum.passingPct} size={72} />
+            <div className="text-sm">
+              <div className="font-semibold">{sum.points} / {sum.maxPoints} pts</div>
+              <div className="text-xs text-neutral-500">{sum.answered} de {sum.count} critérios avaliados</div>
+              {sum.suggested && <div className="mt-1 text-xs">Sugerido pelas regras: <b>{RESULT_INFO[sum.suggested].label}</b></div>}
+            </div>
+          </div>
+          {blocked && <Hint tone="warn">Faltam critérios obrigatórios: <b>{sum.requiredMissing.map((c) => c.name).join(", ")}</b>. Dê a nota antes de concluir.</Hint>}
+          {sum.answered < sum.count && !blocked && <Hint tone="warn">{sum.count - sum.answered} critério(s) sem nota contam como zero.</Hint>}
+          {sum.eliminatoryFailed.length > 0 && <Hint tone="warn">Eliminatório abaixo do mínimo: {sum.eliminatoryFailed.map((c) => c.name).join(", ")}.</Hint>}
+
+          <div>
+            <div className="mb-1.5 text-sm font-semibold">Resultado</div>
+            <div className="grid grid-cols-2 gap-2">
+              {(["approved", "conditional", "review", "failed"] as EvalResult[]).map((r) => (
+                <button key={r} type="button" onClick={() => setResult(r)}
+                  className={cn("rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition",
+                    result === r ? (r === "failed" ? "border-red-600 bg-red-50 text-red-700" : r === "review" ? "border-amber-500 bg-amber-50 text-amber-800" : "border-emerald-600 bg-emerald-50 text-emerald-800") : "border-neutral-200 hover:bg-neutral-50")}>
+                  {RESULT_INFO[r].label}
+                  {sum.suggested === r && <span className="ml-1 text-[10px] font-medium opacity-70">(sugerido)</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {tpl.end_belt_id && (
+            <label className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", !approvedLike && "opacity-50")}>
+              <input type="checkbox" className="mt-1 accent-red-600" checked={approvedLike && grad} disabled={!approvedLike} onChange={(e) => setGrad(e.target.checked)} />
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="flex items-center gap-1.5 font-semibold"><Award className="h-4 w-4 text-red-600" /> Registrar a graduação</div>
+                <div className="text-xs text-neutral-500">{endBelt?.name ?? "Faixa de destino"}{tpl.degree ? ` · ${tpl.degree}º grau` : ""}, com data de hoje. Uma vez só por avaliação.</div>
+                {endBelt && <BeltAuto belt={endBelt} degree={tpl.degree} className="mt-2 w-full max-w-[220px]" />}
+              </div>
+            </label>
+          )}
+
+          <div className="space-y-2">
+            <div className="text-sm font-semibold">Retorno para o aluno <span className="font-normal text-neutral-500">(aparece no app)</span></div>
+            <Textarea placeholder="Pontos fortes" className="min-h-[60px]" value={fb.strong_points} onChange={(e) => setFb({ ...fb, strong_points: e.target.value })} />
+            <Textarea placeholder="O que melhorar" className="min-h-[60px]" value={fb.improvement_points} onChange={(e) => setFb({ ...fb, improvement_points: e.target.value })} />
+            <div className="flex items-center gap-2">
+              <label className="shrink-0 text-xs text-neutral-600">Próxima avaliação</label>
+              <Input type="date" className="h-9" value={fb.next_evaluation_at ?? ""} onChange={(e) => setFb({ ...fb, next_evaluation_at: e.target.value })} />
+            </div>
+          </div>
+        </div>
+        <DialogFooter className="gap-2 border-t px-5 py-3">
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>Voltar</Button>
+          <Button className="bg-red-600 hover:bg-red-700" disabled={busy || blocked || !result} onClick={confirm}>
+            {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} Concluir
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ======================================================================= Relatório (concluída)
+function SessionReport({ sess, tpl }: { sess: any; tpl: TemplateSnapshot }) {
+  const qc = useQueryClient();
+  const reopenFn = useServerFn(reopenEvalSession);
+  const scores = (sess.scores ?? {}) as Record<string, number>;
+  const sum = useMemo(() => summarize(tpl.structure, scores, tpl.passing_score), [tpl, scores]);
+  const student = sess.student;
+  const plan = sess.plan;
+  const [busy, setBusy] = useState(false);
+
+  async function reopen() {
+    if (!confirm("Reabrir esta avaliação para corrigir notas ou resultado?" + (sess.graduation_id ? "\n\nA graduação já registrada continua valendo; se precisar, ajuste em Graduações." : ""))) return;
+    setBusy(true);
+    try {
+      await reopenFn({ data: { id: sess.id } });
+      qc.invalidateQueries({ queryKey: ["eval-session", sess.id] });
       qc.invalidateQueries({ queryKey: ["eval-sessions"] });
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setBusy(false);
     }
+  }
+
+  const optLabel = (cr: Criterion, v: number) => {
+    const opts = methodOptions(tpl.method);
+    if (!opts) return null;
+    const range = cr.max_score - cr.min_score;
+    const f = range > 0 ? (v - cr.min_score) / range : 1;
+    return opts.reduce((b, o) => (Math.abs(o.frac - f) < Math.abs(b.frac - f) ? o : b), opts[0]).label;
   };
 
-  if (isLoading || !sess) return <div className="text-sm text-muted-foreground">Carregando...</div>;
-
-  const student: any = sess.student;
-  const passing = sess.template?.passing_score;
-  const isDone = sess.status === "done";
-
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 p-2 sm:p-4">
-      <div className="flex items-center justify-between gap-2">
-        <Link to="/dojo/app/evaluations/sessions" className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> <span className="hidden sm:inline">Voltar para</span> Avaliações
-        </Link>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => saveProgress()} disabled={isDone} className="h-9">
-            <Save className="h-4 w-4 mr-1.5" /> Salvar
-          </Button>
-        </div>
+    <div className="space-y-5 print:space-y-3">
+      <div className="flex items-center gap-2 print:hidden">
+        <Button asChild variant="ghost" size="sm"><Link to="/dojo/app/evaluations" search={{ aba: "concluidas" }}><ArrowLeft className="mr-1 h-4 w-4" /> Avaliações</Link></Button>
+        <div className="flex-1" />
+        <Button variant="outline" size="sm" onClick={() => window.print()}><Printer className="mr-1.5 h-4 w-4" /> Imprimir</Button>
+        <Button variant="outline" size="sm" disabled={busy} onClick={reopen}><RotateCcw className="mr-1.5 h-4 w-4" /> Reabrir para corrigir</Button>
       </div>
 
-      {/* Student header */}
-      <Card className="overflow-hidden border-neutral-200 bg-white shadow-sm">
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-4 flex-1 min-w-0">
-            {student?.photo_url ? (
-              <img src={student.photo_url} alt="" className="h-14 w-14 shrink-0 rounded-full border border-neutral-200 object-cover shadow-sm" />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 text-xl font-bold text-neutral-900 shadow-sm">
-                {student?.full_name?.charAt(0) ?? "?"}
-              </div>
-            )}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-5">
+          <div className="flex flex-col gap-4 rounded-2xl border bg-white p-5 shadow-sm sm:flex-row sm:items-center">
+            <Avatar name={student?.full_name} url={student?.photo_url} size={56} />
             <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-xl font-black tracking-tight text-neutral-900 sm:text-2xl">{student?.full_name ?? "—"}</h2>
-              <div className="truncate text-sm text-neutral-500">
-                {student?.belt?.name ?? "Sem faixa"} · {sess.template?.title ?? "—"}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-xl font-black tracking-tight text-neutral-900">{student?.full_name}</h2>
+                <ResultChip result={sess.result} />
               </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-between border-t border-neutral-100 pt-4 sm:block sm:border-0 sm:pt-0 sm:text-right">
-            <div className="flex items-baseline gap-1 sm:justify-end">
-              <span className="text-3xl font-black tracking-tighter text-neutral-900">{total}</span>
-              <span className="text-sm font-bold text-neutral-400">/{max}</span>
-            </div>
-            <div className="text-xs font-bold uppercase tracking-wider text-red-600">{percent}%</div>
-            {passing != null && (
-              <Badge variant={total >= passing ? "default" : "outline"} className={`mt-1 h-5 text-[10px] font-bold uppercase ${total >= passing ? "bg-emerald-500 text-white hover:bg-emerald-600" : "border-neutral-200 text-neutral-400"}`}>
-                {total >= passing ? "Aprovado" : `Mínimo: ${passing}`}
-              </Badge>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Structure evaluation */}
-      {structure.categories?.length === 0 && (
-        <div className="text-sm text-muted-foreground p-6 text-center border rounded">
-          Este modelo não possui estrutura definida. Volte ao modelo e adicione categorias e critérios.
-        </div>
-      )}
-
-      {structure.categories?.map((cat: any) => (
-        <Card key={cat.id} className="overflow-hidden border-neutral-200 bg-white shadow-sm">
-          <CardHeader className="border-b border-neutral-100 bg-neutral-50/50 py-3">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-neutral-500">{cat.name}</CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y divide-neutral-100 p-0">
-            {cat.criteria.map((cr: any) => (
-              <div key={cr.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-neutral-900 leading-tight">{cr.name}</span>
-                    <div className="flex gap-1">
-                      {cr.required && <Badge variant="outline" className="h-4 border-emerald-500/30 bg-emerald-500/10 px-1 text-[8px] font-black uppercase text-emerald-400">Obrigatório</Badge>}
-                      {cr.eliminatory && <Badge variant="destructive" className="h-4 bg-red-500/20 px-1 text-[8px] font-black uppercase text-red-400 ring-1 ring-inset ring-red-500/30">Eliminatório</Badge>}
-                    </div>
-                  </div>
-                  {cr.description && <p className="mt-1 text-xs leading-relaxed text-neutral-500">{cr.description}</p>}
-                </div>
-                <div className="flex items-center gap-3 self-end sm:self-center">
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      min={cr.min_score}
-                      max={cr.max_score}
-                      className="h-10 w-24 border-neutral-200 bg-white pr-8 text-center font-black text-neutral-900 focus:ring-red-500"
-                      value={scores[cr.id] ?? ""}
-                      onChange={(e) => setScore(cr.id, Number(e.target.value))}
-                      disabled={isDone}
-                    />
-                    <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-neutral-600">
-                      /{cr.max_score}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ))}
-
-      {/* Observations & Plan */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="border-neutral-200 bg-white shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-neutral-500">Observações</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Textarea 
-              className="min-h-[120px] border-neutral-200 bg-white focus:ring-red-500" 
-              placeholder="Notas gerais sobre o desempenho do aluno..."
-              value={obs} 
-              onChange={(e) => setObs(e.target.value)} 
-              disabled={isDone} 
-            />
-          </CardContent>
-        </Card>
-
-        <Card className="border-neutral-200 bg-white shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-neutral-500">Plano de Evolução</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Pontos fortes</Label>
-                <Textarea className="h-20 border-neutral-200 bg-white text-sm focus:ring-red-500" value={planForm.strong_points} onChange={(e) => setPlanForm({ ...planForm, strong_points: e.target.value })} />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Pontos de melhoria</Label>
-                <Textarea className="h-20 border-neutral-200 bg-white text-sm focus:ring-red-500" value={planForm.improvement_points} onChange={(e) => setPlanForm({ ...planForm, improvement_points: e.target.value })} />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Próxima avaliação</Label>
-              <Input type="date" className="border-neutral-200 bg-white text-sm focus:ring-red-500" value={planForm.next_evaluation_at} onChange={(e) => setPlanForm({ ...planForm, next_evaluation_at: e.target.value })} />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Result actions */}
-      {!isDone ? (
-        <div className="sticky bottom-4 z-10 sm:relative sm:bottom-0">
-          <Card className="border-neutral-200 bg-white shadow-lg p-2 sm:p-4">
-            <CardContent className="flex flex-col gap-2 p-0 sm:flex-row sm:justify-end">
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row">
-                <Button variant="outline" size="sm" onClick={() => finish("review")} className="h-10 flex-1 border-neutral-200 bg-white hover:bg-neutral-50 sm:flex-none">
-                  <RotateCcw className="h-4 w-4 mr-1.5" /> Revisão
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => finish("conditional")} className="h-10 flex-1 border-neutral-200 bg-white hover:bg-neutral-50 sm:flex-none">
-                  Condicional
-                </Button>
-                <Button variant="destructive" size="sm" onClick={() => finish("failed")} className="h-10 flex-1 bg-red-50 text-red-600 hover:bg-red-100 border-red-200 sm:flex-none">
-                  <XCircle className="h-4 w-4 mr-1.5" /> Reprovar
-                </Button>
-                <Button size="sm" onClick={() => finish("approved")} className="h-10 flex-1 bg-emerald-600 hover:bg-emerald-700 text-white sm:flex-none">
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> Aprovar
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      ) : (
-        <Card className="border-neutral-200 bg-white shadow-sm">
-          <CardContent className="flex flex-col items-center justify-center p-8 text-center sm:p-12">
-            <div className={`mb-4 flex h-20 w-20 items-center justify-center rounded-full ${sess.result === 'approved' ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
-              {sess.result === 'approved' ? <CheckCircle2 className="h-10 w-10" /> : <XCircle className="h-10 w-10" />}
-            </div>
-            <h3 className="font-display text-2xl font-black tracking-tight text-neutral-900">Avaliação Concluída</h3>
-            <p className="mt-1 text-neutral-500">Resultado: <span className="font-bold uppercase tracking-widest text-neutral-900">{RESULT_LABEL[sess.result ?? ""] ?? sess.result}</span></p>
-            
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/dojo/app/evaluations/sessions" search={{ new: 1 } as never}>
-                <Button variant="outline" className="h-11 w-full border-neutral-200 bg-white px-8 hover:bg-neutral-50 sm:w-auto text-neutral-900">
-                  <Plus className="h-4 w-4 mr-2" /> Nova avaliação
-                </Button>
-              </Link>
-              {sess.result === "approved" && student?.id && (
-                <Link to="/dojo/app/graduations" search={{ student: student.id, session: id } as never}>
-                  <Button className="h-11 w-full bg-red-600 px-8 hover:bg-red-700 text-white sm:w-auto">
-                    <CheckCircle2 className="h-4 w-4 mr-2" /> Registrar graduação
-                  </Button>
-                </Link>
+              <div className="text-sm text-neutral-500">{tpl.title} · concluída em {fmtDate(sess.finished_at)}</div>
+              {sess.graduation_id && (
+                <Link to="/dojo/app/graduations" search={{} as never} className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"><Award className="h-3.5 w-3.5" /> Graduação registrada</Link>
               )}
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <ScoreRing value={Number(sess.percentage ?? sum.percentage)} passing={sum.passingPct} label="nota" />
+          </div>
+
+          {tpl.structure.categories.map((cat) => (
+            <section key={cat.id} className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+              <div className="flex items-center justify-between border-b bg-neutral-50/60 px-4 py-2.5">
+                <span className="font-bold text-neutral-900">{cat.name}</span>
+                <span className="text-sm font-black tabular-nums">{Math.round(sum.categories.find((c) => c.id === cat.id)?.percentage ?? 0)}%</span>
+              </div>
+              <ul className="divide-y">
+                {cat.criteria.map((cr) => {
+                  const v = scores[cr.id];
+                  const has = typeof v === "number";
+                  const frac = has && cr.max_score > cr.min_score ? (v - cr.min_score) / (cr.max_score - cr.min_score) : 0;
+                  return (
+                    <li key={cr.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                      <span className="min-w-0 flex-1 truncate">{cr.name}{cr.eliminatory && <Lock className="ml-1 inline h-3 w-3 text-red-500" />}</span>
+                      <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-neutral-100 sm:block"><div className={cn("h-full", frac >= 0.75 ? "bg-emerald-500" : frac >= 0.5 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${frac * 100}%` }} /></div>
+                      <span className="w-28 shrink-0 text-right tabular-nums text-neutral-700">
+                        {has ? (optLabel(cr, v) ? <><b>{optLabel(cr, v)}</b> · {v}</> : <b>{v}</b>) : <span className="text-neutral-400">sem nota</span>}
+                        <span className="text-neutral-400">/{cr.max_score}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <aside className="space-y-4">
+          <div className="rounded-2xl border bg-white p-4 shadow-sm">
+            <div className="mb-3 text-sm font-bold">Por categoria</div>
+            <CategoryBars categories={sum.categories} passing={sum.passingPct} />
+            {sum.passingPct != null && <p className="mt-3 text-xs text-neutral-500">Linha escura = nota mínima ({Math.round(sum.passingPct)}%).</p>}
+          </div>
+          {(plan?.strong_points || plan?.improvement_points || plan?.next_evaluation_at || sess.observations) && (
+            <div className="space-y-3 rounded-2xl border bg-white p-4 text-sm shadow-sm">
+              <div className="font-bold">Retorno ao aluno</div>
+              {plan?.strong_points && <div><div className="text-xs font-semibold text-emerald-700">Pontos fortes</div><p className="whitespace-pre-wrap text-neutral-700">{plan.strong_points}</p></div>}
+              {plan?.improvement_points && <div><div className="text-xs font-semibold text-amber-700">O que melhorar</div><p className="whitespace-pre-wrap text-neutral-700">{plan.improvement_points}</p></div>}
+              {plan?.next_evaluation_at && <div className="text-xs text-neutral-600">Próxima avaliação: <b>{new Date(`${plan.next_evaluation_at}T12:00:00`).toLocaleDateString("pt-BR")}</b></div>}
+              {sess.observations && <div><div className="text-xs font-semibold text-neutral-500">Observações do professor (só no painel)</div><p className="whitespace-pre-wrap text-neutral-700">{sess.observations}</p></div>}
+            </div>
+          )}
+          {sess.result && (sess.result === "failed" || sess.result === "review") && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <AlertTriangle className="mb-1 h-4 w-4" />
+              Para uma nova tentativa, crie outra avaliação para o aluno.
+              <Button asChild size="sm" variant="outline" className="mt-2 w-full bg-white">
+                <Link to="/dojo/app/evaluations" search={{ nova: 1, aluno: student?.id }}>Nova avaliação para {student?.full_name?.split(" ")[0]}</Link>
+              </Button>
+            </div>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }
