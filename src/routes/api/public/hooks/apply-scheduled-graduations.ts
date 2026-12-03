@@ -117,7 +117,7 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
 
         const { data: subsToRenew } = await (supabaseAdmin as any)
           .from("dojo_subscriptions")
-          .select("id, owner_id, status, subscription_type, next_due_date, current_payment_status, plan_code, last_payment_id")
+          .select("id, owner_id, status, subscription_type, next_due_date, current_payment_status, plan_code, last_payment_id, next_charge_amount, next_charge_due_date")
           .eq("subscription_type", "pix")
           .eq("status", "active")
           .lte("next_due_date", threeDaysAheadISO)
@@ -126,7 +126,7 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
 
         let pixRenewals = 0;
         if (subsToRenew?.length) {
-          // Legacy renova no valor antigo; contas novas, no valor do plano.
+          // Legacy renova no valor antigo; contas novas, no valor do plano (ou no valor avulso do vencimento, se houver).
           const { subscriptionAmount } = await import("@/lib/dojo/subscription.functions");
           const { createSubscriptionPixCharge } = await import("@/lib/dojo/subscription-pix.server");
           const { SAAS_PLANS, isSaasPlanCode } = await import("@/lib/dojo/saas-plans");

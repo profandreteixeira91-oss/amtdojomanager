@@ -57,8 +57,27 @@ function isInTrial(sub: { status?: string | null; trial_ends_at?: string | null 
 }
 
 /** Valor mensal de uma assinatura: legacy mantém o valor antigo. */
-export function subscriptionAmount(sub: { plan_code?: string | null }): number {
-  return isSaasPlanCode(sub.plan_code) ? SAAS_PLANS[sub.plan_code].price : PLAN_AMOUNT;
+export function subscriptionAmount(sub: SubscriptionAmountInput): number {
+  return chargeOverride(sub) ?? (isSaasPlanCode(sub.plan_code) ? SAAS_PLANS[sub.plan_code].price : PLAN_AMOUNT);
+}
+
+export type SubscriptionAmountInput = {
+  plan_code?: string | null;
+  next_due_date?: string | null;
+  next_charge_amount?: number | string | null;
+  next_charge_due_date?: string | null;
+};
+
+/**
+ * Valor avulso definido pela AMT para UM vencimento (ex.: pró-rata na troca do dia de vencimento).
+ * Vale só quando a data dele é a do vencimento atual; o pagamento desse ciclo limpa os campos
+ * (applyApprovedSubscriptionPix) e as próximas cobranças voltam ao preço do plano.
+ */
+export function chargeOverride(sub: SubscriptionAmountInput): number | null {
+  const amount = Number(sub.next_charge_amount);
+  if (!sub.next_charge_due_date || !sub.next_due_date) return null;
+  if (String(sub.next_charge_due_date).slice(0, 10) !== String(sub.next_due_date).slice(0, 10)) return null;
+  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : null;
 }
 
 function subscriptionReason(planCode: string | null | undefined): string {
@@ -73,14 +92,16 @@ function subscriptionReason(planCode: string | null | undefined): string {
  * servidor (o dono não altera plano/valor — trigger no banco).
  */
 async function preparePlanForCheckout(
-  sub: { id: string; plan_code?: string | null },
+  sub: { id: string } & SubscriptionAmountInput,
   planCode: SaasPlanCode | undefined,
 ): Promise<{ amount: number; planCode: string }> {
   if (!isSaasPlanCode(sub.plan_code)) {
-    return { amount: PLAN_AMOUNT, planCode: "legacy" };
+    return { amount: chargeOverride(sub) ?? PLAN_AMOUNT, planCode: "legacy" };
   }
   const chosen = planCode ?? sub.plan_code;
-  const price = SAAS_PLANS[chosen].price;
+  // Valor avulso do vencimento atual (pró-rata) vale enquanto o plano não muda.
+  const override = chosen === sub.plan_code ? chargeOverride(sub) : null;
+  const price = override ?? SAAS_PLANS[chosen].price;
   if (chosen !== sub.plan_code) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin

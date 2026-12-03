@@ -8253,6 +8253,9 @@ export type Database = {
           mp_pix_ticket_url: string | null
           mp_preapproval_id: string | null
           next_due_date: string | null
+          next_charge_amount: number | null
+          next_charge_due_date: string | null
+          next_charge_note: string | null
           owner_id: string
           payment_method: string | null
           plan_amount: number
@@ -8280,6 +8283,9 @@ export type Database = {
           mp_pix_ticket_url?: string | null
           mp_preapproval_id?: string | null
           next_due_date?: string | null
+          next_charge_amount?: number | null
+          next_charge_due_date?: string | null
+          next_charge_note?: string | null
           owner_id: string
           payment_method?: string | null
           plan_amount?: number
@@ -8307,6 +8313,9 @@ export type Database = {
           mp_pix_ticket_url?: string | null
           mp_preapproval_id?: string | null
           next_due_date?: string | null
+          next_charge_amount?: number | null
+          next_charge_due_date?: string | null
+          next_charge_note?: string | null
           owner_id?: string
           payment_method?: string | null
           plan_amount?: number

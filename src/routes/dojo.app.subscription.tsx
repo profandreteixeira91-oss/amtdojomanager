@@ -19,6 +19,7 @@ import {
   changeMyPlan,
   getMyPlan,
   getMyPixCharge,
+  chargeOverride,
   PLAN_AMOUNT,
 } from "@/lib/dojo/subscription.functions";
 import {
@@ -410,6 +411,16 @@ function SubscriptionPage() {
                     <p className="text-xs text-emerald-700">
                       PIX recorrente: o código da próxima mensalidade aparece aqui
                       {sub?.next_due_date ? ` 3 dias antes de ${new Date(`${sub.next_due_date}T12:00:00`).toLocaleDateString("pt-BR")}` : " 3 dias antes do vencimento"}.
+                    </p>
+                  )}
+                  {sub && chargeOverride(sub as never) != null && (
+                    <p className="text-xs font-semibold text-emerald-900">
+                      Próxima mensalidade ({new Date(`${sub.next_due_date}T12:00:00`).toLocaleDateString("pt-BR")}): R${" "}
+                      {formatBRL(chargeOverride(sub as never)!)}
+                      {(sub as { next_charge_note?: string | null }).next_charge_note
+                        ? ` — ${(sub as { next_charge_note?: string | null }).next_charge_note}`
+                        : ""}
+                      . As seguintes voltam ao valor do plano.
                     </p>
                   )}
                 </div>

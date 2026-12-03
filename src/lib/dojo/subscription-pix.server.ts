@@ -134,7 +134,7 @@ export async function fetchMpPayment(paymentId: string): Promise<any> {
 export async function applyApprovedSubscriptionPix(admin: Admin, subId: string, payment: any): Promise<boolean> {
   const { data: sub } = await admin
     .from("dojo_subscriptions")
-    .select("id, last_payment_id, current_payment_status, next_due_date")
+    .select("id, last_payment_id, current_payment_status, next_due_date, next_charge_due_date")
     .eq("id", subId)
     .maybeSingle();
   if (!sub) return false;
@@ -162,6 +162,10 @@ export async function applyApprovedSubscriptionPix(admin: Admin, subId: string, 
       last_qr_code: null,
       last_copy_paste: null,
       last_event: payment,
+      // Valor avulso (pró-rata) era deste ciclo: pago, as próximas cobranças voltam ao preço do plano.
+      ...(sub.next_charge_due_date && sub.next_due_date && sub.next_charge_due_date <= sub.next_due_date
+        ? { next_charge_amount: null, next_charge_due_date: null, next_charge_note: null }
+        : {}),
     })
     .eq("id", subId)
     .or("current_payment_status.is.null,current_payment_status.neq.approved")
