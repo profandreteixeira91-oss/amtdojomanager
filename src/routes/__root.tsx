@@ -3,10 +3,11 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
@@ -53,7 +54,10 @@ function NotFoundComponent() {
   );
 }
 
-const FONT_INTER = "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap";
+/** Pixel da Meta próprio do Dojo Manager (antes usava o mesmo pixel da AMT Fight Wear). */
+const META_PIXEL_ID = "1678118789838362";
+
+const FONT_INTER ="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap";
 const FONT_DECORATIVE = "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Great+Vibes&family=Dancing+Script:wght@400;600;700&family=Allura&family=Pinyon+Script&family=Montserrat:wght@300;400;600;700;800&family=Poppins:wght@300;400;600;700;800&family=Bebas+Neue&family=Raleway:wght@300;400;600;700;800&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap";
 
 /** Páginas públicas (indexadas): só Inter, para carregar rápido. */
@@ -100,7 +104,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     scripts: [
       {
         children:
-          "!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','2149647638877087');fbq('track','PageView');",
+          "!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" +
+          META_PIXEL_ID +
+          "');fbq('track','PageView');",
       },
     ],
   }),
@@ -122,8 +128,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <body>
         <noscript
           dangerouslySetInnerHTML={{
-            __html:
-              '<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=2149647638877087&ev=PageView&noscript=1" alt="" />',
+            __html: `<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1" alt="" />`,
           }}
         />
         {children}
@@ -158,9 +163,27 @@ function useDojoDomainRouting() {
 }
 
 
+/**
+ * O script do pixel conta o PageView do primeiro carregamento. Nas trocas de página feitas pelo roteador (sem
+ * recarregar), conta um PageView novo a cada mudança de endereço.
+ */
+function useMetaPixelPageViews() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const anterior = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (anterior.current !== null && anterior.current !== pathname) {
+      const fbq = (window as unknown as { fbq?: (...args: unknown[]) => void }).fbq;
+      fbq?.("track", "PageView");
+    }
+    anterior.current = pathname;
+  }, [pathname]);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useDojoDomainRouting();
+  useMetaPixelPageViews();
   useEffect(() => {
     if (typeof window === "undefined") return;
     void import("@/lib/pwa/register").then((m) => m.registerPwa());
