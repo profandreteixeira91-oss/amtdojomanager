@@ -1,0 +1,1589 @@
+/**
+ * Banco de respostas do Assistente virtual do painel do dono (/dojo/app).
+ *
+ * O assistente não usa IA: procura a pergunta do dono neste banco (src/lib/dojo/assistant/engine.ts) e mostra a
+ * resposta escrita aqui. Tudo roda no navegador; nada é enviado para fora.
+ *
+ * Como escrever uma entrada:
+ *  - `perguntas`: 4 a 10 jeitos diferentes de perguntar a mesma coisa, como o dono escreveria (informal, sem
+ *    termos técnicos). A primeira é a "oficial", mostrada nos botões de sugestão e no "Você quis dizer".
+ *  - `resposta`: curta e prática (passos numerados para "como faço"). Nomes de menus, abas e botões exatamente
+ *    como na tela, entre “ ”. Links para telas em markdown: [Alunos](/dojo/app/students).
+ *  - `tela`: rota da tela principal (botão "Abrir"); `tutorial`: id da trilha do Tutorial guiado
+ *    (botão "Me mostre na tela"); `relacionadas`: ids de outras entradas (botões de próxima pergunta).
+ *  - Ao mudar uma tela (nome de botão, aba, regra), atualize as entradas dela. Nunca descreva recurso que não existe.
+ *  - Para conferir se a busca acha a entrada certa: casos de teste em H:/temp/assistente/avaliacao.ts (fora do Git).
+ */
+
+import { TUTORIAL_TRACKS } from "@/lib/dojo/tutorial/tracks";
+import { PLAN_FEATURE_LABELS, SAAS_PLANS, SAAS_PLAN_ORDER } from "@/lib/dojo/saas-plans";
+
+export type AnswerEntry = {
+  id: string;
+  /** Assunto (grupo do menu), mostrado acima da resposta. */
+  tema: string;
+  perguntas: string[];
+  resposta: string;
+  tela?: string;
+  tutorial?: string;
+  relacionadas?: string[];
+};
+
+const FIN_PIN = "Se a tela pedir um PIN, digite o PIN de 6 dígitos do dojo.";
+
+const ENTRIES: AnswerEntry[] = [
+  // ───────────────────────── Primeiros passos ─────────────────────────
+  {
+    id: "comecar",
+    tema: "Primeiros passos",
+    perguntas: [
+      "Por onde eu começo a usar o sistema?",
+      "como configurar o sistema do zero",
+      "primeiros passos no dojo manager",
+      "o que preciso cadastrar primeiro",
+      "acabei de assinar, e agora?",
+      "ordem para configurar a academia",
+    ],
+    resposta: `Siga esta ordem:
+1. [Minha conta](/dojo/app/account) › aba “Academia” e “Identidade Visual”: dados e logo do dojo.
+2. [Modalidades e Faixas](/dojo/app/belts): modalidades e faixas.
+3. [Planos](/dojo/app/plans): valores das mensalidades.
+4. [Turmas](/dojo/app/classes): turmas e horários.
+5. [Alunos](/dojo/app/students): cadastro e matrícula.
+6. [QR do App](/dojo/app/student-app-qr): divulgue o App do Aluno.
+
+Prefere que a AMT faça isso por você? Peça a implantação assistida gratuita.`,
+    tela: "/dojo/app",
+    relacionadas: ["implantacao-assistida", "dados-academia", "tutorial-guiado"],
+  },
+  {
+    id: "implantacao-assistida",
+    tema: "Primeiros passos",
+    perguntas: [
+      "A AMT pode cadastrar tudo para mim?",
+      "implantação assistida gratuita",
+      "quero que a amt configure minha academia",
+      "importar alunos de uma planilha",
+      "tenho uma planilha com meus alunos",
+      "migrar alunos de outro sistema",
+    ],
+    resposta: `Sim, de graça. Abra [Implantação assistida](/dojo/app/implantacao) e preencha:
+- dados da academia, modalidades e logo;
+- planos de mensalidade e formas de pagamento;
+- turmas e horários;
+- os alunos (envie a planilha ou adicione pelo nome).
+
+Envie para a AMT: a equipe confere, cadastra tudo e você recebe um aviso quando estiver pronto. Se você pedir, o teste grátis fica guardado durante a implantação e os 14 dias começam a contar quando ela termina.`,
+    tela: "/dojo/app/implantacao",
+    relacionadas: ["comecar", "cadastrar-aluno"],
+  },
+  {
+    id: "visao-geral",
+    tema: "Sobre o sistema",
+    perguntas: [
+      "O que o sistema faz?",
+      "quais as funcionalidades do dojo manager",
+      "quais módulos o sistema tem",
+      "o que tem no menu",
+      "me explica o sistema",
+    ],
+    resposta: `O AMT Dojo Manager tem três áreas:
+- **Painel do dono** (aqui): Pessoas (alunos e equipe), Rotina (agenda, turmas, check-in, ranking, avisos), Ensino & Graduação (faixas, graduações, avaliações, certificados, planos de aula, vídeos), Competições, Comercial (AMT Store e vendas avulsas), Financeiro (planos, financeiro, AMT Pay), Contratos, Estrutura (unidades, benefícios, usuários) e App do Aluno.
+- **Portal da Equipe**: login dos professores e da recepção, só com o que você liberar.
+- **App do Aluno**: check-in, agenda, faturas, graduações, avisos e vídeos no celular do aluno.`,
+    relacionadas: ["comecar", "app-aluno-recursos", "busca-rapida"],
+  },
+  {
+    id: "busca-rapida",
+    tema: "Sobre o sistema",
+    perguntas: [
+      "Como acho uma tela rápido?",
+      "atalho para buscar no sistema",
+      "ctrl k",
+      "não acho a tela",
+      "onde fica cada coisa",
+    ],
+    resposta: `Aperte **Ctrl+K** (ou ⌘K no Mac) em qualquer tela do painel e digite o nome do que procura: a busca rápida leva direto para a tela. O menu lateral também está dividido por assunto (Pessoas, Rotina, Financeiro…).`,
+    relacionadas: ["visao-geral", "tutorial-guiado"],
+  },
+  {
+    id: "tema-escuro",
+    tema: "Sobre o sistema",
+    perguntas: [
+      "Como deixo o painel no modo escuro?",
+      "tema escuro",
+      "a tela ficou preta",
+      "mudar para modo claro",
+      "o painel escurece à noite",
+    ],
+    resposta: `Use o botão de tema na barra superior: **claro**, **escuro** ou **automático**. No automático, o painel fica escuro das 18h às 6h.`,
+  },
+  {
+    id: "dados-academia",
+    tema: "Primeiros passos",
+    perguntas: [
+      "Como coloco o nome, a logo e os dados do meu dojo?",
+      "trocar a logo da academia",
+      "mudar o nome da academia",
+      "cadastrar cnpj e endereço da academia",
+      "cores da academia",
+      "identidade visual",
+    ],
+    resposta: `Em [Minha conta](/dojo/app/account):
+1. Aba “Academia”: razão social, nome fantasia, CPF ou CNPJ e contato (o CEP preenche o endereço). Clique em “Salvar academia”.
+2. Aba “Identidade Visual”: “Enviar logo” e escolha a imagem (PNG com fundo transparente fica melhor).
+3. Clique em “Salvar identidade visual”.`,
+    tela: "/dojo/app/account",
+    tutorial: "configurar-academia",
+    relacionadas: ["comecar", "trocar-senha"],
+  },
+  {
+    id: "trocar-senha",
+    tema: "Minha conta",
+    perguntas: [
+      "Como troco a minha senha?",
+      "mudar minha senha de acesso",
+      "alterar senha do dono",
+      "esqueci minha senha do painel",
+    ],
+    resposta: `Logado, vá em [Minha conta](/dojo/app/account) › aba “Segurança” para trocar a senha.
+Se esqueceu a senha, use a opção de recuperar senha na tela de login do painel.`,
+    tela: "/dojo/app/account",
+    relacionadas: ["trocar-email", "sessoes"],
+  },
+  {
+    id: "trocar-email",
+    tema: "Minha conta",
+    perguntas: [
+      "Posso trocar o e-mail de login?",
+      "mudar meu email de acesso",
+      "alterar email da conta",
+    ],
+    resposta: `O e-mail usado no login não pode ser alterado pela tela. Se precisar trocar, abra um chamado em [Suporte](/dojo/app/support).`,
+    relacionadas: ["trocar-senha", "suporte"],
+  },
+  {
+    id: "sessoes",
+    tema: "Minha conta",
+    perguntas: [
+      "Onde vejo onde minha conta está conectada?",
+      "sessões ativas",
+      "sair de outros computadores",
+      "alguém está usando minha conta",
+    ],
+    resposta: `Em [Minha conta](/dojo/app/account) › aba “Sessões Ativas” você vê os aparelhos conectados à sua conta. Se desconfiar de acesso indevido, troque a senha na aba “Segurança”.`,
+    tela: "/dojo/app/account",
+    relacionadas: ["trocar-senha"],
+  },
+  {
+    id: "instalar-painel",
+    tema: "Sobre o sistema",
+    perguntas: [
+      "Como instalo o Dojo Manager no meu celular?",
+      "aplicativo para o dono",
+      "instalar o painel no computador",
+      "receber notificações no meu celular",
+    ],
+    resposta: `Abra [App & Notificações](/dojo/app/notifications) e siga “Instale o Dojo Manager”: o painel vira um app no celular ou no computador, sem loja. Na mesma tela você ativa as notificações push para o dono.`,
+    tela: "/dojo/app/notifications",
+  },
+
+  // ───────────────────────── Alunos ─────────────────────────
+  {
+    id: "cadastrar-aluno",
+    tema: "Alunos",
+    perguntas: [
+      "Como cadastro um novo aluno?",
+      "adicionar aluno",
+      "onde coloco aluno novo",
+      "matricular aluno novo",
+      "incluir aluno no sistema",
+      "cadastro de aluno",
+    ],
+    resposta: `1. Em [Alunos](/dojo/app/students), clique em “Novo aluno”.
+2. Avance as etapas com “Continuar”: nome e nascimento, endereço (o CEP preenche sozinho), telefone ou e-mail (o e-mail é o login do app), unidade e modalidade com a faixa atual, plano e dia de vencimento.
+3. Marque as autorizações (LGPD, biometria e termo de responsabilidade) e escolha o contrato ou “Não gerar contrato agora”.
+4. Clique em “Cadastrar aluno”: ele já sai matriculado, com a 1ª mensalidade gerada.
+
+Tenha pelo menos um plano criado antes.`,
+    tela: "/dojo/app/students",
+    tutorial: "cadastrar-aluno",
+    relacionadas: ["aluno-menor", "auto-matricula", "criar-plano"],
+  },
+  {
+    id: "aluno-menor",
+    tema: "Alunos",
+    perguntas: [
+      "Como cadastro um aluno menor de idade?",
+      "cadastrar criança",
+      "aluno kids responsável",
+      "dados do responsável do aluno",
+      "pai ou mãe do aluno",
+    ],
+    resposta: `É o mesmo cadastro em “Novo aluno” ([Alunos](/dojo/app/students)). Para menores de 18 anos, o bloco **Responsável legal** é obrigatório: nome, RG, CPF e telefone do responsável.
+Pai e filho podem usar o mesmo e-mail no app: o app mostra um seletor de aluno.`,
+    tela: "/dojo/app/students",
+    tutorial: "cadastrar-aluno",
+    relacionadas: ["cadastrar-aluno", "mesmo-email"],
+  },
+  {
+    id: "matricular-plano",
+    tema: "Alunos",
+    perguntas: [
+      "Como coloco um aluno já cadastrado em um plano?",
+      "matricular aluno em um plano",
+      "aluno sem plano",
+      "vincular plano ao aluno",
+      "gerar mensalidade do aluno",
+    ],
+    resposta: `1. Em [Alunos](/dojo/app/students), busque o aluno e clique em “Abrir”.
+2. Na ficha, abra a aba “Plano”.
+3. Escolha o plano, o dia de vencimento e a data de início.
+4. Clique em “Criar matrícula”.
+
+As mensalidades passam a ser geradas sozinhas (Financeiro › Contas a receber).`,
+    tela: "/dojo/app/students",
+    tutorial: "matricular-plano",
+    relacionadas: ["trocar-plano", "criar-plano"],
+  },
+  {
+    id: "trocar-plano",
+    tema: "Alunos",
+    perguntas: [
+      "Como mudo o aluno de plano?",
+      "trocar plano do aluno",
+      "aluno quer mudar de mensal para trimestral",
+      "mudar valor da mensalidade de um aluno",
+      "mudar dia de vencimento do aluno",
+    ],
+    resposta: `Abra a ficha do aluno em [Alunos](/dojo/app/students) › aba “Plano” e use “Trocar de plano”. Ali você escolhe o novo plano, o dia de vencimento e a data de início.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["matricular-plano", "criar-plano"],
+  },
+  {
+    id: "auto-matricula",
+    tema: "Alunos",
+    perguntas: [
+      "Como deixo o próprio aluno se matricular pelo celular?",
+      "link de matrícula",
+      "aluno se cadastrar sozinho",
+      "matrícula online",
+      "página de matrícula da academia",
+      "link para colocar no instagram",
+    ],
+    resposta: `1. Em [Alunos](/dojo/app/students), clique em “Página de matrícula”.
+2. Copie o link da academia (ou “Abrir” para ver como fica).
+3. Envie por WhatsApp, coloque na bio do Instagram ou num QR na recepção.
+
+O aluno preenche os dados, escolhe o plano e já recebe a cobrança da 1ª mensalidade. Você é avisado e ele aparece na lista. Se o link não aparecer, complete [Minha conta](/dojo/app/account) › “Academia”.`,
+    tela: "/dojo/app/students",
+    tutorial: "auto-matricula",
+    relacionadas: ["cadastrar-aluno", "app-acesso"],
+  },
+  {
+    id: "trancar-matricula",
+    tema: "Alunos",
+    perguntas: [
+      "Como tranco a matrícula de um aluno?",
+      "congelar matrícula",
+      "pausar aluno",
+      "aluno vai viajar e quer parar um tempo",
+      "aluno machucado vai ficar parado",
+      "suspender mensalidade",
+    ],
+    resposta: `1. Abra a ficha do aluno em [Alunos](/dojo/app/students).
+2. Clique em “Cancelar matrícula” e escolha **“Trancar matrícula”**.
+3. Se quiser, preencha “Reativar automaticamente em” (em branco = tempo indeterminado) e confirme.
+
+Trancar suspende as mensalidades que ainda não venceram e os lembretes; o aluno continua cadastrado e pode ser reativado a qualquer momento.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["cancelar-aluno", "reativar-aluno"],
+  },
+  {
+    id: "cancelar-aluno",
+    tema: "Alunos",
+    perguntas: [
+      "Como removo um aluno que saiu da academia?",
+      "excluir aluno",
+      "apagar aluno",
+      "aluno saiu como tiro ele",
+      "cancelar matrícula definitivamente",
+      "desmatricular aluno",
+    ],
+    resposta: `Na ficha do aluno ([Alunos](/dojo/app/students)), clique em “Cancelar matrícula”. Há duas opções:
+- **“Trancar matrícula”**: pausa as cobranças e pode ser revertida. Na dúvida, prefira esta.
+- **“Cancelar definitivamente”**: encerra a matrícula e **apaga todos os registros** do aluno (presenças, mensalidades, contratos, graduações, avaliações, fotos) e o acesso ao app. Não tem volta.`,
+    tela: "/dojo/app/students",
+    tutorial: "inativar-aluno",
+    relacionadas: ["trancar-matricula", "reativar-aluno"],
+  },
+  {
+    id: "reativar-aluno",
+    tema: "Alunos",
+    perguntas: [
+      "Como reativo um aluno trancado?",
+      "aluno voltou a treinar",
+      "destrancar matrícula",
+      "reativar matrícula",
+    ],
+    resposta: `Abra a ficha do aluno em [Alunos](/dojo/app/students) e use “Reativar matrícula”. Se você definiu uma data em “Reativar automaticamente em”, a reativação acontece sozinha nesse dia.
+Aluno com matrícula cancelada definitivamente não pode ser reativado: cadastre de novo.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["trancar-matricula"],
+  },
+  {
+    id: "ficha-aluno",
+    tema: "Alunos",
+    perguntas: [
+      "Onde vejo todas as informações de um aluno?",
+      "ficha do aluno",
+      "histórico do aluno",
+      "editar dados do aluno",
+      "corrigir telefone do aluno",
+    ],
+    resposta: `Em [Alunos](/dojo/app/students), clique em “Abrir” na linha do aluno. A ficha mostra faixa, plano, presença do mês e mensalidades, com as abas Dados, Academia, Plano, Turmas, Frequência, Graduações, Certificados, Competições, Contratos, Documentos, Anamnese, LGPD, Observações e Benefícios. Para corrigir dados, use a aba “Dados”.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["analise-atleta", "anamnese"],
+  },
+  {
+    id: "analise-atleta",
+    tema: "Alunos",
+    perguntas: [
+      "Como vejo o desempenho de um aluno?",
+      "análise individual do atleta",
+      "evolução do aluno",
+      "relatório do aluno",
+      "frequência do aluno no ano",
+    ],
+    resposta: `Na ficha do aluno, abra a **Análise Individual do Atleta**: índice de performance, check-ins dos últimos 365 dias, maior sequência, frequência mensal e por dia da semana, mapa de calor anual, avaliações, graduações, medalhas e alertas automáticos.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["ficha-aluno", "aplicar-avaliacao"],
+  },
+  {
+    id: "anamnese",
+    tema: "Alunos",
+    perguntas: [
+      "Onde fica a ficha de saúde do aluno?",
+      "anamnese",
+      "problema de saúde do aluno",
+      "tipo sanguíneo e plano de saúde",
+      "lesão do aluno",
+    ],
+    resposta: `A saúde básica (tipo sanguíneo e plano de saúde) é preenchida no cadastro, e a ficha completa fica na aba “Anamnese” da ficha do aluno ([Alunos](/dojo/app/students)).`,
+    tela: "/dojo/app/students",
+    relacionadas: ["ficha-aluno", "lgpd"],
+  },
+  {
+    id: "lgpd",
+    tema: "Alunos",
+    perguntas: [
+      "Onde ficam as autorizações de LGPD do aluno?",
+      "termo de uso de imagem",
+      "autorização de biometria",
+      "termo de responsabilidade",
+      "consentimento lgpd",
+    ],
+    resposta: `As autorizações são marcadas na etapa final do cadastro: LGPD, biometria facial e termo de responsabilidade são obrigatórias; o uso de imagem é opcional. Depois, consulte na aba “LGPD” da ficha do aluno.`,
+    tela: "/dojo/app/students",
+    relacionadas: ["cadastrar-aluno", "contrato-matricula"],
+  },
+  {
+    id: "limite-alunos",
+    tema: "Alunos",
+    perguntas: [
+      "Quantos alunos posso cadastrar?",
+      "limite de alunos do plano",
+      "não consigo cadastrar mais alunos",
+      "atingi o limite de alunos",
+    ],
+    resposta: `O limite é de alunos **ativos**: Essencial até 100, Profissional até 300 e Premium ilimitado. Alunos trancados ou cancelados não contam. Para aumentar, mude de plano em [Assinatura](/dojo/app/subscription).`,
+    tela: "/dojo/app/subscription",
+    relacionadas: ["planos-sistema", "trancar-matricula"],
+  },
+
+  // ───────────────────────── Equipe ─────────────────────────
+  {
+    id: "cadastrar-professor",
+    tema: "Equipe",
+    perguntas: [
+      "Como cadastro um professor?",
+      "adicionar colaborador",
+      "cadastrar funcionário",
+      "cadastrar recepcionista",
+      "incluir instrutor",
+    ],
+    resposta: `Em [Equipe](/dojo/app/team), clique em “Novo Colaborador”, preencha nome completo e e-mail (o e-mail é necessário para criar o login depois) e clique em “Cadastrar colaborador”. Na ficha dele ficam dados pessoais e profissionais, agenda, pagamentos, documentos e contratos.`,
+    tela: "/dojo/app/team",
+    tutorial: "convidar-equipe",
+    relacionadas: ["acesso-professor", "folha"],
+  },
+  {
+    id: "acesso-professor",
+    tema: "Equipe",
+    perguntas: [
+      "Como dou acesso ao sistema para meus professores?",
+      "criar login para professor",
+      "professor entrar no sistema",
+      "portal do professor",
+      "link do portal da equipe",
+    ],
+    resposta: `1. Cadastre a pessoa em [Equipe](/dojo/app/team) com e-mail.
+2. Em [Usuários do Sistema](/dojo/app/system-users), clique no nome dela e em “Criar login”, definindo uma senha.
+3. Marque os módulos que ela pode ver e clique em “Salvar permissões”.
+
+Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no botão “Link do Portal da Equipe”, na tela da Equipe.`,
+    tela: "/dojo/app/system-users",
+    tutorial: "convidar-equipe",
+    relacionadas: ["permissoes", "senha-professor"],
+  },
+  {
+    id: "permissoes",
+    tema: "Equipe",
+    perguntas: [
+      "Como mudo as permissões de um professor ou da recepção?",
+      "professor ver só alunos e check-in",
+      "esconder o financeiro do professor",
+      "limitar o que a recepção vê",
+      "permissão de acesso",
+    ],
+    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), clique no nome do colaborador, marque ou desmarque os módulos e clique em “Salvar permissões”. Só os módulos marcados aparecem no menu dele.`,
+    tela: "/dojo/app/system-users",
+    tutorial: "usuarios-permissoes",
+    relacionadas: ["acesso-professor", "revogar-acesso"],
+  },
+  {
+    id: "senha-professor",
+    tema: "Equipe",
+    perguntas: [
+      "O professor esqueceu a senha, e agora?",
+      "trocar senha do professor",
+      "redefinir senha da recepção",
+    ],
+    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), abra o cartão do colaborador e clique em “Trocar senha” para definir uma senha nova.`,
+    tela: "/dojo/app/system-users",
+    relacionadas: ["revogar-acesso", "permissoes"],
+  },
+  {
+    id: "revogar-acesso",
+    tema: "Equipe",
+    perguntas: [
+      "Como tiro o acesso de um professor que saiu?",
+      "bloquear login de funcionário",
+      "remover acesso da equipe",
+      "professor saiu da academia",
+    ],
+    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), abra o cartão do colaborador e clique em “Revogar acesso”. Na ficha dele em [Equipe](/dojo/app/team), registre a data de desligamento (aba “Profissionais”).`,
+    tela: "/dojo/app/system-users",
+    relacionadas: ["senha-professor"],
+  },
+  {
+    id: "limite-usuarios",
+    tema: "Equipe",
+    perguntas: [
+      "Quantos usuários da equipe posso ter?",
+      "limite de logins",
+      "não consigo criar mais um login",
+    ],
+    resposta: `Usuários do sistema por plano: Essencial 2, Profissional 5 e Premium ilimitado. Para mais logins, mude de plano em [Assinatura](/dojo/app/subscription).`,
+    tela: "/dojo/app/subscription",
+    relacionadas: ["planos-sistema"],
+  },
+  {
+    id: "folha",
+    tema: "Equipe",
+    perguntas: [
+      "Como pago os professores pela folha?",
+      "folha de pagamento",
+      "salário do professor",
+      "pagar por aula dada",
+      "comissão e bônus do professor",
+      "adiantamento do funcionário",
+    ],
+    resposta: `Em [Folha de Pagamento](/dojo/app/team/payroll):
+1. “Novo lançamento”: colaborador, tipo (base, horas, aulas, bônus, adiantamento ou desconto), valor e descrição. Clique em “Registrar”.
+2. Na aba “Prévia & Fechamento”, confira o líquido de cada um e feche o mês.`,
+    tela: "/dojo/app/team/payroll",
+    relacionadas: ["substituir-professor", "despesa"],
+  },
+  {
+    id: "substituir-professor",
+    tema: "Equipe",
+    perguntas: [
+      "O professor faltou, como coloco outro na aula?",
+      "substituir professor",
+      "trocar professor da aula",
+      "professor de férias",
+      "escala dos professores",
+    ],
+    resposta: `Em [Escalas](/dojo/app/team/schedules), clique em “Substituir Professor”, escolha o novo professor e o motivo. Use “Aplicar em período” para cobrir vários dias (férias, por exemplo). As abas “Hoje”, “Semana” e “Histórico” mostram a escala.`,
+    tela: "/dojo/app/team/schedules",
+    relacionadas: ["folha", "editar-turma"],
+  },
+
+  // ───────────────────────── Rotina ─────────────────────────
+  {
+    id: "criar-turma",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como crio uma turma e coloco na agenda?",
+      "criar turma",
+      "nova turma",
+      "cadastrar horário de aula",
+      "montar a grade de horários",
+    ],
+    resposta: `1. Em [Turmas](/dojo/app/classes), clique em “Nova turma”.
+2. Nome, modalidade, unidade e professor principal (nível, limite de alunos e cor são opcionais).
+3. Em “Adicionar horário”, escolha o dia da semana e o início e o fim (pode ter vários).
+4. Clique em “Salvar turma”: ela aparece sozinha na [Agenda](/dojo/app/schedule).`,
+    tela: "/dojo/app/classes",
+    tutorial: "criar-turma",
+    relacionadas: ["alunos-turma", "editar-turma", "agenda"],
+  },
+  {
+    id: "editar-turma",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como mudo o horário de uma aula?",
+      "alterar horário da turma",
+      "trocar professor da turma",
+      "editar turma",
+      "cancelar uma turma",
+    ],
+    resposta: `Em [Turmas](/dojo/app/classes), abra a turma e altere horários, professor ou dados; ou, na [Agenda](/dojo/app/schedule), clique na aula e em “Editar” (a mudança vale para a turma). Para tirar a turma da agenda, marque-a como inativa ou use “Remover turma”.`,
+    tela: "/dojo/app/classes",
+    relacionadas: ["criar-turma", "substituir-professor"],
+  },
+  {
+    id: "alunos-turma",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como coloco alunos em uma turma?",
+      "matricular aluno na turma",
+      "tirar aluno da turma",
+      "lista de alunos da turma",
+    ],
+    resposta: `Em [Turmas](/dojo/app/classes), use “Gerenciar alunos da turma” na turma desejada. Também dá para ver as turmas de cada aluno na aba “Turmas” da ficha dele.`,
+    tela: "/dojo/app/classes",
+    relacionadas: ["criar-turma", "limite-turma"],
+  },
+  {
+    id: "limite-turma",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como limito a quantidade de alunos por turma?",
+      "lotação máxima da turma",
+      "turma lotada",
+      "vagas da turma",
+    ],
+    resposta: `Edite a turma em [Turmas](/dojo/app/classes) e preencha “Máx. alunos”. A [Agenda](/dojo/app/schedule) mostra a taxa de ocupação.`,
+    tela: "/dojo/app/classes",
+    relacionadas: ["alunos-turma"],
+  },
+  {
+    id: "agenda",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como acompanho os horários da semana?",
+      "agenda de aulas",
+      "ver as aulas de hoje",
+      "calendário de aulas",
+      "aulas do mês",
+    ],
+    resposta: `Na [Agenda](/dojo/app/schedule), alterne entre “Dia”, “Semana” e “Mês” e use as setas e “Hoje”. Filtre por modalidade, espaço, unidade, status ou professor. Clique em uma aula para ver horários, alunos e ações.`,
+    tela: "/dojo/app/schedule",
+    tutorial: "usar-agenda",
+    relacionadas: ["criar-turma", "espacos"],
+  },
+  {
+    id: "espacos",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como cadastro as salas e tatames?",
+      "espaços da academia",
+      "duas aulas no mesmo horário em salas diferentes",
+      "cadastrar sala",
+    ],
+    resposta: `Na [Agenda](/dojo/app/schedule), abra a aba “Espaços” e cadastre as salas ou tatames. Depois escolha o espaço em cada turma; a agenda filtra por espaço.`,
+    tela: "/dojo/app/schedule",
+    relacionadas: ["agenda", "criar-turma"],
+  },
+  {
+    id: "checkin-config",
+    tema: "Check-in",
+    perguntas: [
+      "Como funciona o check-in dos alunos?",
+      "configurar check-in",
+      "formas de check-in",
+      "como o aluno marca presença",
+      "check-in por gps",
+      "raio da localização do check-in",
+    ],
+    resposta: `O check-in registra a presença e alimenta o ranking e a graduação por aulas.
+1. Em [Check-in](/dojo/app/checkin), abra a aba “Configurações”.
+2. Ative as formas que quer: GPS pelo app, QR fixo na parede, PIN ou QR pessoal no kiosk, ou foto.
+3. Em “Validação por localização (GPS)”, defina o raio em metros (padrão 50 m).
+4. Clique em “Salvar”, no fim da página.`,
+    tela: "/dojo/app/checkin",
+    tutorial: "checkin-qr",
+    relacionadas: ["qr-parede", "kiosk", "checkin-manual"],
+  },
+  {
+    id: "qr-parede",
+    tema: "Check-in",
+    perguntas: [
+      "Como imprimo o QR Code do check-in?",
+      "qr code da parede",
+      "qr fixo na entrada",
+      "aluno escanear qr para presença",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin) › “Configurações”, ative o QR fixo, clique em “Gerar QR” na unidade e depois em “Imprimir”. Cole na entrada: o aluno escaneia pelo app e a presença é registrada.`,
+    tela: "/dojo/app/checkin",
+    tutorial: "checkin-qr",
+    relacionadas: ["checkin-config", "kiosk"],
+  },
+  {
+    id: "kiosk",
+    tema: "Check-in",
+    perguntas: [
+      "Como deixo um tablet de check-in na recepção?",
+      "kiosk",
+      "totem de check-in",
+      "check-in por pin",
+      "aluno sem celular fazer check-in",
+    ],
+    resposta: `Abra [Check-in](/dojo/app/checkin) › aba “Kiosk” num tablet ou computador da recepção. O aluno se identifica com o PIN ou o QR pessoal dele (aba “PIN/QR”). Ative essas formas na aba “Configurações”.`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["checkin-config", "checkin-manual"],
+  },
+  {
+    id: "checkin-manual",
+    tema: "Check-in",
+    perguntas: [
+      "Como lanço a presença de quem esqueceu de fazer check-in?",
+      "check-in retroativo",
+      "presença manual",
+      "marcar presença pelo professor",
+      "aluno esqueceu de marcar presença",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin), use “Check-in retroativo”: busque o aluno (nome, CPF, telefone, e-mail ou PIN), informe data, hora, turma e uma observação, e confirme.`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["presencas", "visitante"],
+  },
+  {
+    id: "visitante",
+    tema: "Check-in",
+    perguntas: [
+      "Como registro uma aula experimental?",
+      "visitante",
+      "aluno experimental",
+      "pessoa veio conhecer a academia",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin), use “Visitante” para registrar quem veio fazer aula experimental. Se a pessoa fechar, cadastre como aluno ou mande o link da [página de matrícula](/dojo/app/students).`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["auto-matricula", "checkin-manual"],
+  },
+  {
+    id: "presencas",
+    tema: "Check-in",
+    perguntas: [
+      "Como vejo quem veio treinar hoje?",
+      "lista de presença",
+      "histórico de check-ins",
+      "relatório de frequência",
+      "quantos alunos vieram no mês",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin):
+- “Painel”: presentes agora, check-ins de hoje, média diária e horário de pico.
+- “Presentes”: quem está no dojo.
+- “Histórico” e “Relatórios”: presenças por período.
+A frequência de cada aluno fica na ficha dele (aba “Frequência”).`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["ranking", "checkin-manual"],
+  },
+  {
+    id: "ranking",
+    tema: "Rotina",
+    perguntas: [
+      "Como funciona o ranking de check-ins?",
+      "ranking dos alunos",
+      "aluno mais frequente",
+      "classificação por presença",
+    ],
+    resposta: `O [Ranking](/dojo/app/ranking) ordena os alunos de cada turma pela quantidade de check-ins. Escolha a turma e alterne entre “Total”, “Ano”, “Mês” e “Semana”. O aluno vê o mesmo ranking no app, o que estimula a frequência.`,
+    tela: "/dojo/app/ranking",
+    tutorial: "ranking-checkins",
+    relacionadas: ["presencas"],
+  },
+  {
+    id: "avisos",
+    tema: "Rotina",
+    perguntas: [
+      "Como envio um recado para todos os alunos?",
+      "mandar aviso para os alunos",
+      "avisar que não vai ter aula no feriado",
+      "comunicado para uma turma",
+      "quadro de avisos",
+      "mural da academia",
+    ],
+    resposta: `1. Em [Quadro de Avisos](/dojo/app/announcements), clique em “Novo aviso”.
+2. Preencha título e conteúdo (imagem e vídeo são opcionais).
+3. Em “Público-alvo”, escolha todos os alunos ou filtre por turma, filial ou graduação.
+4. Deixe “Enviar notificação” ligado para o aviso chegar no celular.
+5. Clique em “Publicar” (“Salvar rascunho” guarda sem mostrar).`,
+    tela: "/dojo/app/announcements",
+    tutorial: "quadro-avisos",
+    relacionadas: ["aviso-agendado", "notificacoes-aluno", "whatsapp"],
+  },
+  {
+    id: "aviso-agendado",
+    tema: "Rotina",
+    perguntas: [
+      "Posso agendar um aviso?",
+      "aviso com data para sair",
+      "aviso expira",
+      "destacar aviso",
+    ],
+    resposta: `Sim. No aviso, preencha “Publicar em” com a data futura e, se quiser, “Expira em”. Marque “Destaque” para ele ficar em evidência no app. A tela mostra agendados, expirados, visualizações e leituras.`,
+    tela: "/dojo/app/announcements",
+    relacionadas: ["avisos"],
+  },
+
+  // ───────────────────────── Ensino & Graduação ─────────────────────────
+  {
+    id: "faixas",
+    tema: "Faixas e graduações",
+    perguntas: [
+      "Como configuro as faixas e modalidades do meu dojo?",
+      "cadastrar faixas",
+      "criar modalidade",
+      "adicionar modalidade nova",
+      "ordem das faixas",
+      "graus da faixa",
+    ],
+    resposta: `Em [Modalidades e Faixas](/dojo/app/belts):
+1. Clique na modalidade (não achou? digite em “Nova modalidade” e clique em “Criar modalidade e faixa”).
+2. Clique em “Nova faixa”: nome, cor, ordem e máximo de graus.
+3. Clique em “Salvar” e repita para as outras.
+
+Faixas “global AMT” já vêm prontas e não podem ser editadas; as suas ficam só para o seu dojo.`,
+    tela: "/dojo/app/belts",
+    tutorial: "criar-faixas",
+    relacionadas: ["criterios-graduacao", "graduar-aluno"],
+  },
+  {
+    id: "criterios-graduacao",
+    tema: "Faixas e graduações",
+    perguntas: [
+      "Como configuro o tempo e as aulas necessárias para graduar?",
+      "quantas aulas precisa para trocar de faixa",
+      "tempo mínimo na faixa",
+      "critério de graduação",
+      "requisito para graduar",
+    ],
+    resposta: `1. Em [Modalidades e Faixas](/dojo/app/belts), clique no lápis da faixa.
+2. Em “Critério para próxima graduação”, escolha o modo: tempo mínimo, mínimo de aulas (check-ins), mediante avaliação ou mérito (decisão do instrutor).
+3. Preencha meses e/ou aulas mínimas e clique em “Salvar”.
+
+Em [Graduações](/dojo/app/graduations) cada aluno mostra o progresso. Na ficha do aluno dá para mudar o critério só para ele.`,
+    tela: "/dojo/app/belts",
+    tutorial: "criterios-graduacao",
+    relacionadas: ["graduar-aluno", "faixas"],
+  },
+  {
+    id: "graduar-aluno",
+    tema: "Faixas e graduações",
+    perguntas: [
+      "Como registro a graduação de um aluno?",
+      "trocar a faixa do aluno",
+      "aluno passou de faixa",
+      "exame de faixa",
+      "cerimônia de graduação",
+      "dar grau para o aluno",
+    ],
+    resposta: `1. Em [Graduações](/dojo/app/graduations), marque os alunos e clique em “Continuar”.
+2. Escolha a nova faixa e o grau; preencha data, avaliador e observações.
+3. Clique em “Próximo: pagamento”, confira a taxa de cada aluno e clique em “Confirmar e emitir certificados”.
+4. Escolha o modelo e clique em “Emitir todos”.
+
+A nova faixa já aparece no app do aluno. Graduação com data futura fica agendada até o dia.`,
+    tela: "/dojo/app/graduations",
+    tutorial: "graduar-aluno",
+    relacionadas: ["emitir-certificado", "criterios-graduacao"],
+  },
+  {
+    id: "aptos-graduar",
+    tema: "Faixas e graduações",
+    perguntas: [
+      "Como sei quais alunos estão prontos para graduar?",
+      "alunos aptos",
+      "quem pode trocar de faixa",
+      "progresso para a próxima faixa",
+    ],
+    resposta: `Em [Graduações](/dojo/app/graduations), cada aluno mostra o progresso em relação ao critério da faixa (tempo, aulas, avaliação ou mérito). Use a busca e os filtros por modalidade e graduação.`,
+    tela: "/dojo/app/graduations",
+    relacionadas: ["criterios-graduacao", "graduar-aluno"],
+  },
+  {
+    id: "emitir-certificado",
+    tema: "Certificados",
+    perguntas: [
+      "Como emito o certificado de faixa?",
+      "gerar certificado",
+      "diploma da faixa",
+      "imprimir certificado",
+      "certificado para os alunos",
+    ],
+    resposta: `Em [Certificados](/dojo/app/certificates), clique em “Emitir certificado”, escolha o modelo, marque os alunos e clique em “Emitir”. Na graduação, “Confirmar e emitir certificados” já faz isso. Os certificados aparecem no app do aluno e podem ser exportados em PNG ou JPG, ou impressos.`,
+    tela: "/dojo/app/certificates",
+    tutorial: "emitir-certificado",
+    relacionadas: ["modelo-certificado", "graduar-aluno"],
+  },
+  {
+    id: "modelo-certificado",
+    tema: "Certificados",
+    perguntas: [
+      "Como crio um modelo de certificado?",
+      "personalizar certificado",
+      "colocar minha assinatura no certificado",
+      "certificado de seminário ou curso",
+      "fundo do certificado",
+    ],
+    resposta: `Em [Certificados](/dojo/app/certificates), clique em “Novo modelo” (ou comece de um modelo pronto). O editor abre em tela cheia: use “Elementos” e “Variáveis” (nome, faixa, data), adicione a assinatura e a imagem de fundo e clique em “Salvar”. Tipos: Graduação, Seminário, Curso, Participação, Evento ou Personalizado.`,
+    tela: "/dojo/app/certificates",
+    relacionadas: ["emitir-certificado"],
+  },
+  {
+    id: "plano-aula",
+    tema: "Ensino",
+    perguntas: [
+      "Como planejo o conteúdo das minhas aulas?",
+      "plano de aula",
+      "planejamento das aulas",
+      "cronograma de técnicas",
+      "modelo de aula pronto",
+    ],
+    resposta: `1. Em [Planos de Aula](/dojo/app/lesson-plans), clique em “Novo” (ou “Modelo” para partir de um pronto).
+2. Título, turma, data e horário.
+3. Escreva os objetivos e monte a aula em blocos (aquecimento, técnica, treino…), com duração e técnicas.
+
+O plano é salvo sozinho. Para reaproveitar, use “Salvar como modelo”.`,
+    tela: "/dojo/app/lesson-plans",
+    tutorial: "criar-plano-aula",
+    relacionadas: ["aplicar-avaliacao", "videos"],
+  },
+  {
+    id: "aplicar-avaliacao",
+    tema: "Ensino",
+    perguntas: [
+      "Como avalio o desempenho técnico de um aluno?",
+      "fazer avaliação do aluno",
+      "prova de faixa",
+      "dar nota para o aluno",
+      "avaliação técnica",
+    ],
+    resposta: `1. Em [Avaliações](/dojo/app/evaluations/sessions), clique em “Nova Avaliação”.
+2. Escolha o modelo e o aluno e clique em “Criar e Iniciar”.
+3. Dê a nota de cada critério e escreva as observações (“Salvar” para continuar depois).
+4. Finalize com “Aprovar”, “Condicional”, “Revisão” ou “Reprovar”.
+
+Precisa de um modelo pronto: crie em Avaliações › Modelos.`,
+    tela: "/dojo/app/evaluations/sessions",
+    tutorial: "aplicar-avaliacao",
+    relacionadas: ["modelo-avaliacao", "analise-atleta"],
+  },
+  {
+    id: "modelo-avaliacao",
+    tema: "Ensino",
+    perguntas: [
+      "Como crio um modelo de avaliação?",
+      "critérios da avaliação",
+      "montar prova teórica e prática",
+      "categorias e técnicas da avaliação",
+    ],
+    resposta: `Em [Avaliações](/dojo/app/evaluations), use a seção “Modelos” para montar provas teóricas e práticas com critérios. “Categorias” e “Técnicas” organizam o que é avaliado, e “Configurações” ajusta as regras do módulo.`,
+    tela: "/dojo/app/evaluations",
+    relacionadas: ["aplicar-avaliacao"],
+  },
+  {
+    id: "videos",
+    tema: "Ensino",
+    perguntas: [
+      "Como envio vídeos de técnicas para os alunos?",
+      "publicar vídeo",
+      "vídeo do youtube para os alunos",
+      "biblioteca de vídeos",
+      "aulas gravadas",
+    ],
+    resposta: `1. Em [Vídeos](/dojo/app/videos), clique em “Novo Vídeo”.
+2. Título e categoria.
+3. Origem: envio do arquivo, YouTube, Vimeo ou URL externa.
+4. Clique em “Publicar” (“Salvar rascunho” guarda sem mostrar aos alunos).
+
+Os vídeos publicados aparecem no app do aluno.`,
+    tela: "/dojo/app/videos",
+    tutorial: "biblioteca-videos",
+    relacionadas: ["plano-aula", "app-aluno-recursos"],
+  },
+  {
+    id: "competicoes",
+    tema: "Competições",
+    perguntas: [
+      "Como registro campeonatos, atletas e resultados?",
+      "inscrever aluno em campeonato",
+      "competição",
+      "medalhas dos alunos",
+      "calendário de campeonatos",
+      "resultado do campeonato",
+    ],
+    resposta: `1. Em [Competições](/dojo/app/competitions) › “Biblioteca”, ache o campeonato (ou “Nova competição”) e clique em “Adicionar”.
+2. Em “Meu Calendário”, clique em “Gerenciar”.
+3. Aba “Atletas” › “Novo atleta” para inscrever os alunos.
+4. Depois do evento, aba “Resultados” › “Registrar resultado”.
+
+Também há abas para comissão técnica, financeiro, hospedagem, transporte e documentos.`,
+    tela: "/dojo/app/competitions",
+    tutorial: "gerenciar-competicoes",
+    relacionadas: ["analise-atleta"],
+  },
+
+  // ───────────────────────── Comercial ─────────────────────────
+  {
+    id: "loja",
+    tema: "Comercial",
+    perguntas: [
+      "Como compro kimonos e produtos para revender aos alunos?",
+      "amt store",
+      "comprar kimono",
+      "loja da amt",
+      "fazer pedido de produtos",
+      "acompanhar meu pedido",
+    ],
+    resposta: `1. Na [AMT Store](/dojo/app/store), navegue pelas categorias e adicione ao carrinho (preço de parceiro).
+2. Clique em “Carrinho”, confira e finalize: o pagamento abre em nova janela (libere pop-ups se nada abrir).
+3. Acompanhe o status no ícone de pedidos, no topo da loja.
+
+Ao entregar ao aluno, registre a venda em [Vendas avulsas](/dojo/app/sales).`,
+    tela: "/dojo/app/store",
+    tutorial: "amt-store",
+    relacionadas: ["venda-avulsa"],
+  },
+  {
+    id: "venda-avulsa",
+    tema: "Comercial",
+    perguntas: [
+      "Como cobro algo que não é mensalidade (kimono, exame de faixa)?",
+      "vender kimono para o aluno",
+      "cobrar taxa de exame",
+      "venda avulsa",
+      "cobrar evento ou seminário",
+      "vender produto",
+    ],
+    resposta: `1. Em [Vendas avulsas](/dojo/app/sales), clique em “Nova venda”.
+2. Escolha o aluno (ou cliente avulso) e adicione os itens (do catálogo ou digitando descrição e preço).
+3. Forma de pagamento e vencimento (dinheiro e PIX manual já entram como pagos).
+4. Clique em “Registrar venda”.
+
+A venda entra em Financeiro › Contas a receber. Mensalidades continuam vindo dos planos.`,
+    tela: "/dojo/app/sales",
+    tutorial: "cobranca-avulsa",
+    relacionadas: ["catalogo-produtos", "link-pagamento"],
+  },
+  {
+    id: "catalogo-produtos",
+    tema: "Comercial",
+    perguntas: [
+      "Como cadastro os produtos que eu vendo?",
+      "catálogo de produtos e serviços",
+      "preço dos produtos",
+      "cadastrar item para venda",
+    ],
+    resposta: `Em [Vendas avulsas](/dojo/app/sales), abra a aba “Produtos & Serviços” e cadastre os itens com preço. Na “Nova venda” é só escolher do catálogo.`,
+    tela: "/dojo/app/sales",
+    relacionadas: ["venda-avulsa"],
+  },
+  {
+    id: "link-pagamento",
+    tema: "Financeiro",
+    perguntas: [
+      "Como mando o link de pagamento para o aluno?",
+      "enviar cobrança por whatsapp",
+      "link de pagamento",
+      "compartilhar boleto ou pix",
+      "reenviar cobrança",
+    ],
+    resposta: `Com o AMT Pay ativo, cada cobrança tem link de pagamento:
+- Mensalidades: em [Financeiro](/dojo/app/finance) › “Contas a receber”, use o botão de compartilhar da cobrança (WhatsApp, e-mail ou copiar link).
+- Vendas: em [Vendas avulsas](/dojo/app/sales), “Abrir link de pagamento” ou “Copiar link”.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["amt-pay", "inadimplencia"],
+  },
+
+  // ───────────────────────── Financeiro ─────────────────────────
+  {
+    id: "criar-plano",
+    tema: "Financeiro",
+    perguntas: [
+      "Como cadastro os planos e valores das mensalidades?",
+      "criar plano de mensalidade",
+      "plano mensal trimestral semestral anual",
+      "valor da mensalidade",
+      "taxa de matrícula",
+      "plano kids",
+    ],
+    resposta: `1. Em [Planos](/dojo/app/plans), clique em “Novo Plano”.
+2. Nome, valor mensal e frequência (mensal, trimestral…); taxa de matrícula é opcional.
+3. Em “Formas de Pagamento Aceitas”, ative pelo menos uma (sem nenhuma o plano não é salvo).
+4. Se quiser, ajuste as regras (bloqueio por atraso, antecedência da cobrança).
+5. Clique em “Salvar”.
+
+O dia de vencimento é escolhido em cada aluno, na matrícula.`,
+    tela: "/dojo/app/plans",
+    tutorial: "criar-planos",
+    relacionadas: ["pix-sem-amtpay", "matricular-plano"],
+  },
+  {
+    id: "pix-sem-amtpay",
+    tema: "Financeiro",
+    perguntas: [
+      "Posso receber no meu Pix sem o AMT Pay?",
+      "chave pix da academia para o aluno",
+      "cobrança sem amt pay",
+      "receber na minha conta direto",
+      "link de pagamento próprio",
+    ],
+    resposta: `Sim. No plano ([Planos](/dojo/app/plans)), em “Formas de Pagamento Aceitas”, use a **Cobrança Nativa**: informe a chave Pix (tipo, chave e titular) e/ou um link fixo de pagamento, e as instruções para o aluno. Nesse caso a baixa é manual: veja “Como marco uma mensalidade como paga?”.`,
+    tela: "/dojo/app/plans",
+    relacionadas: ["dar-baixa", "amt-pay"],
+  },
+  {
+    id: "dar-baixa",
+    tema: "Financeiro",
+    perguntas: [
+      "Como marco uma mensalidade como paga?",
+      "dar baixa na mensalidade",
+      "aluno pagou em dinheiro",
+      "registrar pagamento",
+      "aluno pagou por pix direto",
+      "receber mensalidade",
+    ],
+    resposta: `1. Em [Financeiro](/dojo/app/finance), clique em “Contas a receber”. ${FIN_PIN}
+2. Busque pelo nome do aluno, descrição ou valor.
+3. Na linha da cobrança, clique em “Receber”.
+4. Informe a data e a forma de pagamento e clique em “Confirmar recebimento”.
+
+Pagamentos pelo AMT Pay dão baixa sozinhos.`,
+    tela: "/dojo/app/finance",
+    tutorial: "baixar-pagamento",
+    relacionadas: ["inadimplencia", "pin-financeiro"],
+  },
+  {
+    id: "inadimplencia",
+    tema: "Financeiro",
+    perguntas: [
+      "Como vejo quem está devendo?",
+      "lista de inadimplentes",
+      "alunos atrasados",
+      "mensalidades vencidas",
+      "quem não pagou",
+      "cobrar aluno atrasado",
+    ],
+    resposta: `1. Em [Financeiro](/dojo/app/finance) › “Contas a receber”, clique na aba “Vencidas”.
+2. Use o botão de compartilhar da cobrança para enviar por WhatsApp, e-mail ou link. Recebeu por fora? Clique em “Receber”.
+3. Para avisar automaticamente, ligue “Cobrança vencida” em [Notificações do App do Aluno](/dojo/app/student-notifications-config) e clique em “Salvar preferências”.`,
+    tela: "/dojo/app/finance",
+    tutorial: "inadimplencia",
+    relacionadas: ["notificacoes-aluno", "dar-baixa", "bloqueio-atraso"],
+  },
+  {
+    id: "bloqueio-atraso",
+    tema: "Financeiro",
+    perguntas: [
+      "Dá para bloquear o aluno que está atrasado?",
+      "bloqueio por inadimplência",
+      "aluno devendo não fazer check-in",
+    ],
+    resposta: `Sim, pelas regras do plano: em [Planos](/dojo/app/plans), abra o plano e ajuste o **bloqueio por atraso** em “Regras do Plano”. Depois clique em “Salvar”.`,
+    tela: "/dojo/app/plans",
+    relacionadas: ["inadimplencia", "criar-plano"],
+  },
+  {
+    id: "despesa",
+    tema: "Financeiro",
+    perguntas: [
+      "Como lanço uma despesa da academia?",
+      "contas a pagar",
+      "lançar conta de luz aluguel água",
+      "registrar gasto",
+      "pagar fornecedor",
+    ],
+    resposta: `Em [Financeiro](/dojo/app/finance) › “Contas a pagar”, clique em “Nova despesa”. ${FIN_PIN} Lançar as despesas deixa o fluxo de caixa e os relatórios reais. Use “Categorias e centros” para organizar.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["fluxo-caixa", "folha"],
+  },
+  {
+    id: "fluxo-caixa",
+    tema: "Financeiro",
+    perguntas: [
+      "Como vejo o fluxo de caixa e exporto os dados?",
+      "relatório financeiro",
+      "exportar para o contador",
+      "quanto entrou e saiu no mês",
+      "lucro da academia",
+      "planilha do financeiro",
+    ],
+    resposta: `Em [Financeiro](/dojo/app/finance):
+- “Painel”: recebimentos, projeção e últimos 12 meses.
+- “Fluxo de caixa”: entradas, saídas e saldo do período.
+- “Relatórios”: em cada um, “PDF” ou “CSV”; “PDF completo” gera tudo. O CSV abre no Excel (formato para o contador).`,
+    tela: "/dojo/app/finance",
+    tutorial: "relatorios-financeiros",
+    relacionadas: ["despesa", "painel"],
+  },
+  {
+    id: "pin-financeiro",
+    tema: "Financeiro",
+    perguntas: [
+      "Por que o Financeiro pede um PIN?",
+      "pin do financeiro",
+      "criar pin",
+      "esqueci o pin",
+      "senha do financeiro",
+    ],
+    resposta: `O Financeiro e a Central de Contratos são protegidos por um **PIN de 6 dígitos**, criado no primeiro acesso (“Novo PIN” e “Confirme o PIN”). Depois de validado, o acesso fica liberado por 24 horas ou até você sair da conta. Esqueceu o PIN? Abra um chamado em [Suporte](/dojo/app/support).`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["dar-baixa", "suporte"],
+  },
+  {
+    id: "mensalidades-geradas",
+    tema: "Financeiro",
+    perguntas: [
+      "Como as mensalidades são geradas?",
+      "mensalidade não apareceu",
+      "gerar cobrança do mês",
+      "mensalidades automáticas",
+    ],
+    resposta: `As mensalidades são geradas sozinhas a partir da matrícula do aluno no plano (dia de vencimento e data de início escolhidos na matrícula). Se um aluno não tem cobranças, confira na ficha dele › aba “Plano” se há matrícula ativa. Acompanhe em [Financeiro](/dojo/app/finance) › “Mensalidades” ou “Contas a receber”.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["matricular-plano", "dar-baixa"],
+  },
+  {
+    id: "amt-pay",
+    tema: "AMT Pay",
+    perguntas: [
+      "Como recebo pagamentos online (Pix, boleto e cartão)?",
+      "ativar amt pay",
+      "cobrança automática no cartão",
+      "receber por pix e boleto",
+      "recorrência no cartão de crédito",
+      "pagamento online",
+    ],
+    resposta: `Com o [AMT Pay](/dojo/app/integrations) o aluno paga por Pix, boleto ou cartão (com recorrência) e a baixa é automática. É opcional.
+1. Clique em “Ativar AMT Pay”.
+2. Preencha os dados do responsável, da academia e o endereço.
+3. Informe a chave Pix onde quer receber, envie os documentos e aceite os termos.
+4. Clique em “Concluir ativação do AMT Pay”.`,
+    tela: "/dojo/app/integrations",
+    tutorial: "amt-pay",
+    relacionadas: ["taxa-amtpay", "saque", "pix-sem-amtpay"],
+  },
+  {
+    id: "taxa-amtpay",
+    tema: "AMT Pay",
+    perguntas: [
+      "Quanto custa o AMT Pay?",
+      "taxa do amt pay",
+      "taxa por cobrança",
+      "porcentagem cobrada",
+    ],
+    resposta: `A AMT cobra **2% por cobrança** paga, além da taxa do meio de pagamento (Pix, boleto ou cartão). As taxas aparecem nos termos antes de você ativar e no “Painel” do [Financeiro](/dojo/app/finance).`,
+    tela: "/dojo/app/integrations",
+    relacionadas: ["amt-pay", "saque"],
+  },
+  {
+    id: "saque",
+    tema: "AMT Pay",
+    perguntas: [
+      "Como saco o dinheiro do AMT Pay?",
+      "transferir saldo para minha conta",
+      "saldo disponível",
+      "dinheiro a liberar",
+      "solicitar saque",
+    ],
+    resposta: `No [AMT Pay](/dojo/app/integrations), acompanhe o saldo em “Carteira” (disponível, a liberar e bloqueado) e peça a transferência na aba “Saques”, em “Solicitar saque”.`,
+    tela: "/dojo/app/integrations",
+    relacionadas: ["amt-pay", "taxa-amtpay"],
+  },
+
+  // ───────────────────────── Contratos ─────────────────────────
+  {
+    id: "contrato-matricula",
+    tema: "Contratos",
+    perguntas: [
+      "Como gero o contrato de matrícula do aluno?",
+      "contrato do aluno",
+      "modelo de contrato",
+      "termo de matrícula",
+      "contrato com os dados do aluno",
+    ],
+    resposta: `1. Em [Modelos](/dojo/app/contracts/templates), clique em “Novo modelo”.
+2. Escreva as cláusulas e insira as variáveis do aluno (nome, CPF, plano…) pelo painel “Variáveis”.
+3. Clique em “Salvar”.
+
+O contrato é gerado na última etapa do cadastro do aluno ou na ficha dele › aba “Contratos” › “Novo contrato”.`,
+    tela: "/dojo/app/contracts/templates",
+    tutorial: "contratos-digitais",
+    relacionadas: ["contratos-emitidos", "pin-financeiro"],
+  },
+  {
+    id: "contratos-emitidos",
+    tema: "Contratos",
+    perguntas: [
+      "Onde vejo os contratos já gerados?",
+      "contratos assinados",
+      "status do contrato",
+      "histórico de contratos",
+    ],
+    resposta: `Em [Contratos emitidos](/dojo/app/contracts/issued) ficam todos os contratos gerados, com o status e a linha do tempo de cada um. Os do aluno também aparecem na ficha dele (aba “Contratos”).`,
+    tela: "/dojo/app/contracts/issued",
+    relacionadas: ["contrato-matricula"],
+  },
+
+  // ───────────────────────── Estrutura ─────────────────────────
+  {
+    id: "unidade",
+    tema: "Unidades",
+    perguntas: [
+      "Como cadastro minha unidade (ou uma nova filial)?",
+      "abrir filial",
+      "segunda academia",
+      "cadastrar endereço da academia",
+      "nova unidade",
+    ],
+    resposta: `1. Em [Unidades e Filiais](/dojo/app/units), clique em “Nova unidade”.
+2. Nome, endereço e contato (“Nome (interno)” é só para você; “Nome fantasia” é o que o aluno vê).
+3. Clique em “Salvar”.
+
+A unidade passa a aparecer nas turmas, alunos e planos. Várias unidades só no plano Premium.`,
+    tela: "/dojo/app/units",
+    tutorial: "criar-unidade",
+    relacionadas: ["trocar-unidade", "afiliados"],
+  },
+  {
+    id: "trocar-unidade",
+    tema: "Unidades",
+    perguntas: [
+      "Como vejo os dados de uma unidade só?",
+      "filtrar por unidade",
+      "trocar de unidade",
+      "ver alunos de uma filial",
+    ],
+    resposta: `Com mais de uma unidade, use o **seletor de unidade** no topo do painel: alunos, turmas e check-ins passam a mostrar só a unidade escolhida.`,
+    relacionadas: ["unidade"],
+  },
+  {
+    id: "afiliados",
+    tema: "Unidades",
+    perguntas: [
+      "Como gerencio academias afiliadas?",
+      "rede de afiliados",
+      "franquia",
+      "academias parceiras da minha equipe",
+    ],
+    resposta: `Em [Unidades e Filiais](/dojo/app/units) fica também a rede de afiliados: cada afiliado tem situação (em análise, ativo…), contratos e faturas de afiliação. Recurso do plano Premium.`,
+    tela: "/dojo/app/units",
+    relacionadas: ["unidade", "planos-sistema"],
+  },
+  {
+    id: "gympass",
+    tema: "Benefícios corporativos",
+    perguntas: [
+      "Como recebo alunos do Gympass ou TotalPass?",
+      "gympass",
+      "wellhub",
+      "totalpass",
+      "benefício corporativo",
+    ],
+    resposta: `Em [Benefícios Corporativos](/dojo/app/corporate-benefits), ative a plataforma. A tela mostra os alunos de cada uma, check-ins do dia e do mês e a última sincronização; os check-ins aparecem nas abas “Gympass” e “TotalPass” do [Check-in](/dojo/app/checkin). Recurso do plano Premium.`,
+    tela: "/dojo/app/corporate-benefits",
+    relacionadas: ["presencas", "planos-sistema"],
+  },
+
+  // ───────────────────────── App do Aluno ─────────────────────────
+  {
+    id: "app-acesso",
+    tema: "App do Aluno",
+    perguntas: [
+      "Como meu aluno entra no aplicativo?",
+      "aluno não consegue entrar no app",
+      "login do aluno",
+      "divulgar o app para os alunos",
+      "qr code do app",
+      "cartaz do app",
+    ],
+    resposta: `O aluno entra com o **e-mail cadastrado na ficha** dele e, no primeiro acesso, cria a própria senha.
+Para divulgar, em [QR do App](/dojo/app/student-app-qr) use “Imprimir cartaz”, “Baixar PNG” ou “Copiar link”. O aluno cai direto no login do app da sua academia, sem baixar nada da loja.`,
+    tela: "/dojo/app/student-app-qr",
+    tutorial: "app-aluno-acesso",
+    relacionadas: ["senha-aluno", "app-aluno-recursos", "mesmo-email"],
+  },
+  {
+    id: "senha-aluno",
+    tema: "App do Aluno",
+    perguntas: [
+      "O aluno esqueceu a senha do app, e agora?",
+      "redefinir senha do aluno",
+      "código da academia",
+      "aluno trocar senha",
+    ],
+    resposta: `1. Abra a ficha do aluno em [Alunos](/dojo/app/students) e, na área “Senha do app”, clique em “Gerar código” (ou “Gerar novo código”).
+2. Passe o código ao aluno: na tela de login do app ele escolhe redefinir a senha com o **código da academia** e cria uma senha nova.
+
+Se a ficha diz que o aluno ainda não ativou o app, ele mesmo cria a senha no primeiro acesso.`,
+    tela: "/dojo/app/students",
+    tutorial: "app-aluno-acesso",
+    relacionadas: ["app-acesso"],
+  },
+  {
+    id: "mesmo-email",
+    tema: "App do Aluno",
+    perguntas: [
+      "Pai e filho podem usar o mesmo e-mail?",
+      "irmãos com o mesmo email",
+      "vários alunos na mesma conta",
+    ],
+    resposta: `Sim. Um mesmo e-mail pode ter vários alunos (ex.: pai e filhos); ao entrar, o app mostra um seletor de aluno.`,
+    relacionadas: ["app-acesso", "aluno-menor"],
+  },
+  {
+    id: "app-aluno-recursos",
+    tema: "App do Aluno",
+    perguntas: [
+      "O que o aluno vê no aplicativo?",
+      "funções do app do aluno",
+      "o que tem no app",
+      "carteirinha digital",
+    ],
+    resposta: `No App do Aluno ele faz check-in, vê agenda e horários, carteirinha digital, faturas e pagamentos, graduações, certificados, avaliações, desempenho, ranking e competições, assiste aos vídeos, lê os avisos e notícias, assina documentos e recebe notificações.`,
+    tela: "/dojo/app/student-app-qr",
+    relacionadas: ["app-acesso", "notificacoes-aluno"],
+  },
+  {
+    id: "app-loja",
+    tema: "App do Aluno",
+    perguntas: [
+      "O aluno precisa baixar o app na Play Store?",
+      "app na apple store",
+      "instalar app do aluno no iphone",
+      "app não aparece na loja",
+    ],
+    resposta: `Não. O App do Aluno abre pelo link ou QR da academia ([QR do App](/dojo/app/student-app-qr)) e pode ser instalado na tela inicial do celular direto pelo navegador, sem loja.`,
+    tela: "/dojo/app/student-app-qr",
+    relacionadas: ["app-acesso"],
+  },
+  {
+    id: "notificacoes-aluno",
+    tema: "App do Aluno",
+    perguntas: [
+      "Como aviso o aluno sobre aula e cobrança?",
+      "lembrete automático de aula",
+      "lembrete de pagamento",
+      "notificação de mensalidade vencida",
+      "notificações push para o aluno",
+    ],
+    resposta: `Em [Notificações do App do Aluno](/dojo/app/student-notifications-config):
+1. Ligue “Lembretes de aula” e adicione quantos minutos antes avisar.
+2. Ligue “Cobrança a vencer” (dias antes) e “Cobrança vencida” (dias de atraso).
+3. Clique em “Salvar preferências”.
+
+O aluno precisa permitir notificações no celular.`,
+    tela: "/dojo/app/student-notifications-config",
+    tutorial: "notificacoes-push",
+    relacionadas: ["whatsapp", "avisos"],
+  },
+  {
+    id: "whatsapp",
+    tema: "WhatsApp",
+    perguntas: [
+      "Como conecto o WhatsApp da academia?",
+      "mandar mensagens pelo whatsapp",
+      "notificação por whatsapp",
+      "conectar número do dojo",
+      "código de pareamento",
+    ],
+    resposta: `Em [WhatsApp](/dojo/app/whatsapp):
+1. Conecte pelo QR Code ou pelo código de pareamento (digite o celular do dojo com DDD).
+2. No celular: WhatsApp › ⋮ ou Configurações › Aparelhos conectados › Conectar um aparelho › “Conectar com número de telefone” e digite o código.
+3. Ligue “Enviar notificações por WhatsApp” e mande uma “Mensagem de teste”.
+
+Recurso dos planos Profissional e Premium.`,
+    tela: "/dojo/app/whatsapp",
+    relacionadas: ["whatsapp-mensagens", "notificacoes-aluno"],
+  },
+  {
+    id: "whatsapp-mensagens",
+    tema: "WhatsApp",
+    perguntas: [
+      "Como mudo o texto das mensagens do WhatsApp?",
+      "personalizar mensagem do whatsapp",
+      "mensagens enviadas pelo whatsapp",
+      "aluno não quer receber whatsapp",
+    ],
+    resposta: `Em [WhatsApp](/dojo/app/whatsapp), veja “O que vai por WhatsApp” e use “Personalizar” (com “Inserir dado” e prévia). “Últimas mensagens” mostra as 50 mais recentes. Quem responder SAIR deixa de receber.`,
+    tela: "/dojo/app/whatsapp",
+    relacionadas: ["whatsapp"],
+  },
+
+  // ───────────────────────── Assinatura e ajuda ─────────────────────────
+  {
+    id: "assinatura",
+    tema: "Assinatura",
+    perguntas: [
+      "Como vejo e pago a minha assinatura do Dojo Manager?",
+      "pagar o sistema",
+      "mensalidade do sistema",
+      "boleto do sistema venceu",
+      "ativar assinatura",
+      "meu teste grátis acabou",
+    ],
+    resposta: `Em [Assinatura](/dojo/app/subscription) você vê o plano, a situação e o fim do teste. Em “Ativar Assinatura”, escolha “Cartão” (débito automático todo mês) ou “PIX” e siga o pagamento. Com Pix, o código do mês fica pronto na tela; se vencer, gere um novo.`,
+    tela: "/dojo/app/subscription",
+    tutorial: "assinatura-amt",
+    relacionadas: ["planos-sistema", "teste-gratis"],
+  },
+  {
+    id: "teste-gratis",
+    tema: "Assinatura",
+    perguntas: [
+      "Quantos dias tem o teste grátis?",
+      "período de teste",
+      "trial",
+      "quando acaba meu teste",
+    ],
+    resposta: `Contas novas testam o plano escolhido por **14 dias**; a data de fim aparece no cartão do plano em [Assinatura](/dojo/app/subscription). Se você pediu a implantação assistida, os 14 dias começam a contar quando ela termina.`,
+    tela: "/dojo/app/subscription",
+    relacionadas: ["assinatura", "implantacao-assistida"],
+  },
+  {
+    id: "modulo-bloqueado",
+    tema: "Assinatura",
+    perguntas: [
+      "Por que um módulo aparece bloqueado?",
+      "não consigo abrir competições",
+      "módulo não está no meu plano",
+      "tela pede para mudar de plano",
+      "liberar módulo",
+    ],
+    resposta: `Alguns módulos dependem do plano: Avaliações, Certificados, Planos de Aula, Vídeos, Ranking, Competições, Contratos, Equipe e WhatsApp a partir do Profissional; Unidades e Benefícios Corporativos só no Premium. Ao abrir um módulo fora do plano aparece o convite: clique em “Ver planos” para mudar.
+Se for um usuário da equipe, pode ser falta de permissão: veja [Usuários do Sistema](/dojo/app/system-users).`,
+    tela: "/dojo/app/subscription",
+    relacionadas: ["planos-sistema", "permissoes"],
+  },
+  {
+    id: "cancelar-assinatura",
+    tema: "Assinatura",
+    perguntas: [
+      "Como cancelo a assinatura do sistema?",
+      "cancelar o dojo manager",
+      "parar de pagar o sistema",
+    ],
+    resposta: `Para cancelar ou tirar dúvidas sobre a cobrança do sistema, abra um chamado em [Suporte](/dojo/app/support) que a equipe AMT atende.`,
+    tela: "/dojo/app/support",
+    relacionadas: ["assinatura", "suporte"],
+  },
+  {
+    id: "suporte",
+    tema: "Ajuda",
+    perguntas: [
+      "Como falo com o suporte da AMT?",
+      "abrir chamado",
+      "falar com alguém da amt",
+      "deu erro no sistema",
+      "preciso de ajuda humana",
+      "atendimento",
+    ],
+    resposta: `Em [Suporte](/dojo/app/support), clique em “Novo chamado”: assunto, categoria, prioridade e descrição. Acompanhe as respostas no próprio chamado e use “Fechar chamado” quando resolver.`,
+    tela: "/dojo/app/support",
+    relacionadas: ["tutorial-guiado"],
+  },
+  {
+    id: "tutorial-guiado",
+    tema: "Ajuda",
+    perguntas: [
+      "Como funciona o tutorial guiado?",
+      "treinamento do sistema",
+      "aprender a usar",
+      "passo a passo na tela",
+    ],
+    resposta: `No [Tutorial guiado](/dojo/app/tutorial) você escolhe uma dúvida (ex.: “Como cadastro um novo aluno?”) e o sistema destaca na própria tela cada botão a clicar. Dá para pausar e continuar depois, filtrar por categoria e favoritar.`,
+    tela: "/dojo/app/tutorial",
+    relacionadas: ["suporte", "comecar"],
+  },
+  {
+    id: "painel",
+    tema: "Painel",
+    perguntas: [
+      "O que mostra o painel inicial?",
+      "dashboard",
+      "resumo da academia",
+      "indicadores do dojo",
+      "top alunos do mês",
+    ],
+    resposta: `O [Painel](/dojo/app) mostra recebimentos (hoje, semana e mês), evolução de receita e métodos, carteira do AMT Pay, inadimplência, turmas, check-ins por dia e top alunos do mês, com filtro por mês.`,
+    tela: "/dojo/app",
+    relacionadas: ["fluxo-caixa", "presencas"],
+  },
+];
+
+function money(v: number) {
+  return `R$ ${v.toFixed(2).replace(".", ",")}`;
+}
+
+/** Planos de assinatura, gerados de SAAS_PLANS (mesma fonte do site e da cobrança). */
+function plansEntry(): AnswerEntry {
+  const lim = (n: number | null) => (n == null ? "ilimitados" : `até ${n}`);
+  const lines = SAAS_PLAN_ORDER.map((code) => {
+    const p = SAAS_PLANS[code];
+    return `- **${p.name}** — ${money(p.price)}/mês: alunos ativos ${lim(p.limits.students)}, unidades ${lim(p.limits.units)}, usuários ${lim(p.limits.systemUsers)}. ${p.tagline}.`;
+  }).join("\n");
+  return {
+    id: "planos-sistema",
+    tema: "Assinatura",
+    perguntas: [
+      "O que cada plano do sistema inclui?",
+      "quanto custa o sistema",
+      "preço do dojo manager",
+      "diferença entre essencial profissional e premium",
+      "plano premium",
+      "valor da assinatura",
+    ],
+    resposta: `${lines}\n\nMódulos que dependem do plano: ${Object.values(PLAN_FEATURE_LABELS).join(", ")}. Contas antigas, anteriores aos planos, têm tudo liberado. Compare e mude em [Assinatura](/dojo/app/subscription).`,
+    tela: "/dojo/app/subscription",
+    relacionadas: ["modulo-bloqueado", "assinatura"],
+  };
+}
+
+/** Trilhas do tutorial sem entrada própria viram entradas (garante que nenhuma dúvida do tutorial fica de fora). */
+function trackEntries(covered: Set<string>): AnswerEntry[] {
+  return TUTORIAL_TRACKS.filter((t) => !covered.has(t.id)).map((t) => ({
+    id: `tutorial:${t.id}`,
+    tema: t.category,
+    perguntas: [t.question, t.title],
+    resposta: t.steps
+      .slice(0, 8)
+      .map((s, i) => `${i + 1}. ${s.text}`)
+      .join("\n"),
+    tela: t.route,
+    tutorial: t.id,
+  }));
+}
+
+const base = [...ENTRIES, plansEntry()];
+
+export const ANSWERS: AnswerEntry[] = [
+  ...base,
+  ...trackEntries(new Set(base.map((e) => e.tutorial).filter((x): x is string => !!x))),
+];
+
+export function answerById(id: string) {
+  return ANSWERS.find((e) => e.id === id) ?? null;
+}

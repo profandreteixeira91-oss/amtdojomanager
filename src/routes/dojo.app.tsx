@@ -79,6 +79,7 @@ import { UnitScopeProvider } from "@/components/dojo/UnitScope";
 import { UnitSwitcher } from "@/components/dojo/UnitSwitcher";
 import { DojoSplash } from "@/components/dojo/DojoSplash";
 import { DojoCommandPalette } from "@/components/dojo/DojoCommandPalette";
+import { AssistantLauncher } from "@/components/dojo/assistant/AssistantLauncher";
 import { attachPushRotationListener, subscriptionToPayload, syncPushSubscription } from "@/lib/pwa/push-client";
 import { getOwnerPushPublicKey, subscribeOwnerPush } from "@/lib/dojo/owner-push.functions";
 
@@ -682,6 +683,7 @@ function DojoLayoutInner({
           </UnsavedChangesProvider>
         </main>
       </SidebarInset>
+      <AssistantLauncher pathname={pathname} />
     </>
   );
 }
