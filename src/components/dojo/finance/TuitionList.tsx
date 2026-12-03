@@ -23,7 +23,7 @@ const isoDate = () => {
 export type TuitionInvoice = {
   id: string;
   student_id?: string | null;
-  student?: { full_name?: string | null } | null;
+  student?: { full_name?: string | null; phone?: string | null; guardian_phone?: string | null; email?: string | null } | null;
   description?: string | null;
   amount: number;
   status: "pending" | "paid" | "overdue" | "cancelled";
@@ -41,6 +41,8 @@ export type TuitionInvoice = {
 
 import { diffDaysISO, todayISO } from "@/lib/dates";
 import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
+import { ShareInvoiceMenu } from "./ShareInvoice";
+import type { InvoiceRow } from "./shared";
 
 const DUE_SOON_DAYS = 5;
 
@@ -132,6 +134,8 @@ export function TuitionRow({
               <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Receber
             </Button>
           )}
+          {/* Enviar cobrança/comprovante: WhatsApp da academia (automático, se conectado), WhatsApp do aparelho, e-mail, SMS */}
+          {st !== "cancelled" && <ShareInvoiceMenu invoice={inv as unknown as InvoiceRow} />}
           {hasDetails && (
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setOpen((v) => !v)} aria-label="Detalhes">
               {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

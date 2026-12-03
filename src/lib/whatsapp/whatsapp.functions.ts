@@ -302,3 +302,102 @@ export const listWhatsAppMessages = createServerFn({ method: "GET" })
       sent_at: (r.sent_at as string) ?? null,
     }));
   });
+
+// ============================================================================
+// Envio de cobrança (Financeiro › Contas a receber e Mensalidades)
+// ============================================================================
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const brl = (n: number) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brDate = (iso: string) => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR");
+
+/**
+ * O WhatsApp da academia está pronto para enviar? Leitura rápida do banco (o status é mantido pelo webhook e pela
+ * tela do WhatsApp); o envio confere a conexão de novo na hora. Dono e equipe com acesso ao Financeiro.
+ */
+export const getWhatsAppSendReady = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const identity = await resolveDojoIdentity(context);
+    const s = await server();
+    if (!s.evolutionConfig()) return { ready: false, phone: null as string | null };
+    const db = await s.adminDb();
+    const { data: row } = await db.from(s.INSTANCES_TABLE).select("status, phone_number").eq("owner_id", identity.ownerId).maybeSingle();
+    return { ready: row?.status === "connected", phone: (row?.phone_number as string | null) ?? null };
+  });
+
+/**
+ * Envia a cobrança (ou o comprovante, se já paga) pelo WhatsApp da academia, na hora, com o link de pagamento.
+ * Mensagem individual pedida pelo dono/equipe — por isso leva o link (as notificações automáticas não levam).
+ * Respeita quem respondeu SAIR e envia ao responsável quando o aluno é menor de idade. Fica registrada em
+ * "Últimas mensagens" (WhatsApp). Erro "WHATSAPP_OFF" = academia sem WhatsApp conectado (a tela abre o wa.me).
+ */
+export const sendInvoiceWhatsApp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: { invoiceId: string }) => {
+    const invoiceId = String(i?.invoiceId ?? "");
+    if (!UUID_RE.test(invoiceId)) throw new Error("Cobrança inválida.");
+    return { invoiceId };
+  })
+  .handler(async ({ data, context }) => {
+    const identity = await resolveDojoIdentity(context);
+    const ownerId = identity.ownerId;
+    const s = await server();
+    if (!s.evolutionConfig()) throw new Error("WHATSAPP_OFF");
+    const db = await s.adminDb();
+
+    const { data: inv } = await db
+      .from("dojo_invoices")
+      .select("id, owner_id, amount, due_date, status, paid_at, description, student:dojo_students(id, owner_id, full_name, phone, guardian_phone, birth_date, whatsapp_opt_out)")
+      .eq("id", data.invoiceId)
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (!inv) throw new Error("Cobrança não encontrada.");
+    if (inv.status === "cancelled") throw new Error("Esta cobrança está cancelada.");
+    const student = inv.student as any;
+    if (!student) throw new Error("Esta cobrança não tem aluno vinculado.");
+    if (student.whatsapp_opt_out) throw new Error("O aluno pediu para não receber mensagens por WhatsApp (respondeu SAIR).");
+    const to = s.recipientFor(student);
+    if (!to) throw new Error("O aluno não tem celular cadastrado (nem o responsável).");
+
+    const row = await syncStatus(ownerId);
+    if (!row || row.status !== "connected") throw new Error("WHATSAPP_OFF");
+
+    const { data: profile } = await db.from("dojo_academy_profile").select("trade_name, legal_name").eq("owner_id", ownerId).maybeSingle();
+    const academy = (profile?.trade_name || profile?.legal_name || "") as string;
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { dojoOriginFromRequest } = await import("@/lib/dojo-hosts");
+    const origin = (process.env.PUBLIC_SITE_URL || dojoOriginFromRequest(getRequest())).replace(/\/+$/, "");
+    const link = `${origin}/dojo/pay/${inv.id}`;
+
+    const first = String(student.full_name ?? "").split(" ")[0];
+    const hello = to.guardian ? `Olá! Aqui é ${academy ? `da *${academy}*` : "da academia"}.` : `Olá${first ? `, ${first}` : ""}! Aqui é ${academy ? `da *${academy}*` : "da academia"}.`;
+    const about = to.guardian ? ` de *${student.full_name}*` : "";
+    const what = inv.description ? ` (${inv.description})` : "";
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    let body: string;
+    if (inv.status === "paid") {
+      body = `Recebemos o pagamento${about} de *${brl(inv.amount)}*${what}${inv.paid_at ? ` em ${brDate(inv.paid_at)}` : ""}. Obrigado!\n\nComprovante: ${link}`;
+    } else if (String(inv.due_date) < today) {
+      body = `A cobrança${about} de *${brl(inv.amount)}*${what} venceu em ${brDate(inv.due_date)}.\n\nPara pagar com segurança: ${link}`;
+    } else {
+      body = `Segue a cobrança${about} de *${brl(inv.amount)}*${what}, com vencimento em ${brDate(inv.due_date)}.\n\nPara pagar com segurança: ${link}`;
+    }
+    const { WHATSAPP_OPT_OUT_FOOTER } = await import("./templates");
+    const message = `${hello}\n\n${body}\n\n${WHATSAPP_OPT_OUT_FOOTER}`;
+
+    try {
+      await s.evolutionSendText(row.instance_name, to.phone, message);
+    } catch (err: any) {
+      await db.from(s.OUTBOX_TABLE).insert({
+        owner_id: ownerId, student_id: student.id, phone: to.phone, category: "invoice_manual", message,
+        status: "failed", attempts: 1, last_error: String(err?.message ?? err).slice(0, 500),
+      });
+      throw new Error("O WhatsApp da academia não conseguiu enviar agora. Confira a conexão em App do Aluno › WhatsApp.");
+    }
+    await db.from(s.OUTBOX_TABLE).insert({
+      owner_id: ownerId, student_id: student.id, phone: to.phone, category: "invoice_manual", message,
+      status: "sent", attempts: 1, sent_at: new Date().toISOString(),
+    });
+    return { ok: true, guardian: to.guardian, phoneEnd: to.phone.slice(-4) };
+  });
