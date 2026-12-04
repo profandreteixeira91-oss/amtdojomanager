@@ -103,7 +103,7 @@ export const upsertTeamMember = createServerFn({ method: "POST" })
       // O login do colaborador é o e-mail: trocar só no cadastro deixaria o acesso com o e-mail antigo.
       if (prev?.user_id && "email" in payload && (prev.email ?? "").toLowerCase() !== (payload.email ?? "")) {
         throw new Error(
-          `Este colaborador já tem login com ${prev.email}. Para trocar o e-mail, desvincule o login (aba Acesso) e crie de novo com o e-mail novo.`,
+          `Este colaborador já tem login com ${prev.email}. Para trocar o e-mail, desvincule o login em “Acesso ao portal” e crie de novo com o e-mail novo.`,
         );
       }
       const { error } = await context.supabase.from("dojo_team_members").update(payload).eq("id", id);
@@ -294,7 +294,8 @@ export const setTeamMemberLogin = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z.object({
       id: uuid,
-      password: z.string().min(6).max(72),
+      // Mesmo mínimo da troca de senha feita pelo próprio colaborador no Portal da Equipe.
+      password: z.string().min(8, "A senha precisa ter pelo menos 8 caracteres.").max(72),
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -663,6 +664,11 @@ async function ensureExpenseForPayment(supabase: any, ownerId: string, paymentId
   }
 }
 
+const PAYMENT_KIND_PT: Record<string, string> = {
+  salary: "salário", advance: "adiantamento", discount: "desconto", bonus: "bônus", commission: "comissão",
+  overtime: "hora extra", reimbursement: "reembolso", other: "outro",
+};
+
 export const upsertPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => paymentSchema.parse(i))
@@ -679,7 +685,8 @@ export const upsertPayment = createServerFn({ method: "POST" })
       paymentId = row.id;
       await context.supabase.from("dojo_team_history").insert({
         owner_id: context.userId, member_id: rest.member_id,
-        event_type: "payment", description: `Pagamento registrado: ${rest.kind} R$ ${rest.amount}`,
+        event_type: "payment",
+        description: `Lançamento registrado: ${PAYMENT_KIND_PT[rest.kind] ?? rest.kind} de ${Number(rest.amount).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}${rest.status === "paid" ? " (pago)" : ""}`,
         after_data: rest as never, actor_user_id: context.userId,
       });
     }

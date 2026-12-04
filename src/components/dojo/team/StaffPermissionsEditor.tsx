@@ -1,6 +1,6 @@
 /**
  * Editor de permissões da equipe (Portal da Equipe), usado na ficha do
- * colaborador (aba Acesso) e em Usuários do Sistema.
+ * colaborador (seção Acesso ao portal) e em Usuários do Sistema.
  *
  * Mostra só os módulos que existem no portal e, para cada um, só os níveis
  * que ele oferece, com o texto do que a pessoa passa a fazer — o mesmo

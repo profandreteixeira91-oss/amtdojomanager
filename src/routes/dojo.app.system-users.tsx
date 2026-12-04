@@ -167,8 +167,8 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
   const emailMissing = !member.email;
 
   const saveLogin = async () => {
-    if (!password || password.length < 6) {
-      toast.error("A senha precisa ter pelo menos 6 caracteres");
+    if (!password || password.length < 8) {
+      toast.error("A senha precisa ter pelo menos 8 caracteres");
       return;
     }
     if (password !== password2) {
@@ -344,7 +344,7 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-8"
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="Mínimo 8 caracteres"
                   autoFocus
                 />
               </div>

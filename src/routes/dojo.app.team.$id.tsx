@@ -2,186 +2,187 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { listTeamSchedule, generateOccurrences } from "@/lib/dojo/team-schedule.functions";
-import { CalendarClock, RefreshCw } from "lucide-react";
-import {
-  getTeamMember,
-  upsertTeamMember,
-  upsertPayrollConfig,
-  listPayments,
-  upsertPayment,
-  markPaymentPaid,
-  deletePayment,
-  computeMemberEarnings,
-  listTeamDocuments,
-  addTeamDocument,
-  archiveTeamDocument,
-  listTeamHistory,
-  deleteTeamMember,
-  updateTeamMemberStatus,
-  TEAM_STATUS_LABEL,
-} from "@/lib/dojo/team.functions";
-import { StudentPhotoCapture } from "@/components/dojo/StudentPhotoCapture";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { maskCEP, maskCPF, maskPhone } from "@/lib/br-masks";
-import { brDate } from "@/lib/dates";
-import { Camera } from "lucide-react";
-import { listDojoBelts } from "@/lib/dojo/dojo.functions";
-import { PermissionsTab } from "@/components/dojo/team/PermissionsTab";
-import { TeamContracts } from "@/components/dojo/TeamContracts";
-import { DojoPageShell } from "@/components/dojo/DojoPageShell";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
-import { supabase } from "@/integrations/supabase/client";
+import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Trash2, FileText, History, Upload, Mail, Phone, MapPin, Briefcase, Award } from "lucide-react";
-import { todayISO } from "@/lib/dates";
-import { CurrencyInput, currencyText } from "@/components/ui/currency-input";
+import {
+  AlertTriangle, ArrowLeft, Award, Briefcase, Building2, CalendarCheck, CalendarDays, Camera, CheckCircle2, Clock,
+  FileText, History, IdCard, KeyRound, LayoutDashboard, Mail as MailIcon, MapPin, MessageSquare, MoreHorizontal,
+  NotebookPen, Pencil, Phone, PhoneOff, Plus, Printer, Receipt, RefreshCw, ShieldCheck, Sparkles, UserX, User as UserIcon,
+  Users, Wallet,
+} from "lucide-react";
+
+import {
+  getTeamMember, listPayments, listTeamDocuments, listTeamHistory, updateTeamMemberStatus, upsertTeamMember,
+} from "@/lib/dojo/team.functions";
+import { listTeamSchedule } from "@/lib/dojo/team-schedule.functions";
+import { listClasses } from "@/lib/dojo/schedule.functions";
+import { listDojoBelts } from "@/lib/dojo/dojo.functions";
+import { STAFF_MODULES, effectiveStaffPermissions } from "@/lib/dojo/staff-modules";
+import { supabase } from "@/integrations/supabase/client";
+import { addDaysISO, brDate, dayISO, todayISO } from "@/lib/dates";
+import { formatBeltFull } from "@/lib/dojo/degree-label";
+import { modalityLabel } from "@/lib/dojo/modalities";
+import { openBrandedPrintDocument, kvTable } from "@/lib/dojo/print-document";
+import { useDojoBranding } from "@/hooks/useDojoBranding";
+import { cn } from "@/lib/utils";
+
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
+import { StudentPhotoCapture } from "@/components/dojo/StudentPhotoCapture";
+import { SectionErrorBoundary } from "@/components/dojo/SectionErrorBoundary";
+import { TeamContracts } from "@/components/dojo/TeamContracts";
+import { PermissionsTab } from "@/components/dojo/team/PermissionsTab";
+import {
+  EmptyState, Info, InfoGrid, Kpi, MiniStat, MoreLink, Panel, SectionNav, SubNav, type NavItem,
+} from "@/components/dojo/student-profile/ui";
+import { EditMemberDialog, type MemberEditPart } from "@/components/dojo/team-profile/EditMemberDialog";
+import { PayrollConfigDialog } from "@/components/dojo/team-profile/PayrollConfigDialog";
+import { PaymentDialog } from "@/components/dojo/team-profile/PaymentDialog";
+import { MemberPayments } from "@/components/dojo/team-profile/MemberPayments";
+import { MemberDocuments } from "@/components/dojo/team-profile/MemberDocuments";
+import { MemberClasses, MemberUpcoming, UpcomingClassRow, teachesOccurrence } from "@/components/dojo/team-profile/MemberSchedule";
+import { HistoryItem, MemberHistory } from "@/components/dojo/team-profile/MemberHistory";
+import {
+  GENDER_LABEL, MARITAL_LABEL, PIX_KEY_TYPES, STATUS_OPTIONS, STATUS_TONE, brl, durationLabel, memberModalities,
+  paymentTypeLabel, payrollFields, payrollSummary, roleLabel, statusLabel, whatsAppUrl,
+} from "@/components/dojo/team-profile/labels";
+
+// ============ Seções e subseções (ficam na URL: ?aba=…&sub=…) ============
+const SECTION_KEYS = ["geral", "cadastro", "acesso", "agenda", "financeiro", "documentos", "historico"] as const;
+type SectionKey = (typeof SECTION_KEYS)[number];
+
+const SUBSECTIONS: Record<SectionKey, NavItem<string>[]> = {
+  geral: [],
+  cadastro: [
+    { key: "dados", label: "Dados pessoais", icon: UserIcon },
+    { key: "profissional", label: "Profissional", icon: Briefcase },
+  ],
+  acesso: [],
+  agenda: [
+    { key: "aulas", label: "Próximas aulas", icon: CalendarDays },
+    { key: "turmas", label: "Turmas", icon: Users },
+  ],
+  financeiro: [
+    { key: "remuneracao", label: "Remuneração", icon: Wallet },
+    { key: "lancamentos", label: "Lançamentos", icon: Receipt },
+  ],
+  documentos: [
+    { key: "arquivos", label: "Arquivos", icon: FileText },
+    { key: "contratos", label: "Contratos", icon: NotebookPen },
+  ],
+  historico: [],
+};
+
+const searchSchema = z.object({
+  aba: z.enum(SECTION_KEYS).optional().catch(undefined),
+  sub: z.string().max(30).optional().catch(undefined),
+});
 
 export const Route = createFileRoute("/dojo/app/team/$id")({
   head: () => ({ meta: [{ title: "Colaborador — Equipe" }] }),
+  validateSearch: (s) => searchSchema.parse(s),
   component: TeamMemberDetail,
+  errorComponent: ({ error, reset }) => (
+    <ProfileError message={error instanceof Error ? error.message : String(error)} onRetry={reset} />
+  ),
 });
 
-const ROLE_OPTIONS = [
-  ["teacher", "Professor"],
-  ["instructor", "Instrutor"],
-  ["assistant", "Auxiliar"],
-  ["receptionist", "Recepção"],
-  ["finance", "Financeiro"],
-  ["admin", "Administrador"],
-  ["manager", "Gerente"],
-  ["other", "Outro"],
-] as const;
-
-const PAYMENT_TYPES = [
-  ["fixed", "Salário fixo"],
-  ["hourly", "Hora/aula"],
-  ["per_class", "Por aula"],
-  ["percentage", "Percentual"],
-  ["commission", "Comissão"],
-  ["contractor", "Prestador de serviço"],
-  ["mei", "MEI"],
-  ["autonomous", "Autônomo"],
-  ["other", "Outro"],
-] as const;
-
-const DOC_KIND_LABEL: Record<string, string> = {
-  contract: "Contrato", rg: "RG", cpf: "CPF", proof: "Comprovante", certificate: "Certificado",
-  course: "Curso", diploma: "Diploma", other: "Outro",
-};
-const HISTORY_LABEL: Record<string, string> = {
-  profile_change: "Cadastro", salary_change: "Financeiro", payment: "Pagamento", log: "Acesso",
-};
-const STATUS_TONE: Record<string, string> = {
-  active: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  inactive: "border-neutral-200 bg-neutral-100 text-neutral-700",
-  leave: "border-amber-200 bg-amber-50 text-amber-800",
-  vacation: "border-sky-200 bg-sky-50 text-sky-800",
-  terminated: "border-red-200 bg-red-50 text-red-800",
-};
-const METHOD_LABEL: Record<string, string> = { pix: "PIX", transfer: "Transferência", cash: "Dinheiro", card: "Cartão", other: "Outro" };
-
-/** "2026-12-01" → "dezembro de 2026" sem cair no mês anterior (new Date("AAAA-MM-DD") é UTC = dia anterior no Brasil). */
-function monthLabel(ref?: string | null) {
-  if (!ref) return "—";
-  return new Date(`${String(ref).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-}
-const brlFmt = (n: number) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-/** Data escolhida (AAAA-MM-DD) → meio-dia no Brasil, para não virar o dia anterior. */
-const noonBR = (d: string) => new Date(`${d}T12:00:00-03:00`).toISOString();
-function whatsAppUrl(phone?: string | null) {
-  const d = String(phone ?? "").replace(/\D/g, "").replace(/^0+/, "");
-  if (d.length < 10) return null;
-  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}`;
+function ProfileError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="mx-auto max-w-lg space-y-3 rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
+      <AlertTriangle className="mx-auto h-6 w-6 text-red-600" />
+      <div className="text-sm font-semibold text-red-800">Não foi possível abrir a ficha deste colaborador.</div>
+      <div className="break-words text-xs text-red-700">{message}</div>
+      <div className="flex justify-center gap-2">
+        <Button size="sm" variant="outline" onClick={onRetry}><RefreshCw className="mr-1.5 h-4 w-4" /> Tentar de novo</Button>
+        <Button size="sm" variant="ghost" asChild><Link to="/dojo/app/team">Voltar para Equipe</Link></Button>
+      </div>
+    </div>
+  );
 }
 
-const PAYMENT_KINDS = [
-  ["salary", "Salário"],
-  ["advance", "Adiantamento"],
-  ["discount", "Desconto"],
-  ["bonus", "Bônus"],
-  ["commission", "Comissão"],
-  ["overtime", "Hora extra"],
-  ["reimbursement", "Reembolso"],
-  ["other", "Outro"],
-] as const;
+const daysBetween = (from: string, to: string) =>
+  Math.max(0, Math.round((new Date(`${to}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) / 86400000));
 
 function TeamMemberDetail() {
   const { id } = Route.useParams();
-  const nav = useNavigate();
+  const search = Route.useSearch();
+  const navigate = useNavigate();
   const qc = useQueryClient();
+  const { data: branding } = useDojoBranding();
 
   const getFn = useServerFn(getTeamMember);
   const saveFn = useServerFn(upsertTeamMember);
-  const savePayrollFn = useServerFn(upsertPayrollConfig);
-  const listPayFn = useServerFn(listPayments);
-  const savePayFn = useServerFn(upsertPayment);
-  const markPaidFn = useServerFn(markPaymentPaid);
-  const computeFn = useServerFn(computeMemberEarnings);
-  const listDocsFn = useServerFn(listTeamDocuments);
-  const addDocFn = useServerFn(addTeamDocument);
-  const archiveDocFn = useServerFn(archiveTeamDocument);
-  const historyFn = useServerFn(listTeamHistory);
-  const delFn = useServerFn(deleteTeamMember);
   const statusFn = useServerFn(updateTeamMemberStatus);
-  const cancelPayFn = useServerFn(deletePayment);
-  const [photoOpen, setPhotoOpen] = useState(false);
+  const listPayFn = useServerFn(listPayments);
+  const listDocsFn = useServerFn(listTeamDocuments);
+  const historyFn = useServerFn(listTeamHistory);
+  const beltsFn = useServerFn(listDojoBelts);
+  const scheduleFn = useServerFn(listTeamSchedule);
+  const classesFn = useServerFn(listClasses);
+
+  const today = todayISO();
+  const range = useMemo(() => ({ from: today, to: addDaysISO(today, 27) }), [today]);
 
   const q = useQuery({ queryKey: ["team-member", id], queryFn: () => getFn({ data: { id } }) });
   const payments = useQuery({ queryKey: ["team-member-payments", id], queryFn: () => listPayFn({ data: { member_id: id } }) });
   const docs = useQuery({ queryKey: ["team-member-docs", id], queryFn: () => listDocsFn({ data: { member_id: id } }) });
   const history = useQuery({ queryKey: ["team-member-history", id], queryFn: () => historyFn({ data: { member_id: id } }) });
-  const beltsFn = useServerFn(listDojoBelts);
-  const belts = useQuery({ queryKey: ["dojo-belts"], queryFn: () => beltsFn() });
+  const belts = useQuery({ queryKey: ["dojo-belts"], queryFn: () => beltsFn(), staleTime: 300_000 });
+  const schedule = useQuery({
+    queryKey: ["teacher-schedule", id, range.from, range.to],
+    queryFn: () => scheduleFn({ data: { from: range.from, to: range.to, teacher_id: id } }),
+    staleTime: 60_000,
+  });
+  const classes = useQuery({ queryKey: ["dojo-classes"], queryFn: () => classesFn(), staleTime: 60_000 });
 
-  const [profile, setProfile] = useState<any>({});
-  const [payroll, setPayroll] = useState<any>({});
-
-  useEffect(() => {
-    if (q.data?.member) setProfile(q.data.member);
-    if (q.data?.payroll) setPayroll(q.data.payroll);
-  }, [q.data]);
-
+  // Mudanças feitas em outra aba (ou pelo próprio colaborador) aparecem sem recarregar.
   useEffect(() => {
     if (!id) return;
     const channel = supabase.channel(`team-member-${id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "dojo_team_members", filter: `id=eq.${id}` },
-        () => qc.invalidateQueries({ queryKey: ["team-member", id] })
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "dojo_team_payroll_config", filter: `member_id=eq.${id}` },
-        () => qc.invalidateQueries({ queryKey: ["team-member", id] })
-      )
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "dojo_team_history", filter: `member_id=eq.${id}` },
-        () => qc.invalidateQueries({ queryKey: ["team-member-history", id] })
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "dojo_team_members", filter: `id=eq.${id}` },
+        () => qc.invalidateQueries({ queryKey: ["team-member", id] }))
+      .on("postgres_changes", { event: "*", schema: "public", table: "dojo_team_payroll_config", filter: `member_id=eq.${id}` },
+        () => qc.invalidateQueries({ queryKey: ["team-member", id] }))
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "dojo_team_history", filter: `member_id=eq.${id}` },
+        () => qc.invalidateQueries({ queryKey: ["team-member-history", id] }))
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [id, qc]);
 
-  const today = todayISO();
-  const firstOfMonth = `${today.slice(0, 7)}-01`;
-  const emptyPay = {
-    kind: "salary", amount: 0, status: "pending", description: "",
-    from: firstOfMonth, to: today, hours_worked: null, classes_count: null,
-    due_date: "", paid_date: "", payment_method: "pix",
+  // ---- navegação por seção (URL) ----
+  const section: SectionKey = search.aba ?? "geral";
+  const subs = SUBSECTIONS[section];
+  const sub = subs.some((x) => x.key === search.sub) ? (search.sub as string) : subs[0]?.key ?? "";
+  const go = (aba: SectionKey, subKey?: string, opts?: { scroll?: boolean }) => {
+    navigate({
+      to: "/dojo/app/team/$id",
+      params: { id },
+      search: { aba: aba === "geral" ? undefined : aba, sub: subKey },
+      replace: true,
+      resetScroll: false,
+    });
+    if (opts?.scroll) {
+      setTimeout(() => document.getElementById("perfil-secoes")?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
+    }
   };
-  const [newPay, setNewPay] = useState<any>(emptyPay);
-  const [calc, setCalc] = useState<any>(null);
-  const [savingProfile, setSavingProfile] = useState(false);
+
+  // ---- diálogos ----
+  const [editPart, setEditPart] = useState<MemberEditPart | null>(null);
+  const [payrollOpen, setPayrollOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [confirmTerminate, setConfirmTerminate] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
 
   const invalidateMember = () => {
     qc.invalidateQueries({ queryKey: ["team-member", id] });
@@ -189,42 +190,6 @@ function TeamMemberDetail() {
     qc.invalidateQueries({ queryKey: ["team-dashboard"] });
     qc.invalidateQueries({ queryKey: ["team-member-history", id] });
   };
-
-  const saveProfile = async () => {
-    if (!String(profile.full_name ?? "").trim()) return void toast.error("Informe o nome completo");
-    if (profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(profile.email).trim())) return void toast.error("E-mail inválido");
-    setSavingProfile(true);
-    try {
-      await saveFn({ data: { ...profile, id, modalities: profile.modalities ?? [] } });
-      toast.success("Cadastro salvo");
-      invalidateMember();
-    } catch (e: any) { toast.error(e.message); }
-    finally { setSavingProfile(false); }
-  };
-
-  const changeStatus = async (status: string) => {
-    if (status === m?.status) return;
-    if (status === "terminated" && !confirm("Marcar como desligado? O acesso ao sistema e ao Portal da Equipe é revogado e a data de desligamento é registrada.")) return;
-    try {
-      const r: any = await statusFn({ data: { id, status: status as any } });
-      toast.success(`Situação: ${TEAM_STATUS_LABEL[status]}`, {
-        description: r?.hasLogin
-          ? r.portalActive ? "Acesso ao Portal da Equipe liberado." : "Acesso ao Portal da Equipe suspenso enquanto não estiver Ativo."
-          : undefined,
-      });
-      invalidateMember();
-    } catch (e: any) { toast.error(e.message); }
-  };
-
-  const savePhoto = async (url: string | null) => {
-    try {
-      await saveFn({ data: { id, full_name: m?.full_name ?? profile.full_name, photo_url: url } });
-      toast.success(url ? "Foto atualizada" : "Foto removida");
-      invalidateMember();
-      if (url) setPhotoOpen(false);
-    } catch (e: any) { toast.error(e.message); }
-  };
-
   const invalidatePayments = () => {
     qc.invalidateQueries({ queryKey: ["team-member-payments", id] });
     qc.invalidateQueries({ queryKey: ["team-payments"] });
@@ -235,953 +200,896 @@ function TeamMemberDetail() {
     qc.invalidateQueries({ queryKey: ["team-member-history", id] });
   };
 
-  const savePayrollForm = async () => {
-    try {
-      await savePayrollFn({ data: { ...payroll, member_id: id, payment_type: payroll.payment_type ?? "fixed" } });
-      toast.success("Configuração financeira salva");
-      qc.invalidateQueries({ queryKey: ["team-member", id] });
-    } catch (e: any) { toast.error(e.message); }
-  };
+  const m = (q.data?.member ?? null) as any;
+  const payroll = (q.data?.payroll ?? null) as any;
+  const payRows = (payments.data ?? []) as any[];
+  const docRows = (docs.data ?? []) as any[];
+  const histRows = (history.data ?? []) as any[];
+  const occurrences = (schedule.data ?? []) as any[];
+  const myClasses = useMemo(
+    () => ((classes.data ?? []) as any[]).filter((c) => c.teacher_id === id),
+    [classes.data, id],
+  );
 
-  const recalc = async () => {
-    if (newPay.from > newPay.to) return void toast.error("A data inicial não pode ser depois da final");
-    try {
-      const r: any = await computeFn({ data: { member_id: id, from: newPay.from, to: newPay.to } });
-      setCalc(r);
-      setNewPay((s: any) => ({
-        ...s,
-        amount: r.suggested_amount,
-        hours_worked: r.hours,
-        classes_count: r.classes,
-        description: s.description || `Referente a ${brDate(newPay.from)} – ${brDate(newPay.to)}`,
-      }));
-      if (!r.has_config) toast.warning("Configure o tipo de pagamento na aba Financeiro para calcular o valor.");
-      else toast.success(`Calculado: ${r.classes} aula(s) · ${String(r.hours).replace(".", ",")} h`);
-    } catch (e: any) { toast.error(e.message); }
-  };
+  // ---- métricas ----
+  const monthKey = today.slice(0, 7);
+  const liveRows = payRows.filter((p) => p.status !== "canceled");
+  const paidThisMonth = liveRows
+    .filter((p) => p.status === "paid" && p.kind !== "discount" && p.paid_at && dayISO(p.paid_at).startsWith(monthKey))
+    .reduce((s, p) => s + Number(p.amount || 0), 0);
+  const pendingRows = liveRows.filter((p) => p.status === "pending" && p.kind !== "discount");
+  const pendingTotal = pendingRows.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const overdueRows = pendingRows.filter((p) => p.due_date && String(p.due_date).slice(0, 10) < today);
+  const lastPaid = liveRows
+    .filter((p) => p.status === "paid" && p.paid_at)
+    .sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at)))[0] ?? null;
+  const teaching = occurrences.filter((o) => teachesOccurrence(o, id));
+  const week = teaching.filter((o) => String(o.occurrence_date) <= addDaysISO(today, 6));
+  const nextClasses = occurrences.filter((o) => o.status !== "canceled").slice(0, 4);
+  const activeClasses = myClasses.filter((c) => c.status !== "inactive");
 
-  const addPayment = async () => {
-    const amount = Number(newPay.amount);
-    if (!(amount > 0)) { toast.error("Informe o valor"); return; }
-    if (newPay.status === "paid" && newPay.kind === "discount") { toast.error("Desconto não é pago: deixe como Pendente."); return; }
+  if (q.isLoading) return <LoadingState />;
+  if (q.isError) return <ProfileError message={(q.error as Error)?.message ?? "Erro ao carregar."} onRetry={() => q.refetch()} />;
+  if (!m) {
+    return (
+      <div className="mx-auto max-w-lg space-y-3 rounded-2xl border border-neutral-200 bg-white p-6 text-center">
+        <UserX className="mx-auto h-7 w-7 text-neutral-300" />
+        <div className="text-sm font-semibold text-neutral-800">Colaborador não encontrado.</div>
+        <Button size="sm" variant="outline" asChild><Link to="/dojo/app/team">Voltar para Equipe</Link></Button>
+      </div>
+    );
+  }
+
+  const status = m.status ?? "active";
+  const isTerminated = status === "terminated";
+  const hasLogin = !!m.user_id;
+  const portalActive = hasLogin && status === "active";
+  const since = m.admission_date ? String(m.admission_date).slice(0, 10) : null;
+  const sinceDays = since ? daysBetween(since, today) : 0;
+  const age = m.birth_date ? Math.floor(daysBetween(String(m.birth_date).slice(0, 10), today) / 365.25) : null;
+  const modalities = memberModalities(m.modalities);
+  const belt = ((belts.data ?? []) as any[]).find((b) => b.id === m.belt_id) ?? null;
+  const whatsappLink = whatsAppUrl(m.whatsapp) ?? whatsAppUrl(m.phone);
+  const emailLink = m.email ? `mailto:${m.email}` : null;
+  const perms = effectiveStaffPermissions(m.permissions, m.role);
+  const canWrite = STAFF_MODULES.filter((x) => perms[x.key] === "write");
+  const canRead = STAFF_MODULES.filter((x) => perms[x.key] === "read");
+  const docCount = docRows.length;
+
+  const changeStatus = async (next: string) => {
+    if (next === status) return;
+    if (next === "terminated" && !confirmTerminate) return setConfirmTerminate(true);
+    setConfirmTerminate(false);
+    setStatusBusy(true);
     try {
-      await savePayFn({
-        data: {
-          member_id: id,
-          kind: newPay.kind,
-          amount,
-          description: newPay.description || undefined,
-          status: newPay.status,
-          // Mês de referência = mês do início do período (ex.: 01/12 a 31/12 → dezembro).
-          reference_month: `${String(newPay.from || today).slice(0, 7)}-01`,
-          hours_worked: newPay.hours_worked ?? null,
-          classes_count: newPay.classes_count ?? null,
-          due_date: newPay.due_date || null,
-          paid_at: newPay.status === "paid" ? noonBR(newPay.paid_date || today) : null,
-          payment_method: newPay.payment_method || null,
-        },
+      const r: any = await statusFn({ data: { id, status: next as any } });
+      toast.success(`Situação: ${statusLabel(next)}`, {
+        description: r?.hasLogin
+          ? r.portalActive ? "Acesso ao Portal da Equipe liberado." : "Acesso ao Portal da Equipe suspenso enquanto não estiver Ativo."
+          : undefined,
       });
-      toast.success(
-        newPay.kind === "discount"
-          ? "Desconto registrado: ele reduz o salário na folha do mês"
-          : newPay.status === "paid" ? "Pagamento registrado (pago em Contas a pagar)" : "Lançamento registrado (pendente em Contas a pagar)",
-      );
-      setNewPay(emptyPay);
-      setCalc(null);
-      invalidatePayments();
-    } catch (e: any) { toast.error(e.message); }
-  };
-
-  const payNow = async (p: any) => {
-    try {
-      await markPaidFn({ data: { id: p.id } });
-      toast.success("Marcado como pago");
-      invalidatePayments();
-    } catch (e: any) { toast.error(e.message); }
-  };
-  const cancelPay = async (p: any) => {
-    if (!confirm(p.status === "paid"
-      ? "Cancelar este pagamento já pago? Ele sai de Contas a pagar e do fluxo de caixa."
-      : "Cancelar este lançamento?")) return;
-    try {
-      await cancelPayFn({ data: { id: p.id } });
-      toast.success("Lançamento cancelado");
-      invalidatePayments();
-    } catch (e: any) { toast.error(e.message); }
-  };
-
-  const doDelete = async () => {
-    if (!confirm("Desligar este colaborador? O acesso ao sistema e ao Portal da Equipe é revogado. O histórico permanece.")) return;
-    try {
-      await delFn({ data: { id } });
-      toast.success("Colaborador desligado");
       invalidateMember();
-      nav({ to: "/dojo/app/team" });
+    } catch (e: any) { toast.error(e.message); }
+    finally { setStatusBusy(false); }
+  };
+
+  const savePhoto = async (url: string | null) => {
+    try {
+      await saveFn({ data: { id, full_name: m.full_name, photo_url: url } });
+      toast.success(url ? "Foto atualizada" : "Foto removida");
+      invalidateMember();
+      if (url) setPhotoOpen(false);
     } catch (e: any) { toast.error(e.message); }
   };
 
-  const m = q.data?.member;
-  if (q.isLoading) return <DojoPageShell title="Colaborador"><div className="p-8">Carregando...</div></DojoPageShell>;
-  if (!m) return <DojoPageShell title="Colaborador"><div className="p-8">Não encontrado.</div></DojoPageShell>;
+  const printProfile = () => {
+    const address = [
+      [m.address_street, m.address_number].filter(Boolean).join(", "), m.address_complement, m.address_neighborhood,
+      [m.city, m.state].filter(Boolean).join("/"), m.zip_code,
+    ].filter(Boolean).join(" · ");
+    openBrandedPrintDocument({
+      branding,
+      title: "Ficha do Colaborador",
+      subtitle: m.full_name,
+      documentId: String(m.id).slice(0, 8).toUpperCase(),
+      footerLeft: "Documento interno",
+      sections: [
+        {
+          title: "Identificação",
+          html: kvTable([
+            ["Nome", m.full_name], ["Nascimento", m.birth_date ? `${brDate(m.birth_date)}${age != null ? ` (${age} anos)` : ""}` : null],
+            ["CPF", m.cpf], ["RG", m.rg], ["Gênero", GENDER_LABEL[m.gender] ?? m.gender],
+            ["Estado civil", MARITAL_LABEL[m.marital_status] ?? m.marital_status], ["Nacionalidade", m.nationality],
+            ["Escolaridade", m.education_level], ["Mãe", m.mother_name], ["Pai", m.father_name],
+          ]),
+        },
+        {
+          title: "Contato",
+          html: kvTable([
+            ["Telefone", m.phone], ["WhatsApp", m.whatsapp], ["E-mail", m.email], ["Endereço", address],
+            ["Emergência", [m.emergency_contact_name, m.emergency_contact_relation ? `(${m.emergency_contact_relation})` : null, m.emergency_contact_phone].filter(Boolean).join(" ")],
+          ]),
+        },
+        {
+          title: "Profissional",
+          html: kvTable([
+            ["Cargo", roleLabel(m.role)], ["Situação", statusLabel(status)], ["Admissão", since ? brDate(since) : null],
+            ["Desligamento", m.termination_date ? brDate(m.termination_date) : null], ["CREF / registro", m.professional_registry],
+            ["Modalidades", modalities.map(modalityLabel).join(", ")], ["Especialidades", m.specialties],
+            ["Graduação", belt ? formatBeltFull(belt.name, belt.modality, m.belt_grade ?? 0) : null],
+            ["Federação", [m.confederation_name, m.confederation_number].filter(Boolean).join(" · ")],
+            ["Remuneração", payroll ? `${paymentTypeLabel(payroll.payment_type)}${payrollSummary(payroll) ? ` · ${payrollSummary(payroll)}` : ""}` : null],
+          ]),
+        },
+      ],
+    });
+  };
 
-  const roleLabel = ROLE_OPTIONS.find(r => r[0] === m.role)?.[1] ?? "Colaborador";
-  const currentBelt = (belts.data ?? []).find((b: any) => b.id === m.belt_id);
-  const initials = (m.full_name ?? "?").split(" ").filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("");
+  // ---- alertas acionáveis ----
+  type Alert = { key: string; tone: "danger" | "warn" | "info"; icon: any; title: string; text?: string; action?: { label: string; onClick: () => void } };
+  const alerts: Alert[] = [];
+  if (isTerminated) {
+    alerts.push({
+      key: "terminated", tone: "danger", icon: UserX,
+      title: `Colaborador desligado${m.termination_date ? ` em ${brDate(m.termination_date)}` : ""}`,
+      text: "Sem acesso ao Portal da Equipe e fora da folha. O histórico fica guardado.",
+      action: { label: "Reativar", onClick: () => void changeStatus("active") },
+    });
+  } else if (status !== "active") {
+    alerts.push({
+      key: "away", tone: "warn", icon: Clock, title: `Situação: ${statusLabel(status)}`,
+      text: hasLogin ? "O acesso ao Portal da Equipe fica suspenso até voltar a Ativo." : undefined,
+      action: { label: "Marcar como Ativo", onClick: () => void changeStatus("active") },
+    });
+  }
+  if (!isTerminated && !hasLogin) {
+    alerts.push({
+      key: "login", tone: "info", icon: KeyRound, title: "Sem acesso ao Portal da Equipe",
+      text: m.email ? "Crie o login para ele registrar presença, graduações e consultar a agenda." : "Cadastre o e-mail para poder criar o login.",
+      action: m.email
+        ? { label: "Criar login", onClick: () => go("acesso", undefined, { scroll: true }) }
+        : { label: "Cadastrar e-mail", onClick: () => setEditPart("dados") },
+    });
+  }
+  if (!isTerminated && !payroll) {
+    alerts.push({
+      key: "payroll", tone: "warn", icon: Wallet, title: "Remuneração não configurada",
+      text: "Sem ela, a Folha de Pagamento não calcula o valor a pagar.",
+      action: { label: "Configurar", onClick: () => setPayrollOpen(true) },
+    });
+  }
+  if (overdueRows.length > 0) {
+    const total = overdueRows.reduce((s, p) => s + Number(p.amount || 0), 0);
+    alerts.push({
+      key: "overdue", tone: "danger", icon: Receipt,
+      title: `${overdueRows.length} ${overdueRows.length === 1 ? "pagamento vencido" : "pagamentos vencidos"} · ${brl(total)}`,
+      action: { label: "Ver lançamentos", onClick: () => go("financeiro", "lancamentos", { scroll: true }) },
+    });
+  }
+  if (!isTerminated && !m.phone && !m.whatsapp) {
+    alerts.push({
+      key: "phone", tone: "info", icon: PhoneOff, title: "Sem telefone cadastrado",
+      action: { label: "Adicionar", onClick: () => setEditPart("dados") },
+    });
+  }
+
+  const navItems: NavItem<SectionKey>[] = [
+    { key: "geral", label: "Visão geral", icon: LayoutDashboard },
+    { key: "cadastro", label: "Cadastro", icon: IdCard },
+    { key: "acesso", label: "Acesso ao portal", icon: ShieldCheck },
+    { key: "agenda", label: "Agenda", icon: CalendarDays, badge: week.length || null },
+    {
+      key: "financeiro", label: "Remuneração e pagamentos", icon: Wallet,
+      badge: overdueRows.length || pendingRows.length || null, badgeTone: overdueRows.length ? "danger" : "neutral",
+    },
+    { key: "documentos", label: "Documentos", icon: FileText, badge: docCount || null },
+    { key: "historico", label: "Histórico", icon: History },
+  ];
+
+  const payrollInfo = payroll ? payrollFields(payroll.payment_type) : null;
 
   return (
-    <DojoPageShell>
-      {/* HERO PREMIUM — Ruby Noir */}
+    <div className="space-y-4 sm:space-y-5">
+      {/* ================= HERO ================= */}
       <section className="dojo-hero relative overflow-hidden">
         <div aria-hidden className="dojo-hero-pattern pointer-events-none absolute inset-0" />
         <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-red-500 via-red-600 to-red-800" />
 
-        <div className="relative flex flex-col gap-5 p-5 sm:p-7 md:p-8">
+        <div className="relative flex flex-col gap-5 p-5 sm:p-7">
           <Link
             to="/dojo/app/team"
-            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.22em] text-neutral-600 transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-neutral-950"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-600 shadow-xs transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Equipe
           </Link>
 
-          <div className="flex flex-col gap-5">
-            <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-center gap-4 sm:gap-5">
               <button
                 type="button"
-                title="Trocar foto"
                 onClick={() => setPhotoOpen(true)}
-                className="group relative shrink-0"
+                title="Trocar foto"
+                aria-label="Trocar foto"
+                className="group relative h-20 w-20 shrink-0 overflow-hidden rounded-full border-4 border-white bg-white shadow-md ring-1 ring-neutral-200 sm:h-24 sm:w-24"
               >
-                <div className="relative grid h-20 w-20 place-items-center overflow-hidden rounded-full border-4 border-white bg-white shadow-md ring-1 ring-neutral-200 sm:h-24 sm:w-24">
-                  {m.photo_url ? (
-                    <img src={m.photo_url} alt={m.full_name} className="h-full w-full object-cover" />
-                  ) : (
-                    <span className="dojo-hero-icon grid h-full w-full place-items-center text-2xl font-bold text-white">{initials || "?"}</span>
-                  )}
-                  <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition group-hover:opacity-100">
-                    <Camera className="h-5 w-5" />
-                  </span>
-                </div>
+                {m.photo_url ? (
+                  <img src={m.photo_url} alt={m.full_name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="dojo-hero-icon grid h-full w-full place-items-center text-2xl font-bold text-white">
+                    {initials(m.full_name)}
+                  </div>
+                )}
+                <span className="absolute inset-0 grid place-items-center bg-black/45 text-white opacity-0 transition group-hover:opacity-100">
+                  <Camera className="h-5 w-5" />
+                </span>
               </button>
 
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 space-y-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-red-600">
-                  <Briefcase className="h-3 w-3" />
-                  {roleLabel}
+                  <Briefcase className="h-3 w-3" /> {roleLabel(m.role)}
                 </div>
                 <h1 className="break-words text-[22px] font-bold leading-tight tracking-tight text-neutral-950 sm:text-2xl md:text-[28px]">
                   {m.full_name}
                 </h1>
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-600">
-                  <Select value={m.status ?? "active"} onValueChange={(v) => void changeStatus(v)}>
-                    <SelectTrigger className={`h-7 w-auto gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold ${STATUS_TONE[m.status ?? "active"] ?? ""}`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(TEAM_STATUS_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  {m.user_id ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-800">Com login</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">Sem login</span>
-                  )}
-                  {currentBelt && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">
-                      <Award className="h-3 w-3 text-red-600" />
-                      {currentBelt.modality ? `${currentBelt.modality} · ` : ""}{currentBelt.name}
-                      {m.belt_grade ? ` · ${m.belt_grade}º` : ""}
-                    </span>
-                  )}
-                  {m.email && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">
-                      <Mail className="h-3 w-3 text-red-600" /> {m.email}
-                    </span>
-                  )}
-                  {m.phone && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">
-                      <Phone className="h-3 w-3 text-red-600" /> {m.phone}
-                    </span>
-                  )}
-                  {m.city && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1">
-                      <MapPin className="h-3 w-3 text-red-600" /> {m.city}{m.state ? `/${m.state}` : ""}
-                    </span>
-                  )}
+                  <StatusPill status={status} />
+                  <HeroChip icon={KeyRound}>{portalActive ? "Portal liberado" : hasLogin ? "Portal suspenso" : "Sem login"}</HeroChip>
+                  {since && <HeroChip icon={Clock}>{durationLabel(sinceDays)} de casa</HeroChip>}
+                  {modalities.length > 0 && <HeroChip icon={Award}>{modalities.slice(0, 3).map(modalityLabel).join(", ")}</HeroChip>}
+                  {m.city && <HeroChip icon={MapPin}>{m.city}{m.state ? `/${m.state}` : ""}</HeroChip>}
                 </div>
               </div>
             </div>
 
-            <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
-              <Button
-                size="sm"
-                variant="outline"
-                asChild
-                className="w-full border-neutral-200 bg-white text-neutral-800 shadow-xs hover:bg-neutral-50 hover:text-neutral-950"
+            {belt && (
+              <button
+                type="button"
+                onClick={() => go("cadastro", "profissional", { scroll: true })}
+                className="hidden shrink-0 items-center gap-3 rounded-2xl border border-neutral-200/80 bg-white/80 p-3 shadow-xs transition hover:border-red-200 md:flex"
+                title="Ver dados profissionais"
               >
-                <Link to="/dojo/app/team"><ArrowLeft className="mr-1.5 h-4 w-4" /> Voltar</Link>
+                <div className="text-right">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{modalityLabel(belt.modality)}</div>
+                  <div className="text-sm font-semibold text-neutral-900">{formatBeltFull(belt.name, belt.modality, m.belt_grade ?? 0)}</div>
+                </div>
+                {/* A faixa tem largura própria (220px): reduzida em escala para caber no cartão. */}
+                <div className="h-[24px] w-[154px] shrink-0 overflow-hidden">
+                  <div className="h-8 w-[220px] origin-top-left scale-[0.7]">
+                    <BeltAuto belt={belt} degree={m.belt_grade ?? 0} className="w-full" />
+                  </div>
+                </div>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setEditPart("dados")} className="shadow-sm">
+              <Pencil className="mr-1.5 h-4 w-4" /> Editar dados
+            </Button>
+            {whatsappLink && (
+              <Button size="sm" variant="outline" asChild className="border-emerald-200 bg-white text-emerald-700 shadow-xs hover:bg-emerald-50 hover:text-emerald-800">
+                <a href={whatsappLink} target="_blank" rel="noopener noreferrer"><MessageSquare className="mr-1.5 h-4 w-4" /> WhatsApp</a>
               </Button>
-              {(whatsAppUrl(m.whatsapp) ?? whatsAppUrl(m.phone)) && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  asChild
-                  className="w-full border-emerald-200 bg-white text-emerald-700 shadow-xs hover:bg-emerald-50 hover:text-emerald-800"
-                >
-                  <a href={(whatsAppUrl(m.whatsapp) ?? whatsAppUrl(m.phone))!} target="_blank" rel="noreferrer">
-                    <Phone className="mr-1.5 h-4 w-4" /> WhatsApp
-                  </a>
+            )}
+            {!isTerminated && (
+              <Button size="sm" variant="outline" className="border-neutral-200 bg-white text-neutral-800 shadow-xs hover:bg-neutral-50" onClick={() => setPaymentOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" /> Lançamento
+              </Button>
+            )}
+            {isTerminated && (
+              <Button size="sm" variant="outline" disabled={statusBusy} onClick={() => void changeStatus("active")} className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">
+                <RefreshCw className="mr-1.5 h-4 w-4" /> Reativar
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="border-neutral-200 bg-white text-neutral-800 shadow-xs hover:bg-neutral-50">
+                  <MoreHorizontal className="mr-1.5 h-4 w-4" /> Mais ações
                 </Button>
-              )}
-              {m.status !== "terminated" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={doDelete}
-                  className="w-full border-red-400/40 bg-red-500/10 text-red-700 hover:bg-red-500/20 hover:text-neutral-950"
-                >
-                  <Trash2 className="mr-1.5 h-4 w-4" /> Desligar
-                </Button>
-              )}
-            </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-60">
+                <DropdownMenuItem onClick={() => setEditPart("profissional")}>
+                  <Briefcase className="mr-2 h-4 w-4" /> Dados profissionais
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setPayrollOpen(true)}>
+                  <Wallet className="mr-2 h-4 w-4" /> Remuneração
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => go("acesso", undefined, { scroll: true })}>
+                  <ShieldCheck className="mr-2 h-4 w-4" /> Login e permissões
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={printProfile}>
+                  <Printer className="mr-2 h-4 w-4" /> Ficha em PDF
+                </DropdownMenuItem>
+                {emailLink && (
+                  <DropdownMenuItem asChild>
+                    <a href={emailLink}><MailIcon className="mr-2 h-4 w-4" /> Enviar e-mail</a>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[11px] text-muted-foreground">Situação</DropdownMenuLabel>
+                {STATUS_OPTIONS.filter(([k]) => k !== "terminated").map(([k, l]) => (
+                  <DropdownMenuItem key={k} disabled={statusBusy || k === status} onClick={() => void changeStatus(k)}>
+                    <span className={cn("mr-2 h-2 w-2 rounded-full", STATUS_TONE[k]?.dot)} />
+                    {l}
+                    {k === status && <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-600" />}
+                  </DropdownMenuItem>
+                ))}
+                {!isTerminated && (
+                  <DropdownMenuItem className="text-red-600 focus:text-red-700" disabled={statusBusy} onClick={() => setConfirmTerminate(true)}>
+                    <UserX className="mr-2 h-4 w-4" /> Desligar colaborador
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </section>
 
-      {/* Foto do colaborador */}
+      {/* ================= ALERTAS ================= */}
+      {alerts.length > 0 && (
+        <div className="grid gap-2 md:grid-cols-2">
+          {alerts.map((a) => (
+            <div
+              key={a.key}
+              className={cn(
+                "flex items-center gap-3 rounded-2xl border px-4 py-3",
+                a.tone === "danger" ? "border-red-200 bg-red-50/70" : a.tone === "warn" ? "border-amber-200 bg-amber-50/70" : "border-sky-200 bg-sky-50/60",
+              )}
+            >
+              <span className={cn(
+                "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
+                a.tone === "danger" ? "bg-red-100 text-red-600" : a.tone === "warn" ? "bg-amber-100 text-amber-700" : "bg-sky-100 text-sky-700",
+              )}>
+                <a.icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-neutral-900">{a.title}</div>
+                {a.text && <div className="text-xs text-neutral-600">{a.text}</div>}
+              </div>
+              {a.action && (
+                <Button size="sm" variant="outline" className="shrink-0 bg-white" disabled={statusBusy} onClick={a.action.onClick}>{a.action.label}</Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ================= KPIs (linha deslizante no celular) ================= */}
+      <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-6 [&::-webkit-scrollbar]:hidden">
+        <Kpi
+          icon={Clock}
+          label="Tempo de casa"
+          value={since ? durationLabel(sinceDays) : "—"}
+          hint={since ? `desde ${brDate(since)}` : "admissão não informada"}
+          onClick={() => go("cadastro", "profissional", { scroll: true })}
+        />
+        <Kpi
+          icon={CalendarCheck}
+          label="Aulas em 7 dias"
+          value={schedule.isLoading ? "…" : week.length}
+          hint={schedule.isLoading ? undefined : `${teaching.length} nas próximas 4 semanas`}
+          onClick={() => go("agenda", "aulas", { scroll: true })}
+        />
+        <Kpi
+          icon={Users}
+          label="Turmas"
+          value={classes.isLoading ? "…" : activeClasses.length}
+          hint="como titular"
+          onClick={() => go("agenda", "turmas", { scroll: true })}
+        />
+        <Kpi
+          icon={CheckCircle2}
+          label="Pago neste mês"
+          value={brl(paidThisMonth)}
+          hint={lastPaid ? `último em ${brDate(lastPaid.paid_at)}` : "nenhum pagamento ainda"}
+          onClick={() => go("financeiro", "lancamentos", { scroll: true })}
+        />
+        <Kpi
+          icon={Receipt}
+          label="A pagar"
+          value={brl(pendingTotal)}
+          hint={overdueRows.length ? `${overdueRows.length} vencido(s)` : pendingRows.length ? `${pendingRows.length} pendente(s)` : "tudo em dia"}
+          tone={overdueRows.length ? "danger" : pendingRows.length ? "warn" : "ok"}
+          onClick={() => go("financeiro", "lancamentos", { scroll: true })}
+        />
+        <Kpi
+          icon={FileText}
+          label="Documentos"
+          value={docs.isLoading ? "…" : docCount}
+          onClick={() => go("documentos", "arquivos", { scroll: true })}
+        />
+      </div>
+
+      {/* ================= NAVEGAÇÃO ================= */}
+      <SectionNav<SectionKey> id="perfil-secoes" items={navItems} value={section} onChange={(k) => go(k)} />
+      {subs.length > 1 && <SubNav<string> items={subs} value={sub} onChange={(k) => go(section, k)} />}
+
+      <SectionErrorBoundary key={`${section}:${sub}`} label={navItems.find((n) => n.key === section)?.label} resetKey={q.dataUpdatedAt}>
+        {/* ================= VISÃO GERAL ================= */}
+        {section === "geral" && (
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Panel title="Remuneração" icon={Wallet} action={<MoreLink onClick={() => go("financeiro", "remuneracao", { scroll: true })}>Detalhes</MoreLink>}>
+              {payroll ? (
+                <div className="space-y-3">
+                  <div>
+                    <div className="text-xs font-medium uppercase tracking-wide text-neutral-500">{paymentTypeLabel(payroll.payment_type)}</div>
+                    <div className="text-2xl font-black tracking-tight tabular-nums text-neutral-950">{payrollSummary(payroll) ?? "Valor não informado"}</div>
+                  </div>
+                  <div className="rounded-lg bg-neutral-50 px-2.5 py-2 text-xs">
+                    <div className="text-neutral-500">PIX</div>
+                    <div className="truncate font-semibold text-neutral-900">{payroll.pix_key || "não informado"}</div>
+                  </div>
+                </div>
+              ) : (
+                <EmptyState
+                  icon={Wallet}
+                  title="Remuneração não configurada"
+                  action={!isTerminated ? <Button size="sm" onClick={() => setPayrollOpen(true)}><Plus className="mr-1 h-4 w-4" /> Configurar</Button> : undefined}
+                />
+              )}
+            </Panel>
+
+            <Panel title="Pagamentos" icon={Receipt} action={<MoreLink onClick={() => go("financeiro", "lancamentos", { scroll: true })}>Lançamentos</MoreLink>}>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <MiniStat label="Pago no mês" value={brl(paidThisMonth)} />
+                  <MiniStat label="A pagar" value={brl(pendingTotal)} tone={overdueRows.length ? "danger" : pendingRows.length ? "warn" : "ok"} />
+                </div>
+                <dl className="space-y-1.5 text-sm">
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-neutral-500">Último pagamento</dt>
+                    <dd className="text-right font-medium text-neutral-900">{lastPaid ? `${brDate(lastPaid.paid_at)} · ${brl(lastPaid.amount)}` : "—"}</dd>
+                  </div>
+                </dl>
+                {!isTerminated && (
+                  <Button size="sm" variant="outline" className="w-full" onClick={() => setPaymentOpen(true)}>
+                    <Plus className="mr-1 h-4 w-4" /> Novo lançamento
+                  </Button>
+                )}
+              </div>
+            </Panel>
+
+            <Panel title="Próximas aulas" icon={CalendarDays} action={<MoreLink onClick={() => go("agenda", "aulas", { scroll: true })}>Agenda</MoreLink>}>
+              {schedule.isLoading ? (
+                <div className="space-y-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></div>
+              ) : nextClasses.length === 0 ? (
+                <EmptyState icon={CalendarDays} title="Nenhuma aula nas próximas 4 semanas" />
+              ) : (
+                <ul className="space-y-2.5">
+                  {nextClasses.map((o) => (
+                    <li key={o.occurrence_id}>
+                      <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{shortDay(o.occurrence_date, today)}</div>
+                      <UpcomingClassRow o={o} memberId={id} compact />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Profissional" icon={Briefcase} action={<EditBtn onClick={() => setEditPart("profissional")} />}>
+              <div className="space-y-3">
+                {belt ? (
+                  <div className="space-y-1.5">
+                    <div className="w-full max-w-[260px] overflow-hidden"><BeltAuto belt={belt} degree={m.belt_grade ?? 0} className="w-full" /></div>
+                    <div className="text-sm font-semibold text-neutral-900">{formatBeltFull(belt.name, belt.modality, m.belt_grade ?? 0)}</div>
+                  </div>
+                ) : null}
+                <dl className="space-y-1.5 text-sm">
+                  <Row label="Cargo" value={roleLabel(m.role)} />
+                  <Row label="Admissão" value={since ? brDate(since) : null} />
+                  <Row label="Registro" value={m.professional_registry} />
+                </dl>
+                {modalities.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {modalities.map((x) => (
+                      <span key={x} className="rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 ring-1 ring-red-100">{modalityLabel(x)}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setEditPart("profissional")} className="text-xs font-semibold text-red-600 hover:underline">
+                    + Informar modalidades
+                  </button>
+                )}
+              </div>
+            </Panel>
+
+            <Panel title="Contato" icon={Phone} action={<EditBtn onClick={() => setEditPart("dados")} />}>
+              <dl className="space-y-2.5 text-sm">
+                <ContactLine label="Telefone" value={m.phone} href={whatsAppUrl(m.phone)} hrefLabel="WhatsApp" />
+                {m.whatsapp && m.whatsapp !== m.phone && <ContactLine label="WhatsApp" value={m.whatsapp} href={whatsAppUrl(m.whatsapp)} hrefLabel="Conversar" />}
+                <ContactLine label="E-mail" value={m.email} href={emailLink} hrefLabel="Escrever" />
+                {(m.emergency_contact_name || m.emergency_contact_phone) && (
+                  <ContactLine
+                    label="Emergência"
+                    value={[m.emergency_contact_name, m.emergency_contact_relation ? `(${m.emergency_contact_relation})` : null, m.emergency_contact_phone].filter(Boolean).join(" ")}
+                    href={whatsAppUrl(m.emergency_contact_phone)}
+                    hrefLabel="WhatsApp"
+                  />
+                )}
+              </dl>
+            </Panel>
+
+            <Panel title="Portal da Equipe" icon={ShieldCheck} action={<MoreLink onClick={() => go("acesso", undefined, { scroll: true })}>Gerenciar</MoreLink>}>
+              {!hasLogin ? (
+                <EmptyState
+                  icon={KeyRound}
+                  title="Sem login"
+                  hint={m.email ? "Crie o login para liberar o portal." : "Cadastre o e-mail para criar o login."}
+                  action={!isTerminated ? (
+                    <Button size="sm" onClick={() => (m.email ? go("acesso", undefined, { scroll: true }) : setEditPart("dados"))}>
+                      {m.email ? "Criar login" : "Cadastrar e-mail"}
+                    </Button>
+                  ) : undefined}
+                />
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <MiniStat label="Registra" value={canWrite.length} hint={canWrite.length === 1 ? "módulo" : "módulos"} />
+                    <MiniStat label="Só consulta" value={canRead.length} hint={canRead.length === 1 ? "módulo" : "módulos"} />
+                  </div>
+                  <p className={cn("text-xs", portalActive ? "text-emerald-700" : "text-amber-700")}>
+                    {portalActive ? "Acesso liberado." : "Acesso suspenso enquanto a situação não for Ativo."}
+                  </p>
+                  {canWrite.length + canRead.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {[...canWrite, ...canRead].slice(0, 6).map((x) => (
+                        <span key={x.key} className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{x.label}</span>
+                      ))}
+                      {canWrite.length + canRead.length > 6 && (
+                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-500">+{canWrite.length + canRead.length - 6}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </Panel>
+
+            <Panel
+              title="Atividade recente"
+              icon={Sparkles}
+              className="lg:col-span-3"
+              action={<MoreLink onClick={() => go("historico", undefined, { scroll: true })}>Histórico completo</MoreLink>}
+            >
+              {history.isLoading ? (
+                <div className="space-y-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></div>
+              ) : histRows.length === 0 ? (
+                <EmptyState title="Nenhuma movimentação ainda" />
+              ) : (
+                <ol className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  {histRows.slice(0, 6).map((h) => <HistoryItem key={h.id} h={h} />)}
+                </ol>
+              )}
+              {m.notes && (
+                <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 text-sm">
+                  <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800"><NotebookPen className="h-3.5 w-3.5" /> Observações internas</div>
+                  <p className="line-clamp-3 whitespace-pre-wrap text-neutral-800">{m.notes}</p>
+                </div>
+              )}
+            </Panel>
+          </div>
+        )}
+
+        {/* ================= CADASTRO ================= */}
+        {section === "cadastro" && sub === "dados" && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Identificação" icon={UserIcon} action={<EditBtn onClick={() => setEditPart("dados")} />}>
+              <InfoGrid>
+                <Info label="Nome" value={m.full_name} wide />
+                <Info label="Nascimento" value={m.birth_date ? `${brDate(m.birth_date)}${age != null ? ` · ${age} anos` : ""}` : null} />
+                <Info label="Gênero" value={GENDER_LABEL[m.gender] ?? m.gender} />
+                <Info label="CPF" value={m.cpf} />
+                <Info label="RG" value={m.rg} />
+                <Info label="Estado civil" value={MARITAL_LABEL[m.marital_status] ?? m.marital_status} />
+                <Info label="Nacionalidade" value={m.nationality} />
+                <Info label="Escolaridade" value={m.education_level} />
+                <Info label="Nome da mãe" value={m.mother_name} />
+                <Info label="Nome do pai" value={m.father_name} />
+              </InfoGrid>
+            </Panel>
+            <Panel title="Contato" icon={Phone} action={<EditBtn onClick={() => setEditPart("dados")} />}>
+              <InfoGrid>
+                <Info label="Telefone" value={m.phone} />
+                <Info label="WhatsApp" value={m.whatsapp} />
+                <Info label="E-mail" value={m.email} wide />
+              </InfoGrid>
+              {hasLogin && <p className="mt-3 text-[11px] text-neutral-500">O e-mail é o login do Portal da Equipe.</p>}
+            </Panel>
+            <Panel title="Endereço" icon={MapPin} action={<EditBtn onClick={() => setEditPart("dados")} />}>
+              <InfoGrid>
+                <Info label="Logradouro" value={[m.address_street, m.address_number].filter(Boolean).join(", ")} wide />
+                <Info label="Complemento" value={m.address_complement} />
+                <Info label="Bairro" value={m.address_neighborhood} />
+                <Info label="Cidade / UF" value={[m.city, m.state].filter(Boolean).join(" / ")} />
+                <Info label="CEP" value={m.zip_code} />
+              </InfoGrid>
+            </Panel>
+            <Panel title="Contato de emergência" icon={AlertTriangle} action={<EditBtn onClick={() => setEditPart("dados")} />}>
+              <InfoGrid>
+                <Info label="Nome" value={m.emergency_contact_name} />
+                <Info label="Telefone" value={m.emergency_contact_phone} />
+                <Info label="Parentesco" value={m.emergency_contact_relation} />
+              </InfoGrid>
+            </Panel>
+            <Panel title="Observações internas" icon={NotebookPen} className="lg:col-span-2" description="Visíveis só para você." action={<EditBtn onClick={() => setEditPart("dados")} />}>
+              {m.notes ? <p className="whitespace-pre-wrap text-sm text-neutral-800">{m.notes}</p> : <p className="text-sm text-neutral-300">—</p>}
+            </Panel>
+          </div>
+        )}
+
+        {section === "cadastro" && sub === "profissional" && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Vínculo" icon={Building2} action={<EditBtn onClick={() => setEditPart("profissional")} />}>
+              <InfoGrid>
+                <Info label="Cargo" value={roleLabel(m.role)} />
+                <Info label="Situação" value={statusLabel(status)} />
+                <Info label="Admissão" value={since ? brDate(since) : null} />
+                <Info label="Tempo de casa" value={since ? durationLabel(sinceDays) : null} />
+                <Info label="Desligamento" value={m.termination_date ? brDate(m.termination_date) : null} />
+                <Info label="CREF / registro" value={m.professional_registry} />
+              </InfoGrid>
+            </Panel>
+            <Panel title="Modalidades e graduação" icon={Award} action={<EditBtn onClick={() => setEditPart("profissional")} />}>
+              <div className="space-y-3">
+                {belt ? (
+                  <div className="space-y-1.5">
+                    <div className="w-full max-w-[260px] overflow-hidden"><BeltAuto belt={belt} degree={m.belt_grade ?? 0} className="w-full" /></div>
+                    <div className="text-sm font-semibold text-neutral-900">{formatBeltFull(belt.name, belt.modality, m.belt_grade ?? 0)}</div>
+                    <div className="text-[11px] uppercase tracking-wide text-neutral-500">{modalityLabel(belt.modality)}</div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-neutral-400">Graduação não informada.</p>
+                )}
+                <InfoGrid>
+                  <Info label="Modalidades" value={modalities.map(modalityLabel).join(", ")} wide />
+                  <Info label="Especialidades" value={m.specialties} wide />
+                  <Info label="Federação" value={m.confederation_name} />
+                  <Info label="Nº de registro" value={m.confederation_number} />
+                </InfoGrid>
+              </div>
+            </Panel>
+            <Panel title="Apresentação" icon={IdCard} className="lg:col-span-2" action={<EditBtn onClick={() => setEditPart("profissional")} />}>
+              <InfoGrid>
+                <Info label="Mini currículo" value={m.mini_resume ? <span className="whitespace-pre-wrap">{m.mini_resume}</span> : null} wide />
+                <Info label="Biografia" value={m.biography ? <span className="whitespace-pre-wrap">{m.biography}</span> : null} wide />
+              </InfoGrid>
+            </Panel>
+          </div>
+        )}
+
+        {/* ================= ACESSO ================= */}
+        {section === "acesso" && (
+          <PermissionsTab
+            memberId={id}
+            fullName={m.full_name}
+            role={m.role}
+            email={m.email}
+            status={status}
+            whatsappUrl={whatsappLink}
+            linkedUserId={m.user_id}
+            initialPermissions={(m.permissions ?? {}) as Record<string, "none" | "read" | "write">}
+            onEditData={() => setEditPart("dados")}
+          />
+        )}
+
+        {/* ================= AGENDA ================= */}
+        {section === "agenda" && sub === "aulas" && (
+          <MemberUpcoming memberId={id} occurrences={occurrences} loading={schedule.isLoading} />
+        )}
+        {section === "agenda" && sub === "turmas" && (
+          <MemberClasses classes={myClasses} loading={classes.isLoading} />
+        )}
+
+        {/* ================= FINANCEIRO ================= */}
+        {section === "financeiro" && sub === "remuneracao" && (
+          payroll ? (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel
+                title="Como recebe"
+                icon={Wallet}
+                description="É o que a Folha de Pagamento e o “Calcular pela agenda” usam."
+                action={<EditBtn onClick={() => setPayrollOpen(true)} />}
+              >
+                <InfoGrid>
+                  <Info label="Tipo" value={paymentTypeLabel(payroll.payment_type)} wide />
+                  {payrollInfo?.base_salary && <Info label="Salário mensal" value={payroll.base_salary != null ? brl(payroll.base_salary) : null} />}
+                  {payrollInfo?.hourly_rate && <Info label="Valor por hora" value={payroll.hourly_rate != null ? brl(payroll.hourly_rate) : null} />}
+                  {payrollInfo?.per_class_rate && <Info label="Valor por aula" value={payroll.per_class_rate != null ? brl(payroll.per_class_rate) : null} />}
+                  {payrollInfo?.commission_percent && <Info label="Percentual" value={payroll.commission_percent != null ? `${String(payroll.commission_percent).replace(".", ",")}%` : null} />}
+                  {payrollInfo?.commissions && (
+                    <>
+                      <Info label="Por matrícula" value={payroll.commission_on_enrollment != null ? brl(payroll.commission_on_enrollment) : null} />
+                      <Info label="Por renovação" value={payroll.commission_on_renewal != null ? brl(payroll.commission_on_renewal) : null} />
+                      <Info label="Por venda" value={payroll.commission_on_sale != null ? brl(payroll.commission_on_sale) : null} />
+                    </>
+                  )}
+                </InfoGrid>
+              </Panel>
+              <Panel title="Para pagar" icon={Receipt} action={<EditBtn onClick={() => setPayrollOpen(true)} />}>
+                <InfoGrid>
+                  <Info label="Chave PIX" value={payroll.pix_key ? `${payroll.pix_key}${payroll.pix_key_type ? ` (${PIX_KEY_TYPES[payroll.pix_key_type] ?? payroll.pix_key_type})` : ""}` : null} wide />
+                  <Info label="Banco" value={payroll.bank_name} />
+                  <Info label="Agência / conta" value={[payroll.bank_agency, payroll.bank_account].filter(Boolean).join(" / ")} />
+                  <Info label="CPF/CNPJ" value={payroll.tax_id} />
+                  <Info label="Observações" value={payroll.notes} wide />
+                </InfoGrid>
+              </Panel>
+              <p className="text-xs text-neutral-500 lg:col-span-2">
+                O fechamento mensal de toda a equipe fica em{" "}
+                <Link to="/dojo/app/team/payroll" className="font-semibold text-red-600 hover:underline">Folha de Pagamento</Link>.
+              </p>
+            </div>
+          ) : (
+            <Panel title="Remuneração" icon={Wallet}>
+              <EmptyState
+                icon={Wallet}
+                title="Remuneração não configurada"
+                hint="Escolha como o colaborador recebe (salário fixo, hora/aula, por aula, comissão…) para a Folha de Pagamento calcular o valor."
+                action={<Button size="sm" onClick={() => setPayrollOpen(true)}><Plus className="mr-1 h-4 w-4" /> Configurar remuneração</Button>}
+              />
+            </Panel>
+          )
+        )}
+        {section === "financeiro" && sub === "lancamentos" && (
+          <MemberPayments payments={payRows} loading={payments.isLoading} onNew={() => setPaymentOpen(true)} onChanged={invalidatePayments} />
+        )}
+
+        {/* ================= DOCUMENTOS ================= */}
+        {section === "documentos" && sub === "arquivos" && (
+          <MemberDocuments
+            memberId={id}
+            docs={docRows}
+            loading={docs.isLoading}
+            onChanged={() => qc.invalidateQueries({ queryKey: ["team-member-docs", id] })}
+          />
+        )}
+        {section === "documentos" && sub === "contratos" && (
+          <Panel title="Contratos" icon={NotebookPen}>
+            <TeamContracts teamMemberId={id} member={m} />
+          </Panel>
+        )}
+
+        {/* ================= HISTÓRICO ================= */}
+        {section === "historico" && <MemberHistory history={histRows} loading={history.isLoading} />}
+      </SectionErrorBoundary>
+
+      {/* ================= DIÁLOGOS ================= */}
       <Dialog open={photoOpen} onOpenChange={setPhotoOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Foto do colaborador</DialogTitle>
-            <DialogDescription>Aparece na Equipe, na Escala e no Portal da Equipe.</DialogDescription>
+            <DialogDescription>Aparece na Equipe, nas Escalas e no Portal da Equipe.</DialogDescription>
           </DialogHeader>
           <StudentPhotoCapture value={m.photo_url} onChange={(url) => void savePhoto(url)} />
         </DialogContent>
       </Dialog>
 
-      <Tabs defaultValue="personal" className="w-full">
-        <div className="overflow-x-auto">
-          <TabsList className="flex w-max min-w-full flex-nowrap gap-0.5 rounded-lg border bg-card p-1">
-            <TabsTrigger value="personal">Pessoais</TabsTrigger>
-            <TabsTrigger value="professional">Profissionais</TabsTrigger>
-            <TabsTrigger value="permissions">Acesso</TabsTrigger>
-            <TabsTrigger value="schedule">Agenda</TabsTrigger>
-            <TabsTrigger value="financial">Financeiro</TabsTrigger>
-            <TabsTrigger value="payments">Pagamentos</TabsTrigger>
-            <TabsTrigger value="documents">Documentos</TabsTrigger>
-            <TabsTrigger value="contracts">Contratos</TabsTrigger>
-            <TabsTrigger value="history">Histórico</TabsTrigger>
-          </TabsList>
-        </div>
+      {editPart && (
+        <EditMemberDialog
+          open={!!editPart}
+          onOpenChange={(v) => !v && setEditPart(null)}
+          part={editPart}
+          member={m}
+          belts={(belts.data ?? []) as any[]}
+          onSaved={invalidateMember}
+        />
+      )}
 
+      <PayrollConfigDialog
+        open={payrollOpen}
+        onOpenChange={setPayrollOpen}
+        memberId={id}
+        memberName={m.full_name}
+        config={payroll}
+        onSaved={() => { qc.invalidateQueries({ queryKey: ["team-member", id] }); qc.invalidateQueries({ queryKey: ["payroll-preview"] }); qc.invalidateQueries({ queryKey: ["team-member-history", id] }); }}
+      />
 
-        {/* PERSONAL */}
-        <TabsContent value="personal" className="mt-4">
-          <Card><CardContent className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
-            <Field label="Nome completo"><Input value={profile.full_name ?? ""} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} /></Field>
-            <Field label="CPF"><Input inputMode="numeric" placeholder="000.000.000-00" value={profile.cpf ?? ""} onChange={(e) => setProfile({ ...profile, cpf: maskCPF(e.target.value) })} /></Field>
-            <Field label="RG"><Input value={profile.rg ?? ""} onChange={(e) => setProfile({ ...profile, rg: e.target.value })} /></Field>
-            <Field label="Data de nascimento"><Input type="date" value={profile.birth_date ?? ""} onChange={(e) => setProfile({ ...profile, birth_date: e.target.value })} /></Field>
-            <Field label="Sexo">
-              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={profile.gender ?? ""} onChange={(e) => setProfile({ ...profile, gender: e.target.value })}>
-                <option value="">—</option>
-                <option value="masculino">Masculino</option>
-                <option value="feminino">Feminino</option>
-                <option value="outro">Outro</option>
-                <option value="prefiro_nao_informar">Prefiro não informar</option>
-                {profile.gender && !["masculino", "feminino", "outro", "prefiro_nao_informar"].includes(profile.gender) && (
-                  <option value={profile.gender}>{profile.gender}</option>
-                )}
-              </select>
-            </Field>
-            <Field label="Estado civil">
-              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={profile.marital_status ?? ""} onChange={(e) => setProfile({ ...profile, marital_status: e.target.value })}>
-                <option value="">—</option>
-                <option value="solteiro">Solteiro(a)</option>
-                <option value="casado">Casado(a)</option>
-                <option value="uniao_estavel">União estável</option>
-                <option value="divorciado">Divorciado(a)</option>
-                <option value="viuvo">Viúvo(a)</option>
-                {profile.marital_status && !["solteiro", "casado", "uniao_estavel", "divorciado", "viuvo"].includes(profile.marital_status) && (
-                  <option value={profile.marital_status}>{profile.marital_status}</option>
-                )}
-              </select>
-            </Field>
-            <Field label="Telefone"><Input inputMode="tel" placeholder="(00) 00000-0000" value={profile.phone ?? ""} onChange={(e) => setProfile({ ...profile, phone: maskPhone(e.target.value) })} /></Field>
-            <Field label="WhatsApp"><Input inputMode="tel" placeholder="(00) 00000-0000" value={profile.whatsapp ?? ""} onChange={(e) => setProfile({ ...profile, whatsapp: maskPhone(e.target.value) })} /></Field>
-            <Field label={m.user_id ? "E-mail (é o login — para trocar, desvincule o login na aba Acesso)" : "E-mail"}>
-              <Input type="email" value={profile.email ?? ""} disabled={!!m.user_id} onChange={(e) => setProfile({ ...profile, email: e.target.value })} />
-            </Field>
-            <Field label="CEP">
-              <Input
-                inputMode="numeric"
-                placeholder="00000-000"
-                value={profile.zip_code ?? ""}
-                onChange={(e) => setProfile({ ...profile, zip_code: maskCEP(e.target.value) })}
-                onBlur={async (e) => {
-                  const clean = e.target.value.replace(/\D/g, "");
-                  if (clean.length !== 8) return;
-                  try {
-                    const d = await (await fetch(`https://viacep.com.br/ws/${clean}/json/`)).json();
-                    if (d?.erro) return;
-                    setProfile((p: any) => ({
-                      ...p,
-                      address_street: p.address_street || d.logradouro || "",
-                      address_neighborhood: p.address_neighborhood || d.bairro || "",
-                      city: p.city || d.localidade || "",
-                      state: p.state || d.uf || "",
-                    }));
-                  } catch { /* consulta de CEP é opcional */ }
-                }}
-              />
-            </Field>
-            <Field label="Endereço"><Input value={profile.address_street ?? ""} onChange={(e) => setProfile({ ...profile, address_street: e.target.value })} /></Field>
-            <Field label="Número"><Input value={profile.address_number ?? ""} onChange={(e) => setProfile({ ...profile, address_number: e.target.value })} /></Field>
-            <Field label="Complemento"><Input value={profile.address_complement ?? ""} onChange={(e) => setProfile({ ...profile, address_complement: e.target.value })} /></Field>
-            <Field label="Bairro"><Input value={profile.address_neighborhood ?? ""} onChange={(e) => setProfile({ ...profile, address_neighborhood: e.target.value })} /></Field>
-            <Field label="Cidade"><Input value={profile.city ?? ""} onChange={(e) => setProfile({ ...profile, city: e.target.value })} /></Field>
-            <Field label="UF"><Input maxLength={2} value={profile.state ?? ""} onChange={(e) => setProfile({ ...profile, state: e.target.value.toUpperCase().slice(0, 2) })} /></Field>
-            <Field label="Nacionalidade"><Input value={profile.nationality ?? ""} onChange={(e) => setProfile({ ...profile, nationality: e.target.value })} /></Field>
-            <Field label="Escolaridade"><Input value={profile.education_level ?? ""} onChange={(e) => setProfile({ ...profile, education_level: e.target.value })} placeholder="Ensino Médio, Superior, Pós..." /></Field>
-            <Field label="Nome da mãe"><Input value={profile.mother_name ?? ""} onChange={(e) => setProfile({ ...profile, mother_name: e.target.value })} /></Field>
-            <Field label="Nome do pai"><Input value={profile.father_name ?? ""} onChange={(e) => setProfile({ ...profile, father_name: e.target.value })} /></Field>
-            <div className="md:col-span-2 pt-2 text-xs font-semibold uppercase text-muted-foreground">Contato de emergência</div>
-            <Field label="Nome"><Input value={profile.emergency_contact_name ?? ""} onChange={(e) => setProfile({ ...profile, emergency_contact_name: e.target.value })} /></Field>
-            <Field label="Telefone"><Input inputMode="tel" value={profile.emergency_contact_phone ?? ""} onChange={(e) => setProfile({ ...profile, emergency_contact_phone: maskPhone(e.target.value) })} /></Field>
-            <Field label="Grau de parentesco"><Input value={profile.emergency_contact_relation ?? ""} onChange={(e) => setProfile({ ...profile, emergency_contact_relation: e.target.value })} placeholder="Pai, mãe, cônjuge..." /></Field>
-            <div className="md:col-span-2">
-              <Field label="Observações"><Textarea rows={3} value={profile.notes ?? ""} onChange={(e) => setProfile({ ...profile, notes: e.target.value })} /></Field>
-            </div>
-            <div className="md:col-span-2">
-              <Button onClick={() => void saveProfile()} disabled={savingProfile}><Save className="mr-2 h-4 w-4" />{savingProfile ? "Salvando…" : "Salvar dados pessoais"}</Button>
-            </div>
-          </CardContent></Card>
-        </TabsContent>
+      <PaymentDialog
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        memberId={id}
+        memberName={m.full_name}
+        paymentType={payroll?.payment_type}
+        onSaved={() => { invalidatePayments(); go("financeiro", "lancamentos"); }}
+      />
 
-        {/* PROFESSIONAL */}
-        <TabsContent value="professional" className="mt-4">
-          <Card><CardContent className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
-            <Field label="Cargo">
-              <Select value={profile.role ?? "teacher"} onValueChange={(v) => setProfile({ ...profile, role: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {ROLE_OPTIONS.map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="Data de admissão"><Input type="date" value={profile.admission_date ?? ""} onChange={(e) => setProfile({ ...profile, admission_date: e.target.value })} /></Field>
-            <Field label="Data de desligamento"><Input type="date" value={profile.termination_date ?? ""} onChange={(e) => setProfile({ ...profile, termination_date: e.target.value })} /></Field>
-            <Field label="CREF / Registro profissional"><Input value={profile.professional_registry ?? ""} onChange={(e) => setProfile({ ...profile, professional_registry: e.target.value })} placeholder="CREF 000000-G/UF" /></Field>
-            <Field label="Modalidades (separadas por vírgula)">
-              <Input
-                value={Array.isArray(profile.modalities) ? profile.modalities.join(", ") : ""}
-                onChange={(e) => setProfile({ ...profile, modalities: e.target.value.split(",").map((s: string) => s.trim()).filter(Boolean) })}
-                placeholder="Jiu-Jitsu, Judô, No-Gi, Kids..."
-              />
-            </Field>
-            <Field label="Especialidades"><Input value={profile.specialties ?? ""} onChange={(e) => setProfile({ ...profile, specialties: e.target.value })} /></Field>
-
-            {(profile.role === "teacher" || profile.role === "instructor") && (
-              <div className="md:col-span-2 rounded-lg border bg-muted/30 p-4 space-y-3">
-                <div className="text-xs font-semibold uppercase text-muted-foreground">
-                  Graduação do professor / instrutor
-                </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <Field label="Faixa (fonte: Modalidades & Faixas)">
-                    <Select
-                      value={profile.belt_id ?? "none"}
-                      onValueChange={(v) => setProfile({ ...profile, belt_id: v === "none" ? null : v })}
-                    >
-                      <SelectTrigger><SelectValue placeholder="Selecione a faixa" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">— Nenhuma —</SelectItem>
-                        {(belts.data ?? []).map((b: any) => (
-                          <SelectItem key={b.id} value={b.id}>
-                            {b.modality ? `${b.modality} · ` : ""}{b.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field label="Grau">
-                    <Input
-                      type="number"
-                      min={0}
-                      max={10}
-                      value={profile.belt_grade ?? ""}
-                      onChange={(e) => setProfile({ ...profile, belt_grade: e.target.value === "" ? null : Number(e.target.value) })}
-                      placeholder="0"
-                    />
-                  </Field>
-                  <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Prévia</Label>
-                    <div className="rounded border bg-background p-2">
-                      {(() => {
-                        const belt = (belts.data ?? []).find((b: any) => b.id === profile.belt_id);
-                        if (!belt) return <div className="text-xs text-muted-foreground">Selecione uma faixa para visualizar</div>;
-                        return <BeltAuto belt={belt as any} degree={Number(profile.belt_grade ?? 0)} className="h-8" />;
-                      })()}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-2 text-xs font-semibold uppercase text-muted-foreground">
-                  Confederação / Federação
-                </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <Field label="Confederação / Federação">
-                    <Input
-                      value={profile.confederation_name ?? ""}
-                      onChange={(e) => setProfile({ ...profile, confederation_name: e.target.value })}
-                      placeholder="Ex.: CBJJ, IBJJF, CBJ, IJF..."
-                    />
-                  </Field>
-                  <Field label="Número de registro">
-                    <Input
-                      value={profile.confederation_number ?? ""}
-                      onChange={(e) => setProfile({ ...profile, confederation_number: e.target.value })}
-                      placeholder="Ex.: 123456"
-                    />
-                  </Field>
-                </div>
-              </div>
-            )}
-
-            <div className="md:col-span-2">
-              <Field label="Biografia"><Textarea rows={4} value={profile.biography ?? ""} onChange={(e) => setProfile({ ...profile, biography: e.target.value })} /></Field>
-            </div>
-            <div className="md:col-span-2">
-              <Field label="Mini currículo"><Textarea rows={3} value={profile.mini_resume ?? ""} onChange={(e) => setProfile({ ...profile, mini_resume: e.target.value })} /></Field>
-            </div>
-            <div className="md:col-span-2">
-              <Button onClick={() => void saveProfile()} disabled={savingProfile}><Save className="mr-2 h-4 w-4" />{savingProfile ? "Salvando…" : "Salvar dados profissionais"}</Button>
-            </div>
-          </CardContent></Card>
-        </TabsContent>
-
-
-        {/* PERMISSIONS */}
-        <TabsContent value="permissions" className="mt-4">
-          <PermissionsTab
-            memberId={id}
-            role={m.role}
-            email={m.email}
-            linkedUserId={m.user_id}
-            initialPermissions={(m.permissions ?? {}) as Record<string, "none" | "read" | "write">}
-          />
-        </TabsContent>
-
-        {/* SCHEDULE */}
-        <TabsContent value="schedule" className="mt-4">
-          <TeacherScheduleTab teacherId={id} />
-        </TabsContent>
-
-
-        {/* FINANCIAL CONFIG */}
-        <TabsContent value="financial" className="mt-4">
-          <Card><CardContent className="p-4 space-y-4">
-            {(() => {
-              const pt = (payroll.payment_type ?? "fixed") as string;
-              // Campos relevantes por modalidade de pagamento
-              const show = {
-                base_salary: ["fixed", "contractor", "mei", "autonomous", "other"].includes(pt),
-                hourly_rate: ["hourly", "contractor", "mei", "autonomous", "other"].includes(pt),
-                per_class_rate: ["per_class", "contractor", "mei", "autonomous", "other"].includes(pt),
-                commission_percent: ["percentage", "commission", "other"].includes(pt),
-                commission_on_enrollment: ["commission", "percentage", "other"].includes(pt),
-                commission_on_renewal: ["commission", "percentage", "other"].includes(pt),
-                commission_on_sale: ["commission", "percentage", "other"].includes(pt),
-                tax_id_required: ["contractor", "mei", "autonomous"].includes(pt),
-              };
-              const hints: Record<string, string> = {
-                fixed: "Valor fixo mensal — informe o salário base.",
-                hourly: "Pagamento por hora trabalhada — informe o valor da hora.",
-                per_class: "Pagamento por aula ministrada — informe o valor por aula.",
-                percentage: "Percentual sobre receita/matrículas — informe o % aplicado.",
-                commission: "Comissões por matrícula, renovação e venda.",
-                contractor: "Prestador PJ/RPA — informe CPF/CNPJ e valores contratados.",
-                mei: "MEI — informe CNPJ e valores contratados.",
-                autonomous: "Autônomo — informe CPF e valores acordados.",
-                other: "Modalidade personalizada — preencha os campos aplicáveis.",
-              };
-              return (
-                <>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <Field label="Tipo de pagamento">
-                      <Select value={pt} onValueChange={(v) => setPayroll({ ...payroll, payment_type: v })}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {PAYMENT_TYPES.map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                    <div className="flex items-end">
-                      <p className="text-xs text-muted-foreground">{hints[pt] ?? ""}</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {show.base_salary && (
-                      <Field label="Salário base"><CurrencyInput value={payroll.base_salary ?? ""} onValueChange={(v) => setPayroll({ ...payroll, base_salary: v })} /></Field>
-                    )}
-                    {show.hourly_rate && (
-                      <Field label="Valor por hora"><CurrencyInput value={payroll.hourly_rate ?? ""} onValueChange={(v) => setPayroll({ ...payroll, hourly_rate: v })} /></Field>
-                    )}
-                    {show.per_class_rate && (
-                      <Field label="Valor por aula"><CurrencyInput value={payroll.per_class_rate ?? ""} onValueChange={(v) => setPayroll({ ...payroll, per_class_rate: v })} /></Field>
-                    )}
-                    {show.commission_percent && (
-                      <Field label="Percentual (%)"><Input type="number" step="0.01" value={payroll.commission_percent ?? ""} onChange={(e) => setPayroll({ ...payroll, commission_percent: e.target.value ? Number(e.target.value) : null })} /></Field>
-                    )}
-                    {show.commission_on_enrollment && (
-                      <Field label="Comissão por matrícula"><CurrencyInput value={payroll.commission_on_enrollment ?? ""} onValueChange={(v) => setPayroll({ ...payroll, commission_on_enrollment: v })} /></Field>
-                    )}
-                    {show.commission_on_renewal && (
-                      <Field label="Comissão por renovação"><CurrencyInput value={payroll.commission_on_renewal ?? ""} onValueChange={(v) => setPayroll({ ...payroll, commission_on_renewal: v })} /></Field>
-                    )}
-                    {show.commission_on_sale && (
-                      <Field label="Comissão por venda"><CurrencyInput value={payroll.commission_on_sale ?? ""} onValueChange={(v) => setPayroll({ ...payroll, commission_on_sale: v })} /></Field>
-                    )}
-                  </div>
-
-                  <div className="pt-2">
-                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dados bancários</h4>
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <Field label="Banco"><Input value={payroll.bank_name ?? ""} onChange={(e) => setPayroll({ ...payroll, bank_name: e.target.value })} /></Field>
-                      <Field label="Agência"><Input value={payroll.bank_agency ?? ""} onChange={(e) => setPayroll({ ...payroll, bank_agency: e.target.value })} /></Field>
-                      <Field label="Conta"><Input value={payroll.bank_account ?? ""} onChange={(e) => setPayroll({ ...payroll, bank_account: e.target.value })} /></Field>
-                      <Field label="PIX"><Input value={payroll.pix_key ?? ""} onChange={(e) => setPayroll({ ...payroll, pix_key: e.target.value })} /></Field>
-                      <Field label={show.tax_id_required ? "CPF/CNPJ *" : "CPF/CNPJ"}>
-                        <Input value={payroll.tax_id ?? ""} onChange={(e) => setPayroll({ ...payroll, tax_id: e.target.value })} />
-                      </Field>
-                    </div>
-                  </div>
-
-                  <Field label="Observações financeiras"><Textarea rows={3} value={payroll.notes ?? ""} onChange={(e) => setPayroll({ ...payroll, notes: e.target.value })} /></Field>
-
-                  <div>
-                    <Button onClick={savePayrollForm}><Save className="mr-2 h-4 w-4" />Salvar configuração financeira</Button>
-                  </div>
-                </>
-              );
-            })()}
-          </CardContent></Card>
-        </TabsContent>
-
-
-        {/* PAYMENTS */}
-        <TabsContent value="payments" className="mt-4 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Novo lançamento</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Escolha o período e clique em <b>Calcular pela agenda</b>: o valor sai do tipo de pagamento
-                ({PAYMENT_TYPES.find(([k]) => k === (payroll.payment_type ?? "fixed"))?.[1] ?? "—"}) e das aulas da agenda.
-                Todo lançamento aparece em Financeiro › Contas a pagar (pendente ou pago); desconto só reduz o salário da folha.
-                O fechamento mensal de todos fica em <Link to="/dojo/app/team/payroll" className="font-medium text-primary underline">Folha</Link>.
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <Field label="De"><Input type="date" value={newPay.from} onChange={(e) => setNewPay({ ...newPay, from: e.target.value })} /></Field>
-                <Field label="Até"><Input type="date" value={newPay.to} onChange={(e) => setNewPay({ ...newPay, to: e.target.value })} /></Field>
-                <div className="flex items-end">
-                  <Button variant="outline" onClick={recalc} className="w-full">
-                    <RefreshCw className="mr-2 h-4 w-4" /> Calcular pela agenda
-                  </Button>
-                </div>
-                <Field label="Tipo">
-                  <Select value={newPay.kind} onValueChange={(v) => setNewPay({ ...newPay, kind: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {PAYMENT_KINDS.map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
-
-              {calc && (
-                <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
-                  <b>Agenda:</b> {calc.classes} aula(s) · {String(calc.hours).replace(".", ",")} h
-                  {calc.base_salary > 0 && <> · Fixo {brlFmt(calc.base_salary)}</>}
-                  {calc.hourly_rate > 0 && <> · Hora {brlFmt(calc.hourly_rate)}</>}
-                  {calc.per_class_rate > 0 && <> · Aula {brlFmt(calc.per_class_rate)}</>}
-                  {" "}→ Sugerido <b>{brlFmt(calc.suggested_amount)}</b>
-                  {["percentage", "commission"].includes(calc.payment_type) && (
-                    <div className="mt-1 text-muted-foreground">Percentual/comissão não é calculado pela agenda: informe o valor e use o tipo “Comissão”.</div>
-                  )}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <Field label="Descrição"><Input value={newPay.description} onChange={(e) => setNewPay({ ...newPay, description: e.target.value })} /></Field>
-                <Field label="Valor"><CurrencyInput value={newPay.amount} onValueChange={(v) => setNewPay({ ...newPay, amount: currencyText(v) })} /></Field>
-                <Field label="Horas"><Input type="number" step="0.01" value={newPay.hours_worked ?? ""} onChange={(e) => setNewPay({ ...newPay, hours_worked: e.target.value ? Number(e.target.value) : null })} /></Field>
-                <Field label="Nº aulas"><Input type="number" value={newPay.classes_count ?? ""} onChange={(e) => setNewPay({ ...newPay, classes_count: e.target.value ? Number(e.target.value) : null })} /></Field>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <Field label="Status">
-                  <Select value={newPay.status} onValueChange={(v) => setNewPay({ ...newPay, status: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="pending">Pendente</SelectItem>
-                      <SelectItem value="paid">Pago</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label="Vencimento"><Input type="date" value={newPay.due_date} onChange={(e) => setNewPay({ ...newPay, due_date: e.target.value })} /></Field>
-                <Field label="Data do pagamento">
-                  <Input type="date" max={today} disabled={newPay.status !== "paid"} value={newPay.status === "paid" ? (newPay.paid_date || today) : ""} onChange={(e) => setNewPay({ ...newPay, paid_date: e.target.value })} />
-                </Field>
-                <Field label="Forma">
-                  <Select value={newPay.payment_method || "pix"} onValueChange={(v) => setNewPay({ ...newPay, payment_method: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="pix">PIX</SelectItem>
-                      <SelectItem value="transfer">Transferência</SelectItem>
-                      <SelectItem value="cash">Dinheiro</SelectItem>
-                      <SelectItem value="card">Cartão</SelectItem>
-                      <SelectItem value="other">Outro</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              </div>
-
-              <div className="flex justify-end">
-                <Button onClick={() => void addPayment()}><Save className="mr-2 h-4 w-4" />Registrar lançamento</Button>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="rounded-lg border bg-card">
-            {(payments.data ?? []).length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">Sem lançamentos.</div>}
-            {(payments.data ?? []).map((p: any) => (
-              <div key={p.id} className={`flex flex-wrap items-center justify-between gap-3 border-b p-3 last:border-0 ${p.status === "canceled" ? "opacity-60" : ""}`}>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">
-                    {PAYMENT_KINDS.find(([k]) => k === p.kind)?.[1] ?? p.kind}
-                    {p.description ? ` · ${p.description}` : ""}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Ref. {monthLabel(p.reference_month)}
-                    {p.status === "paid" && p.paid_at ? ` · pago em ${brDate(p.paid_at)}${p.payment_method ? ` (${METHOD_LABEL[p.payment_method] ?? p.payment_method})` : ""}` : ""}
-                    {p.status === "pending" && p.due_date ? ` · vence ${brDate(p.due_date)}` : ""}
-                  </div>
-                </div>
-                <div className={`text-sm font-semibold ${p.kind === "discount" ? "text-rose-600" : ""}`}>
-                  {p.kind === "discount" ? "− " : ""}{brlFmt(Number(p.amount))}
-                </div>
-                <Badge variant={p.status === "paid" ? "default" : p.status === "canceled" ? "destructive" : "outline"}>
-                  {p.status === "paid" ? "Pago" : p.status === "canceled" ? "Cancelado" : p.kind === "discount" ? "A descontar" : "Pendente"}
-                </Badge>
-                <div className="flex items-center gap-1">
-                  {p.status === "pending" && p.kind !== "discount" && (
-                    <Button size="sm" variant="outline" onClick={() => void payNow(p)}>Marcar pago</Button>
-                  )}
-                  {p.status !== "canceled" && (
-                    <Button size="icon" variant="ghost" className="h-8 w-8" title="Cancelar lançamento" onClick={() => void cancelPay(p)}>
-                      <Trash2 className="h-4 w-4 text-rose-600" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </TabsContent>
-
-        {/* DOCUMENTS */}
-        <TabsContent value="documents" className="mt-4 space-y-4">
-          <Card>
-            <CardHeader><CardTitle className="text-base">Adicionar documento</CardTitle></CardHeader>
-            <CardContent>
-              <DocumentUpload memberId={id} onSaved={() => qc.invalidateQueries({ queryKey: ["team-member-docs", id] })} onSave={addDocFn} />
-            </CardContent>
-          </Card>
-          <div className="rounded-lg border bg-card">
-            {(docs.data ?? []).length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">Nenhum documento anexado.</div>}
-            {(docs.data ?? []).map((d: any) => (
-              <div key={d.id} className="flex items-center gap-3 border-b p-3 last:border-0">
-                <FileText className="h-5 w-5 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  {d.open_url ? (
-                    <a href={d.open_url} target="_blank" rel="noreferrer" className="text-sm font-medium hover:underline">{d.title}</a>
-                  ) : (
-                    <span className="text-sm font-medium">{d.title}</span>
-                  )}
-                  <div className="text-xs text-muted-foreground">
-                    {DOC_KIND_LABEL[d.kind] ?? d.kind} · {brDate(d.created_at)}{d.is_private ? " · arquivo privado" : ""}
-                  </div>
-                </div>
-                <Button size="sm" variant="outline" onClick={async () => {
-                  if (!confirm("Arquivar documento? O arquivo NÃO será apagado, apenas ocultado.")) return;
-                  try {
-                    await archiveDocFn({ data: { id: d.id } });
-                    qc.invalidateQueries({ queryKey: ["team-member-docs", id] });
-                  } catch (e: any) { toast.error(e.message); }
-                }}>Arquivar</Button>
-              </div>
-            ))}
-          </div>
-        </TabsContent>
-
-        {/* CONTRACTS */}
-        <TabsContent value="contracts" className="mt-4">
-          <TeamContracts teamMemberId={id} member={m} />
-        </TabsContent>
-
-
-
-        {/* HISTORY */}
-        <TabsContent value="history" className="mt-4">
-          <div className="rounded-lg border bg-card">
-            {(history.data ?? []).length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">Sem eventos ainda.</div>}
-            {(history.data ?? []).map((h: any) => (
-              <div key={h.id} className="flex items-start gap-3 border-b p-3 last:border-0">
-                <History className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm">{h.description}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {new Date(h.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {HISTORY_LABEL[h.event_type] ?? h.event_type}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </TabsContent>
-      </Tabs>
-    </DojoPageShell>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
+      <AlertDialog open={confirmTerminate} onOpenChange={setConfirmTerminate}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desligar {m.full_name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O acesso ao Portal da Equipe é revogado na hora, a data de desligamento é registrada e o colaborador sai da folha.
+              O histórico, os pagamentos e os documentos ficam guardados. Dá para reativar depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => void changeStatus("terminated")}>Desligar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function DocumentUpload({ memberId, onSaved, onSave }: {
-  memberId: string;
-  onSaved: () => void;
-  onSave: (args: { data: any }) => Promise<any>;
-}) {
-  const [title, setTitle] = useState("");
-  const [kind, setKind] = useState("other");
-  const [url, setUrl] = useState("");
-  const [uploading, setUploading] = useState(false);
+// ============ blocos visuais ============
 
-  const handleFile = async (file: File | null) => {
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) { toast.error("Arquivo maior que 15 MB"); return; }
-    setUploading(true);
-    try {
-      // Documentos pessoais (RG, CPF, contrato) vão para o bucket PRIVADO, na pasta do dono — antes iam para um bucket
-      // público em que qualquer usuário logado podia apagar ou trocar arquivos.
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Sessão expirada. Entre de novo.");
-      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
-      const path = `${u.user.id}/team/${memberId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error } = await supabase.storage.from("dojo-documents").upload(path, file, { upsert: false, contentType: file.type || undefined });
-      if (error) throw error;
-      setUrl(`storage:dojo-documents/${path}`);
-      if (!title) setTitle(file.name.replace(/\.[^.]+$/, ""));
-      toast.success("Arquivo enviado. Clique em “Anexar” para salvar.");
-    } catch (e: any) {
-      toast.error(e.message ?? "Falha no upload");
-    } finally {
-      setUploading(false);
-    }
-  };
+function initials(name?: string | null) {
+  return (name ?? "?").split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("") || "?";
+}
 
-  const submit = async () => {
-    if (!title.trim() || !url.trim()) { toast.error("Envie um arquivo ou informe um título e URL"); return; }
-    try {
-      await onSave({ data: { member_id: memberId, title, kind, file_url: url } });
-      toast.success("Documento anexado");
-      setTitle(""); setUrl(""); setKind("other");
-      onSaved();
-    } catch (e: any) { toast.error(e.message); }
-  };
+function shortDay(iso: string, today: string) {
+  if (iso === today) return "Hoje";
+  if (iso === addDaysISO(today, 1)) return "Amanhã";
+  return new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
+}
 
+function LoadingState() {
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        Anexo opcional. Os arquivos enviados ficam guardados de forma privada (só você abre) — ou cole o link de um
-        arquivo que já está em outro lugar.
-      </p>
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
-        <Input placeholder="Título" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <Select value={kind} onValueChange={setKind}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="contract">Contrato</SelectItem>
-            <SelectItem value="rg">RG</SelectItem>
-            <SelectItem value="cpf">CPF</SelectItem>
-            <SelectItem value="proof">Comprovante</SelectItem>
-            <SelectItem value="certificate">Certificado</SelectItem>
-            <SelectItem value="course">Curso</SelectItem>
-            <SelectItem value="diploma">Diploma</SelectItem>
-            <SelectItem value="other">Outro</SelectItem>
-          </SelectContent>
-        </Select>
-        <label className="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm cursor-pointer hover:bg-accent">
-          <Upload className="h-4 w-4" />
-          <span className="truncate">{uploading ? "Enviando..." : "Escolher arquivo"}</span>
-          <input
-            type="file"
-            className="hidden"
-            accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx"
-            disabled={uploading}
-            onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
-        <Button onClick={submit} disabled={uploading}>Anexar</Button>
+    <div className="space-y-4">
+      <Skeleton className="h-56 w-full rounded-2xl" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}
       </div>
-      {url.startsWith("storage:") ? (
-        <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-          <span>Arquivo enviado (privado). Clique em “Anexar” para salvar.</span>
-          <button type="button" className="underline" onClick={() => setUrl("")}>Remover</button>
-        </div>
-      ) : (
-        <Input
-          placeholder="Ou cole o link (https://…) de um arquivo"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
+      <Skeleton className="h-12 w-full rounded-2xl" />
+      <div className="grid gap-4 lg:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-48 w-full rounded-2xl" />)}
+      </div>
+    </div>
+  );
+}
+
+function EditBtn({ onClick }: { onClick: () => void }) {
+  return (
+    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onClick}>
+      <Pencil className="mr-1 h-3.5 w-3.5" /> Editar
+    </Button>
+  );
+}
+
+function Row({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div className="flex justify-between gap-2">
+      <dt className="text-neutral-500">{label}</dt>
+      <dd className={cn("text-right font-medium", value ? "text-neutral-900" : "text-neutral-300")}>{value || "—"}</dd>
+    </div>
+  );
+}
+
+function ContactLine({ label, value, href, hrefLabel }: { label: string; value?: string | null; href?: string | null; hrefLabel?: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <dt className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">{label}</dt>
+        <dd className={cn("break-words", value ? "text-neutral-900" : "text-neutral-300")}>{value || "—"}</dd>
+      </div>
+      {value && href && (
+        <a
+          href={href}
+          target={href.startsWith("http") ? "_blank" : undefined}
+          rel="noopener noreferrer"
+          className="mt-3 shrink-0 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+        >
+          {hrefLabel}
+        </a>
       )}
     </div>
   );
 }
 
-function TeacherScheduleTab({ teacherId }: { teacherId: string }) {
-  const listFn = useServerFn(listTeamSchedule);
-  const genFn = useServerFn(generateOccurrences);
-  const qc = useQueryClient();
-
-  const range = useMemo(() => {
-    const from = new Date();
-    from.setHours(0, 0, 0, 0);
-    const to = new Date(from);
-    to.setDate(to.getDate() + 27);
-    const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    return { from: fmt(from), to: fmt(to) };
-  }, []);
-
-  const schedule = useQuery({
-    queryKey: ["teacher-schedule", teacherId, range.from, range.to],
-    queryFn: () => listFn({ data: { from: range.from, to: range.to, teacher_id: teacherId } }),
-  });
-
-  async function regenerate() {
-    try {
-      await genFn({ data: { from: range.from, to: range.to } });
-      await qc.invalidateQueries({ queryKey: ["teacher-schedule", teacherId] });
-      toast.success("Agenda atualizada.");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao regenerar.");
-    }
-  }
-
-  const byDay = useMemo(() => {
-    const map = new Map<string, any[]>();
-    for (const o of (schedule.data ?? []) as any[]) {
-      const k = o.occurrence_date as string;
-      if (!k) continue;
-      if (!map.has(k)) map.set(k, []);
-      map.get(k)!.push(o);
-    }
-    return map;
-  }, [schedule.data]);
-
-  const days = useMemo(() => {
-    const arr: string[] = [];
-    const [y, m, d] = range.from.split("-").map(Number);
-    const start = new Date(y, m - 1, d);
-    for (let i = 0; i < 28; i++) {
-      const dt = new Date(start);
-      dt.setDate(start.getDate() + i);
-      arr.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`);
-    }
-    return arr;
-  }, [range.from]);
-
-  const total = (schedule.data ?? []).length;
-
+function HeroChip({ icon: Icon, children }: { icon?: any; children: React.ReactNode }) {
   return (
-    <Card>
-      <CardContent className="space-y-4 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium">Próximas 4 semanas</p>
-            <p className="text-xs text-muted-foreground">
-              Turmas onde este colaborador é titular ou substituto. {total} ocorrência(s) encontrada(s).
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={regenerate}>
-              <RefreshCw className="mr-1 h-4 w-4" /> Atualizar
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link to="/dojo/app/schedule">Abrir Agenda</Link>
-            </Button>
-          </div>
-        </div>
-
-        {schedule.isLoading ? (
-          <p className="text-sm text-muted-foreground">Carregando…</p>
-        ) : total === 0 ? (
-          <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-            Nenhuma turma agendada para este colaborador nas próximas 4 semanas.
-            <br />
-            Para aparecer aqui, ele(a) precisa ser o professor de uma turma ativa (em Turmas) ou substituto numa aula (em Escalas).
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {days
-              .filter((d) => byDay.get(d)?.length)
-              .map((d) => {
-                const items = byDay.get(d) ?? [];
-                const [yy, mm, dd] = d.split("-").map(Number);
-                const dt = new Date(yy, mm - 1, dd);
-                return (
-                  <div key={d} className="rounded-md border">
-                    <div className="border-b bg-muted/40 px-3 py-2 text-sm font-medium">
-                      {dt.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}
-                    </div>
-                    <div className="divide-y">
-                      {items.map((o: any) => {
-                        const substituted = !!o.substitute_teacher_id;
-                        return (
-                          <div key={o.occurrence_id} className="flex flex-wrap items-center gap-3 p-3">
-                            <div className="h-8 w-1 rounded" style={{ background: o.color || "hsl(var(--primary))" }} />
-                            <div className="min-w-[80px] font-mono text-sm">
-                              {String(o.start_time).slice(0, 5)}–{String(o.end_time).slice(0, 5)}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate font-medium">{o.class_name}</div>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {o.modality}{o.level ? ` · ${o.level}` : ""}{o.space_name ? ` · ${o.space_name}` : ""}
-                              </div>
-                            </div>
-                            {substituted && (
-                              <Badge variant="secondary" className="gap-1">
-                                <CalendarClock className="h-3 w-3" />
-                                {o.substitute_teacher_id === teacherId ? "Dá esta aula como substituto" : "Substituído nesta aula"}
-                              </Badge>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 shadow-xs">
+      {Icon ? <Icon className="h-3 w-3 text-red-600" /> : null}
+      {children}
+    </span>
   );
 }
 
+function StatusPill({ status }: { status: string }) {
+  const tone = STATUS_TONE[status] ?? STATUS_TONE.inactive;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${tone.cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} /> {statusLabel(status)}
+    </span>
+  );
+}

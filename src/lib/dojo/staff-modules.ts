@@ -4,7 +4,7 @@
  * O portal tem navegação PRÓPRIA: cada módulo aponta para uma rota
  * `/dojo/staff/*` (nunca para `/dojo/app/*`, que é exclusivo do dono).
  * A chave (`key`) é a mesma usada nas permissões definidas pelo dono
- * (Usuários do Sistema e ficha do colaborador › Acesso).
+ * (Usuários do Sistema e ficha do colaborador › Acesso ao portal).
  *
  * Cada módulo declara o que a equipe faz com "Consultar" e, quando existe,
  * com "Consultar e registrar". Um módulo sem `write` é só de consulta: um
