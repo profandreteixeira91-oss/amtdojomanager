@@ -10,12 +10,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import {
-  canAccess,
-  resolveStaffPermissions,
-  type AccessLevel,
-  type PermissionMap,
-} from "@/lib/dojo/permissions";
+import { canAccess, type AccessLevel, type PermissionMap } from "@/lib/dojo/permissions";
+import { effectiveStaffPermissions } from "@/lib/dojo/staff-modules";
 import type { Database } from "@/integrations/supabase/types";
 
 export type StaffContext = {
@@ -61,7 +57,8 @@ export async function requireStaff(
     role: row.role,
     full_name: row.full_name,
     email: row.email,
-    permissions: resolveStaffPermissions(row.permissions, row.role),
+    // Mesmo mapa que o dono vê no editor: só módulos do portal, limitados ao que cada um oferece.
+    permissions: effectiveStaffPermissions(row.permissions, row.role),
   };
 }
 
@@ -72,9 +69,11 @@ export function assertStaffCan(
   need: AccessLevel = "read",
 ): void {
   if (!canAccess(staff.permissions, moduleKey, need)) {
+    // "Somente consulta" só quando a pessoa de fato consulta o módulo; sem acesso nenhum, diz isso.
+    const readOnly = need === "write" && canAccess(staff.permissions, moduleKey, "read");
     throw new StaffPermissionError(
-      need === "write"
-        ? "Você tem acesso somente leitura neste módulo. Solicite liberação ao dono do dojo."
+      readOnly
+        ? "Você tem acesso só de consulta neste módulo. Peça ao dono do dojo para liberar o registro."
         : "Você não possui permissão para acessar este recurso.",
     );
   }

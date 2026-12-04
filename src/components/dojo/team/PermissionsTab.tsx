@@ -7,14 +7,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { PermissionMap } from "@/lib/dojo/permissions";
 import {
-  ACCESS_LEVELS,
-  PERMISSION_MODULES,
-  defaultPermissionsForRole,
-  type AccessLevel,
-  type PermissionMap,
-} from "@/lib/dojo/permissions";
+  StaffPermissionsEditor,
+  hasSavedPermissions,
+  initialStaffPermissions,
+  staffPermissionsPayload,
+} from "@/components/dojo/team/StaffPermissionsEditor";
 import {
   updateTeamMemberPermissions,
   setTeamMemberLogin,
@@ -39,28 +38,25 @@ export function PermissionsTab({
   const setLoginFn = useServerFn(setTeamMemberLogin);
   const unlinkFn = useServerFn(unlinkTeamMemberUser);
 
-  const [perms, setPerms] = useState<PermissionMap>(() => {
-    if (initialPermissions && Object.keys(initialPermissions).length > 0) return { ...initialPermissions };
-    return defaultPermissionsForRole(role);
-  });
+  // O que vale hoje no portal (padrão do cargo enquanto nada foi salvo).
+  const [perms, setPerms] = useState<PermissionMap>(() => initialStaffPermissions(initialPermissions, role));
+  const [dirty, setDirty] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // Recarrega do servidor só quando não há edição pendente (não apaga o que o dono está mexendo).
   useEffect(() => {
-    if (initialPermissions && Object.keys(initialPermissions).length > 0) setPerms({ ...initialPermissions });
-  }, [initialPermissions]);
-
-  const setLevel = (key: string, lvl: AccessLevel) => setPerms((p) => ({ ...p, [key]: lvl }));
-  const applyPreset = () => setPerms(defaultPermissionsForRole(role));
-  const setAll = (lvl: AccessLevel) =>
-    setPerms(Object.fromEntries(PERMISSION_MODULES.map((m) => [m.key, lvl])) as PermissionMap);
+    if (!dirty) setPerms(initialStaffPermissions(initialPermissions, role));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPermissions, role]);
 
   const save = async () => {
     setBusy(true);
     try {
-      await saveFn({ data: { id: memberId, permissions: perms } });
-      toast.success("Permissões salvas");
+      await saveFn({ data: { id: memberId, permissions: staffPermissionsPayload(perms) } });
+      setDirty(false);
+      toast.success("Permissões salvas", { description: "Valem na hora no Portal da Equipe." });
       qc.invalidateQueries({ queryKey: ["team-member", memberId] });
       qc.invalidateQueries({ queryKey: ["dojo-my-permissions"] });
     } catch (e: any) {
@@ -175,50 +171,25 @@ export function PermissionsTab({
         </CardContent>
       </Card>
 
-      {/* Grid de permissões */}
+      {/* Permissões do Portal da Equipe */}
       <Card>
         <CardContent className="space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <ShieldCheck className="h-4 w-4" /> Módulos e níveis de acesso
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={applyPreset}>Preset do cargo</Button>
-              <Button variant="outline" size="sm" onClick={() => setAll("read")}>Tudo: leitura</Button>
-              <Button variant="outline" size="sm" onClick={() => setAll("write")}>Tudo: total</Button>
-              <Button variant="outline" size="sm" onClick={() => setAll("none")}>Bloquear tudo</Button>
-            </div>
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck className="h-4 w-4" /> O que esta pessoa acessa no Portal da Equipe
           </div>
-
-          {!(initialPermissions && Object.keys(initialPermissions).length > 0) && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              Permissões ainda não salvas: até você salvar, vale o padrão do cargo (o que aparece abaixo).
-            </div>
-          )}
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-            {PERMISSION_MODULES.map((mod) => {
-              const lvl = perms[mod.key] ?? "none";
-              return (
-                <div key={mod.key} className="flex items-center justify-between gap-3 rounded-md border p-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{mod.label}</div>
-                    <div className="text-[11px] text-muted-foreground truncate">{mod.description}</div>
-                  </div>
-                  <Select value={lvl} onValueChange={(v) => setLevel(mod.key, v as AccessLevel)}>
-                    <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {ACCESS_LEVELS.map((a) => (
-                        <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <Button onClick={save} disabled={busy}>
+          <StaffPermissionsEditor
+            value={perms}
+            onChange={(next) => {
+              setPerms(next);
+              setDirty(true);
+            }}
+            role={role}
+            usingRoleDefault={!hasSavedPermissions(initialPermissions)}
+            disabled={busy}
+          />
+          <div className="flex items-center justify-end gap-3 pt-1">
+            {dirty && <span className="text-xs text-amber-700">Alterações não salvas</span>}
+            <Button onClick={save} disabled={busy || (!dirty && hasSavedPermissions(initialPermissions))}>
               <Save className="mr-2 h-4 w-4" /> Salvar permissões
             </Button>
           </div>

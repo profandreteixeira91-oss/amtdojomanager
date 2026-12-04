@@ -436,7 +436,7 @@ Para corrigir dados, clique em “Editar dados” no topo (ou em “Editar” no
     ],
     resposta: `1. Cadastre a pessoa em [Equipe](/dojo/app/team) com e-mail.
 2. Em [Usuários do Sistema](/dojo/app/system-users), clique no nome dela e em “Criar login”, definindo uma senha (ou, na ficha do colaborador, aba “Acesso”).
-3. Marque os módulos que ela pode ver e clique em “Salvar permissões”. Enquanto você não salvar, vale o padrão do cargo.
+3. Em cada módulo, escolha “Sem acesso”, “Consultar” ou “Consultar e registrar” e clique em “Salvar permissões”. Enquanto você não salvar, vale o padrão do cargo.
 
 Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no botão “Link do Portal da Equipe”, na tela da Equipe. Só quem está com situação **Ativo** entra; em Férias, Afastado, Inativo ou Desligado o acesso fica suspenso.
 Se o e-mail já tiver conta no sistema (por exemplo, no app do aluno), o login é só vinculado e a senha dessa conta não muda: o colaborador entra com a senha que já usa.`,
@@ -453,8 +453,17 @@ Se o e-mail já tiver conta no sistema (por exemplo, no app do aluno), o login �
       "esconder o financeiro do professor",
       "limitar o que a recepção vê",
       "permissão de acesso",
+      "professor só consultar sem editar",
+      "recepção registrar venda",
+      "diferença entre consultar e registrar",
     ],
-    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), clique no nome do colaborador, marque ou desmarque os módulos e clique em “Salvar permissões”. Só os módulos marcados aparecem no menu dele.`,
+    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), clique no nome do colaborador (ou na ficha dele em [Equipe](/dojo/app/team) › aba “Acesso”). Em cada módulo do Portal da Equipe, escolha:
+- **Sem acesso**: o módulo não aparece para ele.
+- **Consultar**: ele só vê (ex.: a ficha dos alunos, as turmas, o histórico de graduações).
+- **Consultar e registrar**: ele também registra. Existe em Frequência (registrar e desfazer presença de hoje), Graduações (registrar faixa ou grau), Avisos (publicar para os alunos) e Vendas (venda paga na hora).
+
+Abaixo de cada módulo aparece o que a pessoa passa a fazer. Clique em “Salvar permissões”: vale na hora, sem ela precisar sair. Os botões “Padrão do cargo”, “Tudo: consultar”, “Tudo liberado” e “Bloquear tudo” ajudam a começar.
+Financeiro, Planos, Equipe, Unidades, AMT Pay e as configurações ficam só com você: a equipe nunca acessa esses módulos.`,
     tela: "/dojo/app/system-users",
     tutorial: "usuarios-permissoes",
     relacionadas: ["acesso-professor", "revogar-acesso"],

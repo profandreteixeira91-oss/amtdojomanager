@@ -38,6 +38,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   responde só com o banco de respostas `src/lib/dojo/assistant/answers.ts`, buscado no navegador por
   `src/lib/dojo/assistant/engine.ts`. Ao mudar uma tela (nome de botão, aba, regra) ou criar um recurso, atualize as
   entradas dela no banco; nunca descreva recurso que não existe.
+- Portal da Equipe (`/dojo/staff/*`): o que cada permissão faz vem de `src/lib/dojo/staff-modules.ts` (fonte única
+  do portal, do editor de permissões do dono e do servidor). Módulo sem `write` é só de consulta. As telas do portal
+  nunca reaproveitam páginas nem funções do painel do dono: a RLS só libera o dono, e essas funções gravariam no nome
+  do colaborador. Leituras e escritas da equipe ficam em `staff-data.functions.ts`, sempre com
+  `requireStaff` + nível exigido + filtro por `owner_id`. Ao criar um recurso no portal, atualize o texto
+  `read`/`write` do módulo.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

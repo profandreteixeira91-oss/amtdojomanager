@@ -20,7 +20,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -38,7 +37,13 @@ import {
   updateTeamMemberPermissions,
   unlinkTeamMemberUser,
 } from "@/lib/dojo/team.functions";
-import { PERMISSION_MODULES, type PermissionMap } from "@/lib/dojo/permissions";
+import type { PermissionMap } from "@/lib/dojo/permissions";
+import {
+  StaffPermissionsEditor,
+  hasSavedPermissions,
+  initialStaffPermissions,
+  staffPermissionsPayload,
+} from "@/components/dojo/team/StaffPermissionsEditor";
 import { useDojoPermissions } from "@/components/dojo/DojoPermissionsProvider";
 
 export const Route = createFileRoute("/dojo/app/system-users")({
@@ -114,7 +119,7 @@ function SystemUsersPage() {
             </div>
             <h1 className="mt-1 truncate text-[22px] font-bold leading-tight tracking-tight text-neutral-950 sm:text-2xl md:text-[28px]">Logins e permissões da equipe</h1>
             <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-              Crie logins de acesso ao painel para cada colaborador e escolha quais módulos ficarão visíveis para ele.
+              Crie o login de cada colaborador para o Portal da Equipe e escolha o que ele pode consultar e registrar.
             </p>
           </div>
         </div>
@@ -149,25 +154,14 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
   const [expanded, setExpanded] = useState(false);
 
 
-  const initialPerms: PermissionMap = useMemo(() => {
-    const p = (member.permissions ?? {}) as PermissionMap;
-    return { ...p };
-  }, [member.permissions]);
+  // O que vale hoje no Portal da Equipe (padrão do cargo enquanto nada foi salvo).
+  const initialPerms: PermissionMap = useMemo(
+    () => initialStaffPermissions(member.permissions as PermissionMap | null, member.role),
+    [member.permissions, member.role],
+  );
   const [perms, setPerms] = useState<PermissionMap>(initialPerms);
   const [dirty, setDirty] = useState(false);
-
-  const toggle = (key: string, checked: boolean) => {
-    setPerms((prev) => ({ ...prev, [key]: checked ? "write" : "none" }));
-    setDirty(true);
-  };
-  const setAll = (checked: boolean) => {
-    setPerms(
-      Object.fromEntries(
-        PERMISSION_MODULES.map((m) => [m.key, checked ? "write" : "none"]),
-      ) as PermissionMap,
-    );
-    setDirty(true);
-  };
+  const saved = hasSavedPermissions(member.permissions as PermissionMap | null);
 
   const hasLogin = !!member.user_id;
   const emailMissing = !member.email;
@@ -207,7 +201,7 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
   const savePerms = async () => {
     setBusy(true);
     try {
-      await savePermsFn({ data: { id: member.id, permissions: perms } });
+      await savePermsFn({ data: { id: member.id, permissions: staffPermissionsPayload(perms) } });
       toast.success("Permissões atualizadas");
       setDirty(false);
       qc.invalidateQueries({ queryKey: ["dojo", "team", "system-users"] });
@@ -298,55 +292,25 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
             <Separator className="bg-red-500/15" />
 
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-neutral-950">
-                  <ShieldCheck className="h-4 w-4 text-red-600" />
-                  Módulos visíveis para {member.full_name?.split(" ")[0] ?? "o usuário"}
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" className="border-[color:var(--dojo-border)] bg-transparent text-neutral-800 hover:bg-neutral-50 hover:text-neutral-950" onClick={() => setAll(true)}>
-                    Marcar todos
-                  </Button>
-                  <Button size="sm" variant="outline" className="border-[color:var(--dojo-border)] bg-transparent text-neutral-800 hover:bg-neutral-50 hover:text-neutral-950" onClick={() => setAll(false)}>
-                    Desmarcar todos
-                  </Button>
-                </div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-neutral-950">
+                <ShieldCheck className="h-4 w-4 text-red-600" />
+                O que {member.full_name?.split(" ")[0] ?? "o colaborador"} acessa no Portal da Equipe
               </div>
-              <p className="text-xs text-neutral-500">
-                Só os módulos marcados aparecerão na barra lateral quando este colaborador
-                entrar no sistema.
-              </p>
-              <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
-                {PERMISSION_MODULES.map((mod) => {
-                  const checked = (perms[mod.key] ?? "none") !== "none";
-                  const id = `${member.id}-${mod.key}`;
-                  return (
-                    <label
-                      key={mod.key}
-                      htmlFor={id}
-                      className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 transition-colors ${
-                        checked
-                          ? "border-red-500/40 bg-red-500/10"
-                          : "border-[color:var(--dojo-border)] bg-white hover:bg-neutral-50"
-                      }`}
-                    >
-                      <Checkbox
-                        id={id}
-                        checked={checked}
-                        onCheckedChange={(v) => toggle(mod.key, v === true)}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium leading-tight text-neutral-950">{mod.label}</div>
-                        <div className="text-[11px] text-neutral-500">{mod.description}</div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-              <div className="flex justify-end pt-1">
+              <StaffPermissionsEditor
+                value={perms}
+                onChange={(next) => {
+                  setPerms(next);
+                  setDirty(true);
+                }}
+                role={member.role}
+                usingRoleDefault={!saved}
+                disabled={busy}
+              />
+              <div className="flex items-center justify-end gap-3 pt-1">
+                {dirty && <span className="text-xs text-amber-700">Alterações não salvas</span>}
                 <Button
                   size="sm"
-                  disabled={!dirty || busy}
+                  disabled={(!dirty && saved) || busy}
                   onClick={savePerms}
                   className="bg-gradient-to-br from-red-600 to-red-800 text-white shadow-xs hover:from-red-500 hover:to-red-700 disabled:opacity-50"
                 >

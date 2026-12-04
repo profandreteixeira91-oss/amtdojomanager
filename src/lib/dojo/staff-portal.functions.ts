@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { resolveStaffPermissions } from "@/lib/dojo/permissions";
+import { effectiveStaffPermissions } from "@/lib/dojo/staff-modules";
 import type { Database } from "@/integrations/supabase/types";
 
 /**
@@ -79,7 +79,7 @@ export const getStaffSession = createServerFn({ method: "GET" })
         }
       | null;
     if (!row) return null;
-    const permissions = resolveStaffPermissions(row.permissions, row.role);
+    const permissions = effectiveStaffPermissions(row.permissions, row.role) as StaffSession["permissions"];
 
     const { data: brandRows } = await context.supabase.rpc("get_dojo_staff_portal", {
       _dojo: row.owner_id,

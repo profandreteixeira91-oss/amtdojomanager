@@ -334,15 +334,15 @@ const BASE_TRACKS: TutorialTrack[] = [
       {
         title: "Criar login",
         text: "Clique em “Criar login” e defina uma senha para ele.",
-        hint: "Ele entra no painel com o e-mail cadastrado e essa senha.",
+        hint: "Ele entra no Portal da Equipe com o e-mail cadastrado e essa senha.",
         target: "text:Criar login",
         action: "click",
         seconds: 30,
       },
       {
         title: "Permissões",
-        text: "Marque os módulos que ele pode ver.",
-        hint: "Ex.: professor vê Alunos e Check-in, mas não o Financeiro.",
+        text: "Em cada módulo, escolha Sem acesso, Consultar ou Consultar e registrar.",
+        hint: "Ex.: professor consulta Alunos e registra presença na Frequência. Financeiro fica só com você.",
         seconds: 30,
       },
       {
