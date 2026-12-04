@@ -7,11 +7,10 @@ import {
 } from "@/lib/dojo/dojo.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -20,8 +19,8 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
-import { Search, CheckCircle2, Trash2, Eye, AlertCircle, CalendarIcon } from "lucide-react";
-import { brl, brDate, daysBetween, isoDate, useInvoices, type InvoiceRow } from "./shared";
+import { CheckCircle2, Trash2, Eye, CalendarIcon } from "lucide-react";
+import { brl, brDate, useInvoices, type InvoiceRow } from "./shared";
 import { todayISO, diffDaysISO } from "@/lib/dates";
 import { EntryDrawer } from "./EntryDrawer";
 import { inFinanceMonth, useFinanceMonth } from "./month";
@@ -30,6 +29,7 @@ import { ShareInvoiceMenu } from "./ShareInvoice";
 import { EditPaymentButton } from "./EditPaymentButton";
 import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
 import { invoiceKindLabel, isTuitionInvoice } from "@/lib/dojo/invoice-kind";
+import { ReceivableSearchCard, ReceivableTabsList, countByStatus, matchesStatusFilter, receivableStatusKey } from "./ReceivableFilters";
 
 const STATUS_LABEL: Record<string, string> = {
   paid: "Pago",
@@ -39,22 +39,7 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelado",
 };
 
-const DUE_SOON_DAYS = 5;
-
-function daysUntilDue(dueDate: string) {
-  const today = new Date(isoDate());
-  const due = new Date(dueDate);
-  return Math.ceil((due.getTime() - today.getTime()) / 86_400_000);
-}
-
-function effectiveKey(r: InvoiceRow): "paid" | "overdue" | "due_soon" | "pending" | "cancelled" {
-  if (r.status === "paid") return "paid";
-  if (r.status === "cancelled") return "cancelled";
-  const d = daysUntilDue(r.due_date);
-  if (d < 0) return "overdue";
-  if (d <= DUE_SOON_DAYS) return "due_soon";
-  return "pending";
-}
+const effectiveKey = (r: InvoiceRow) => receivableStatusKey(r);
 
 function statusClasses(key: string) {
   switch (key) {
@@ -111,9 +96,7 @@ export function FinanceReceivables({ scope = "other" }: { scope?: "other" | "all
   const items = useMemo(() => {
     // Mês: pago conta no mês do pagamento; em aberto, no do vencimento.
     let rows = scoped.filter((r) => inFinanceMonth(entryMonth(r), month));
-    if (status === "overdue") rows = rows.filter((r) => effectiveKey(r) === "overdue");
-    else if (status === "pending") rows = rows.filter((r) => ["pending", "due_soon"].includes(effectiveKey(r)));
-    else if (status !== "all") rows = rows.filter((r) => r.status === status);
+    rows = rows.filter((r) => matchesStatusFilter(r, status));
     const t = q.trim().toLowerCase();
     if (!t) return rows;
     return rows.filter(
@@ -188,55 +171,10 @@ export function FinanceReceivables({ scope = "other" }: { scope?: "other" | "all
           Taxas de graduação, vendas e demais cobranças. As mensalidades ficam na aba <strong>Mensalidades</strong>.
         </p>
       )}
-      <Card className="p-3 border border-[color:var(--dojo-border)]">
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por aluno, descrição ou valor…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className="pl-8 h-9"
-            />
-          </div>
-          <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-[180px] h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os status</SelectItem>
-              <SelectItem value="pending">A vencer</SelectItem>
-              <SelectItem value="paid">Pagas</SelectItem>
-              <SelectItem value="overdue">Vencidas</SelectItem>
-              <SelectItem value="cancelled">Canceladas</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </Card>
+      <ReceivableSearchCard q={q} onQ={setQ} status={status} onStatus={setStatus} />
 
       <Tabs defaultValue="all">
-        <div className="-mx-1 overflow-x-auto">
-          <TabsList className="w-max min-w-full flex-nowrap">
-            <TabsTrigger value="all" className="whitespace-nowrap">Todas · {items.length}</TabsTrigger>
-            <TabsTrigger value="pending" className="whitespace-nowrap">
-              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />
-              A vencer · {pending.length}
-            </TabsTrigger>
-            <TabsTrigger value="due_soon" className="whitespace-nowrap">
-              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" />
-              Próxima ao vencimento · {dueSoon.length}
-            </TabsTrigger>
-            <TabsTrigger value="overdue" className="whitespace-nowrap">
-              <AlertCircle className="h-3 w-3 mr-1 text-red-600" />
-              Vencidas · {overdue.length}
-            </TabsTrigger>
-            <TabsTrigger value="paid" className="whitespace-nowrap">
-              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" />
-              Pagas · {paid.length}
-            </TabsTrigger>
-            <TabsTrigger value="cancelled" className="whitespace-nowrap">Canceladas · {cancelled.length}</TabsTrigger>
-          </TabsList>
-        </div>
+        <ReceivableTabsList counts={countByStatus(items)} />
 
         <TabsContent value="all">
           <InvoiceList rows={items} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />

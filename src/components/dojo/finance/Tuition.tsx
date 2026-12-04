@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { markDojoInvoicePaid, deleteDojoInvoice } from "@/lib/dojo/dojo.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -15,7 +14,9 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
-import { Search, Info, CalendarIcon, CheckCircle2, CalendarClock } from "lucide-react";
+import { CalendarIcon, CheckCircle2, CalendarClock } from "lucide-react";
+import { Tabs } from "@/components/ui/tabs";
+import { ReceivableSearchCard, ReceivableTabsList, countByStatus, matchesStatusFilter, receivableStatusKey } from "./ReceivableFilters";
 import { useQuery } from "@tanstack/react-query";
 import { listDojoPlans } from "@/lib/dojo/dojo.functions";
 import { useInvoices, type InvoiceRow } from "./shared";
@@ -29,6 +30,8 @@ const brl = (n: number | null | undefined) =>
 
 export function FinanceTuition() {
   const [q, setQ] = useState("");
+  const [status, setStatus] = useState("all");
+  const [tab, setTab] = useState("all");
   const [payTarget, setPayTarget] = useState<TuitionInvoice | null>(null);
   const [payDate, setPayDate] = useState<Date>(new Date());
   const [payMethod, setPayMethod] = useState<string>("cash");
@@ -51,16 +54,32 @@ export function FinanceTuition() {
     qc.invalidateQueries({ queryKey: ["dojo-student"] });
   };
 
-  const { month } = useFinanceMonth();
+  const { month, setMonth } = useFinanceMonth();
   // Só mensalidades (taxa de graduação, venda e filial ficam em Contas a receber).
+  const tuition = useMemo(
+    () => ((invs.data ?? []) as InvoiceRow[]).filter((r) => isTuitionInvoice(r)) as unknown as TuitionInvoice[],
+    [invs.data],
+  );
   // Mensalidade é do mês em que vence (competência), paga ou não.
-  const rows = ((invs.data ?? []) as InvoiceRow[])
-    .filter((r) => isTuitionInvoice(r))
-    .filter((r) => month === "all" || String(r.due_date).startsWith(month)) as unknown as TuitionInvoice[];
+  const rows = tuition.filter((r) => month === "all" || String(r.due_date).startsWith(month));
+  // Vencidas de meses anteriores ao escolhido: não somem de vista (igual a Contas a receber).
+  const olderOverdue = useMemo(() => {
+    if (month === "all") return { count: 0, total: 0 };
+    const list = tuition.filter((r) => receivableStatusKey(r) === "overdue" && String(r.due_date).slice(0, 7) < month);
+    return { count: list.length, total: list.reduce((s, r) => s + Number(r.amount || 0), 0) };
+  }, [tuition, month]);
   const term = q.trim().toLowerCase();
-  const filtered = term
-    ? rows.filter((r) => (r.student?.full_name ?? "").toLowerCase().includes(term))
-    : rows;
+  const searched = rows
+    .filter((r) => matchesStatusFilter(r, status))
+    .filter(
+      (r) =>
+        !term ||
+        (r.student?.full_name ?? "").toLowerCase().includes(term) ||
+        (r.description ?? "").toLowerCase().includes(term) ||
+        String(r.amount).includes(term),
+    );
+  const counts = countByStatus(searched);
+  const filtered = tab === "all" ? searched : searched.filter((r) => receivableStatusKey(r) === tab);
 
   const openPay = (id: string) => {
     const row = rows.find((r) => r.id === id) ?? null;
@@ -92,31 +111,49 @@ export function FinanceTuition() {
   };
 
   return (
-    <div className="space-y-3">
-      <Card className="p-3 border border-[color:var(--dojo-border)]">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Info className="h-3.5 w-3.5 text-primary shrink-0" />
+    <div className="space-y-4">
+      {olderOverdue.count > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           <span>
-            As mensalidades são geradas automaticamente conforme a periodicidade do plano. Aqui você apenas confirma o
-            recebimento.
+            <strong>{olderOverdue.count}</strong> mensalidade(s) vencida(s) de meses anteriores · {brl(olderOverdue.total)}
           </span>
-        </div>
-      </Card>
-
-
-
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input placeholder="Buscar aluno…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8 h-9" />
-        </div>
-        {anyPrepay && (
-          <Button size="sm" className="h-9 shrink-0" onClick={() => setPrepayOpen(true)}>
-            <CalendarClock className="mr-1.5 h-4 w-4" />
-            Antecipar Mensalidade
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 border-red-300 bg-white text-xs text-red-800 hover:bg-red-100"
+            onClick={() => {
+              setMonth("all");
+              setStatus("overdue");
+              setTab("all");
+            }}
+          >
+            Ver todas
           </Button>
-        )}
-      </div>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Geradas automaticamente conforme o ciclo do plano de cada aluno; aqui você confirma o recebimento. Taxas, vendas e
+        demais cobranças ficam em <strong>Contas a receber</strong>.
+      </p>
+
+      <ReceivableSearchCard
+        q={q}
+        onQ={setQ}
+        status={status}
+        onStatus={setStatus}
+        actions={
+          anyPrepay ? (
+            <Button size="sm" className="h-9 shrink-0" onClick={() => setPrepayOpen(true)}>
+              <CalendarClock className="mr-1.5 h-4 w-4" />
+              Antecipar mensalidade
+            </Button>
+          ) : null
+        }
+      />
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <ReceivableTabsList counts={counts} />
+      </Tabs>
 
       <PrepayDialog open={prepayOpen} onOpenChange={setPrepayOpen} onDone={refresh} />
 
