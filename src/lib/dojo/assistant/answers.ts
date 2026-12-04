@@ -1075,13 +1075,14 @@ A venda entra em Financeiro › Contas a receber. Mensalidades continuam vindo d
       "taxa de matrícula",
       "plano kids",
     ],
-    resposta: `1. Em [Planos](/dojo/app/plans), clique em “Novo Plano”.
-2. Nome, valor mensal e frequência (mensal, trimestral…); taxa de matrícula é opcional.
-3. Em “Formas de Pagamento Aceitas”, ative pelo menos uma (sem nenhuma o plano não é salvo).
-4. Se quiser, ajuste as regras (bloqueio por atraso, antecedência da cobrança).
-5. Clique em “Salvar”.
+    resposta: `1. Em [Planos](/dojo/app/plans), clique em “Novo plano”.
+2. Dê um nome, escolha o ciclo (mensal, trimestral, anual…) e informe o valor. Nos ciclos maiores que um mês, o valor é o total do ciclo e dá para dividir em cobranças (ex.: anual em 12 de R$ 150). Taxa de matrícula é opcional; valor 0 é plano de bolsista, sem cobrança.
+3. Confira o quadro “Como o aluno é cobrado”.
+4. Em “Formas de pagamento aceitas”, deixe ativa pelo menos uma.
+5. Se quiser, ajuste “Atraso e bloqueio” (suspender check-in, bloquear o app, pagamento antecipado).
+6. Clique em “Salvar”.
 
-O dia de vencimento é escolhido em cada aluno, na matrícula.`,
+O dia de vencimento é escolhido em cada aluno, na matrícula. A ordem da lista (setas ao passar o mouse) é a ordem em que os planos aparecem na matrícula.`,
     tela: "/dojo/app/plans",
     tutorial: "criar-planos",
     relacionadas: ["pix-sem-amtpay", "matricular-plano"],
@@ -1096,7 +1097,7 @@ O dia de vencimento é escolhido em cada aluno, na matrícula.`,
       "receber na minha conta direto",
       "link de pagamento próprio",
     ],
-    resposta: `Sim. No plano ([Planos](/dojo/app/plans)), em “Formas de Pagamento Aceitas”, use a **Cobrança Nativa**: informe a chave Pix (tipo, chave e titular) e/ou um link fixo de pagamento, e as instruções para o aluno. Nesse caso a baixa é manual: veja “Como marco uma mensalidade como paga?”.`,
+    resposta: `Sim. Em [Planos](/dojo/app/plans), abra a aba **“PIX e link de pagamento”**: ligue a chave PIX (tipo, chave e titular) e/ou um link fixo de pagamento, escreva as instruções para o aluno e clique em “Salvar”. Vale para todas as cobranças da academia. Nesse caso a baixa é manual: veja “Como marco uma mensalidade como paga?”.`,
     tela: "/dojo/app/plans",
     relacionadas: ["dar-baixa", "amt-pay"],
   },
@@ -1147,7 +1148,7 @@ Pagamentos pelo AMT Pay dão baixa sozinhos.`,
       "bloqueio por inadimplência",
       "aluno devendo não fazer check-in",
     ],
-    resposta: `Sim, pelas regras do plano: em [Planos](/dojo/app/plans), abra o plano e ajuste o **bloqueio por atraso** em “Regras do Plano”. Depois clique em “Salvar”.`,
+    resposta: `Sim, por plano: em [Planos](/dojo/app/plans), abra o plano e, em **“Atraso e bloqueio”**, ligue “Suspender o check-in de quem está atrasado” e/ou “Bloquear o app do aluno”, informando a partir de quantos dias de atraso. Depois clique em “Salvar”.`,
     tela: "/dojo/app/plans",
     relacionadas: ["inadimplencia", "criar-plano"],
   },

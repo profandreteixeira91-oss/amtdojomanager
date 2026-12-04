@@ -26,6 +26,9 @@ type QueryClient = { from: (table: string) => any };
 const NO_BLOCK: FinancialBlock = { daysLate: 0, checkinBlocked: false, loginBlocked: false };
 
 function normDays(value: unknown): number | null {
+  // Vazio = regra desligada. Sem esta checagem, Number(null) virava 0 e um plano com
+  // "bloquear o app" desligado bloqueava qualquer aluno com 1 dia de atraso.
+  if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.floor(n);

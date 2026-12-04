@@ -83,6 +83,11 @@ export const saveNativeBillingConfig = createServerFn({ method: "POST" })
       // Guarda a chave já sem máscara: é o formato aceito no BR Code.
       parsed.pix_key = normalizePixKey(parsed.pix_key, parsed.pix_key_type);
     }
+    if (parsed.payment_link_enabled) {
+      parsed.payment_link_url = parsed.payment_link_url.trim();
+      if (!/^https:\/\/\S+$/i.test(parsed.payment_link_url))
+        throw new Error("Informe o endereço completo do link de pagamento, começando com https://");
+    }
     return parsed;
   })
   .handler(async ({ data, context }) => {

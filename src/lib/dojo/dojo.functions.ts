@@ -781,6 +781,9 @@ export const deleteDojoGraduation = createServerFn({ method: "POST" })
 
 
 // ============ PLANS ============
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/** Planos da academia, com a contagem de matrículas em andamento de cada um (`students_count`). */
 export const listDojoPlans = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -792,23 +795,36 @@ export const listDojoPlans = createServerFn({ method: "GET" })
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const counts = new Map<string, number>();
+    const ids = (data ?? []).map((p: any) => p.id);
+    if (ids.length) {
+      const { data: enr } = await context.supabase
+        .from("dojo_enrollments")
+        .select("plan_id")
+        .in("plan_id", ids)
+        .in("status", ["active", "overdue", "paused", "trial", "pending"])
+        .is("cancelled_at", null)
+        .limit(20000);
+      for (const e of (enr ?? []) as any[]) counts.set(e.plan_id, (counts.get(e.plan_id) ?? 0) + 1);
+    }
+    return (data ?? []).map((p: any) => ({ ...p, students_count: counts.get(p.id) ?? 0 }));
   });
 
 
 export const saveDojoPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido").optional(),
-    name: z.string().min(1).max(120),
+    id: z.string().regex(UUID_RE, "UUID inválido").optional(),
+    name: z.string().trim().min(1, "Informe o nome do plano").max(120),
     description: z.string().max(500).optional().nullable(),
-    amount: z.number().positive(),
-    enrollment_fee: z.number().min(0).optional(),
+    // 0 = plano gratuito (bolsista): o gerador de mensalidades não cobra nada.
+    amount: z.number().min(0, "Valor inválido").max(1_000_000, "Valor alto demais"),
+    enrollment_fee: z.number().min(0).max(1_000_000).optional(),
     duration_days: z.number().int().min(1).max(3650).optional(),
     frequency: z.enum(["monthly","bimonthly","quarterly","quadrimestral","semiannual","annual","custom"]).optional(),
     custom_months: z.number().int().min(1).max(60).optional().nullable(),
     installments: z.number().int().min(1).max(60).optional(),
-    unit_id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido").optional().nullable(),
+    unit_id: z.string().regex(UUID_RE, "UUID inválido").optional().nullable(),
     active: z.boolean().optional(),
     sort_order: z.number().int().optional(),
     payment_methods: z.array(z.object({
@@ -821,8 +837,14 @@ export const saveDojoPlan = createServerFn({ method: "POST" })
   }).parse(i))
   .handler(async ({ data, context }) => {
     const { id, ...rest } = data;
+    // Parcelas: no máximo uma por mês do ciclo (o gerador também limita).
+    const cycle = rest.frequency === "custom"
+      ? Math.max(1, rest.custom_months ?? 1)
+      : ({ monthly: 1, bimonthly: 2, quarterly: 3, quadrimestral: 4, semiannual: 6, annual: 12 } as Record<string, number>)[rest.frequency ?? "monthly"] ?? 1;
+    if (rest.installments != null) rest.installments = Math.min(rest.installments, cycle);
     if (id) {
-      const { error } = await context.supabase.from("dojo_plans").update(rest as any).eq("id", id);
+      const planOwner = await resolveDojoOwnerId(context);
+      const { error } = await context.supabase.from("dojo_plans").update(rest as any).eq("id", id).eq("owner_id", planOwner);
       if (error) throw new Error(error.message);
       return { id };
     }
@@ -835,12 +857,43 @@ export const saveDojoPlan = createServerFn({ method: "POST" })
     return { id: row.id };
   });
 
+/**
+ * Exclui um plano sem matrículas. Matrículas (mesmo encerradas) apontam para o plano e
+ * guardam o histórico de cobrança; nesse caso o caminho é desativar o plano.
+ */
 export const deleteDojoPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido") }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.string().regex(UUID_RE, "UUID inválido") }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("dojo_plans").delete().eq("id", data.id);
+    const planOwner = await resolveDojoOwnerId(context);
+    const { count } = await context.supabase
+      .from("dojo_enrollments")
+      .select("id", { count: "exact", head: true })
+      .eq("plan_id", data.id);
+    if ((count ?? 0) > 0) {
+      throw new Error(
+        `Este plano tem ${count} matrícula(s), contando as encerradas, e por isso não pode ser excluído. Desative o plano: ele some das novas matrículas e os alunos atuais continuam sendo cobrados.`,
+      );
+    }
+    const { error } = await context.supabase.from("dojo_plans").delete().eq("id", data.id).eq("owner_id", planOwner);
     if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Salva a ordem dos planos (a mesma da matrícula e da página pública de matrícula). */
+export const reorderDojoPlans = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: unknown) => z.object({ ids: z.array(z.string().regex(UUID_RE)).min(1).max(200) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const planOwner = await resolveDojoOwnerId(context);
+    for (let i = 0; i < data.ids.length; i++) {
+      const { error } = await context.supabase
+        .from("dojo_plans")
+        .update({ sort_order: (i + 1) * 10 } as any)
+        .eq("id", data.ids[i])
+        .eq("owner_id", planOwner);
+      if (error) throw new Error(error.message);
+    }
     return { ok: true };
   });
 
