@@ -2,7 +2,7 @@ import { formatDegree, degreeSuffix, degreeUnit, formatBeltName, formatBeltFull 
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   listDojoStudents, listDojoBelts, addBulkGraduation,
   listCertificateTemplates, issueCertificate,
@@ -23,11 +23,13 @@ import { CheckCircle2, Award, Eye, Printer, GraduationCap, Users, ScrollText, Se
 import { todayISO } from "@/lib/dates";
 import { currentBeltEntries, rankedBelts, beltLabel, beltEntryKey } from "@/lib/dojo/current-belts";
 import { DojoPageHero } from "@/components/dojo/DojoPageHero";
+import { ScrollList, StickyActions } from "@/components/dojo/ScrollPanel";
+import { listClasses } from "@/lib/dojo/schedule.functions";
 import { modalityLabel, normalizeModality } from "@/lib/dojo/modalities";
 import { CurrencyInput, currencyText } from "@/components/ui/currency-input";
 import { planGraduations, listGraduationPlans } from "@/lib/dojo/graduation-plans.functions";
 import { GraduationHistory, PlannedGraduations, type GraduationForCertificate } from "@/components/dojo/graduations/GraduationLists";
-import { ClipboardList, History } from "lucide-react";
+import { ClipboardList, History, SlidersHorizontal, ChevronDown, X } from "lucide-react";
 
 /** Situações que não aparecem para escolher numa nova graduação. */
 const HIDDEN_FROM_GRADUATION = new Set(["inactive", "frozen", "cancelled"]);
@@ -75,6 +77,20 @@ function NewGraduationPage() {
   });
   const progressFn = useServerFn(listGraduationProgress);
   const progress = useQuery({ queryKey: ["dojo-grad-progress"], queryFn: () => progressFn() });
+  const classesFn = useServerFn(listClasses);
+  const classesQ = useQuery({ queryKey: ["dojo-classes-grad-filter"], queryFn: () => classesFn() });
+  /** Turmas ativas (para o filtro) e, para cada turma, os alunos dela. */
+  const classOptions = useMemo(() => {
+    return ((classesQ.data ?? []) as any[])
+      .filter((c) => c.status !== "inactive" && c.status !== "archived")
+      .map((c) => ({
+        id: String(c.id),
+        name: String(c.name ?? "Turma"),
+        students: new Set<string>(((c.students ?? []) as any[]).map((x) => String(x.student_id))),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }, [classesQ.data]);
+
   const progressById = useMemo(() => {
     const m = new Map<string, any>();
     for (const p of (progress.data ?? []) as any[]) m.set(p.student_id, p);
@@ -97,6 +113,12 @@ function NewGraduationPage() {
   // Filtros da lista de seleção
   const [filterModality, setFilterModality] = useState<string>("all");
   const [filterBeltId, setFilterBeltId] = useState<string>("all");
+  const [filterClassId, setFilterClassId] = useState<string>("all");
+  const [onlyEligible, setOnlyEligible] = useState(false);
+  const [onlySelected, setOnlySelected] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showCriteriaHelp, setShowCriteriaHelp] = useState(false);
+  const stepTopRef = useRef<HTMLDivElement>(null);
 
   // Preços por faixa (edição local)
   const [showPricing, setShowPricing] = useState(false);
@@ -201,10 +223,24 @@ function NewGraduationPage() {
   );
   const hiddenStudentsCount = (students.data ?? []).length - graduatableStudents.length;
 
+  /** Cumpre o critério: tem meta de aulas e/ou meses e todas as metas definidas foram atingidas. */
+  const meetsCriteria = (studentId: string) => {
+    const p = progressById.get(studentId);
+    if (!p || (p.criteria_mode !== "classes" && p.criteria_mode !== "time")) return false;
+    if (p.min_classes == null && p.min_months == null) return false;
+    if (p.min_classes != null && p.attendance_since < p.min_classes) return false;
+    if (p.min_months != null && p.months_since < p.min_months) return false;
+    return true;
+  };
+
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const cls = filterClassId === "all" ? null : classOptions.find((c) => c.id === filterClassId) ?? null;
     return graduatableStudents.filter((s: any) => {
       if (q && !s.full_name.toLowerCase().includes(q)) return false;
+      if (cls && !cls.students.has(s.id)) return false;
+      if (onlySelected && !selectedStudents.has(s.id)) return false;
+      if (onlyEligible && !meetsCriteria(s.id)) return false;
       // Contrato único: nunca acessar `belt.x` direto — entradas de modalidade
       // sem graduação chegam com `belt: null`.
       const beltsOfStudent = currentBeltEntries(s);
@@ -220,7 +256,22 @@ function NewGraduationPage() {
       }
       return true;
     });
-  }, [graduatableStudents, search, filterModality, filterBeltId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graduatableStudents, search, filterModality, filterBeltId, filterClassId, classOptions, onlySelected, onlyEligible, selectedStudents, progressById]);
+  const activeFilterCount =
+    (filterModality !== "all" ? 1 : 0) + (filterBeltId !== "all" ? 1 : 0) + (filterClassId !== "all" ? 1 : 0) +
+    (onlyEligible ? 1 : 0) + (onlySelected ? 1 : 0);
+  const clearFilters = () => {
+    setFilterModality("all"); setFilterBeltId("all"); setFilterClassId("all"); setOnlyEligible(false); setOnlySelected(false);
+  };
+  // Ao trocar de etapa, leva o topo da etapa para a tela (antes era preciso rolar de volta).
+  useEffect(() => {
+    if (view !== "nova") return;
+    const el = stepTopRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [step, view]);
 
   // Faixas disponíveis para o filtro (respeita a modalidade escolhida no filtro)
   const filterBeltOptions = useMemo(() => {
@@ -709,7 +760,7 @@ function NewGraduationPage() {
       />
 
       {/* ============ ABAS ============ */}
-      <div role="tablist" aria-label="Graduações" className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Graduações" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
         {([
           { id: "nova", label: "Nova graduação", icon: GraduationCap },
           { id: "previstas", label: `Aguardando confirmação${pendingCount ? ` (${pendingCount})` : ""}`, icon: ClipboardList },
@@ -724,7 +775,7 @@ function NewGraduationPage() {
               role="tab"
               aria-selected={on}
               onClick={() => setView(t.id)}
-              className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+              className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors ${
                 on ? "border-red-600 bg-red-600 text-white shadow-sm" : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
               }`}
             >
@@ -740,8 +791,9 @@ function NewGraduationPage() {
 
       {view === "nova" && (<>
       {/* ============ STEPPER ============ */}
-      <nav aria-label="Etapas" className="rounded-2xl border border-neutral-200 bg-white p-3 md:p-4">
-        <ol className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+      <div ref={stepTopRef} className="scroll-mt-20" />
+      <nav aria-label="Etapas" className="rounded-2xl border border-neutral-200 bg-white p-2 md:p-4">
+        <ol className="grid grid-cols-4 gap-1.5 md:gap-3">
           {(["select", "grad", "payment", "cert"] as Step[]).map((s, i) => {
             const meta = stepMeta[s];
             const Icon = meta.icon;
@@ -751,7 +803,8 @@ function NewGraduationPage() {
             return (
               <li key={s} className="relative">
                 <div
-                  className={`flex items-start gap-3 rounded-xl border p-3 transition-all md:p-4 ${
+                  aria-current={active ? "step" : undefined}
+                  className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-center transition-all md:flex-row md:items-start md:gap-3 md:p-4 md:text-left ${
                     active
                       ? "border-red-300 bg-red-50 shadow-xs"
                       : done
@@ -760,7 +813,7 @@ function NewGraduationPage() {
                   }`}
                 >
                   <div
-                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-bold ring-1 transition-colors ${
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ring-1 transition-colors md:h-9 md:w-9 ${
                       active
                         ? "dojo-hero-icon text-white ring-red-200"
                         : done
@@ -770,12 +823,12 @@ function NewGraduationPage() {
                   >
                     {done ? <CheckCircle2 className="h-5 w-5" /> : <Icon className="h-4 w-4" />}
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500">
+                  <div className="min-w-0 max-w-full">
+                    <div className="hidden text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500 md:block">
                       Etapa {i + 1}
                     </div>
                     <div
-                      className={`truncate text-sm font-semibold ${
+                      className={`truncate text-[11px] font-semibold md:text-sm ${
                         active ? "text-red-700" : done ? "text-emerald-700" : "text-neutral-800"
                       }`}
                     >
@@ -793,36 +846,269 @@ function NewGraduationPage() {
       </nav>
 
 
-      {/* ============ INFO — CRITÉRIOS ============ */}
+      {/* ============ STEP 1: SELECIONAR ALUNOS ============ */}
       {step === "select" && (
-        <div className="relative overflow-hidden rounded-2xl border border-[color:var(--dojo-border)] bg-white p-5 text-neutral-950 shadow-xs">
-          <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-red-500/15 blur-3xl" />
-          <div className="relative flex gap-4">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-400 via-red-500 to-red-700 text-white ring-1 ring-neutral-200 shadow-xs">
-              <Info className="h-5 w-5" />
+        <Card className="overflow-clip shadow-sm">
+          <CardHeader className="border-b bg-muted/30 p-4 md:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Users className="h-4 w-4 text-primary" />
+                  Selecionar alunos
+                </CardTitle>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Marque quem participa desta cerimônia. A lista rola sozinha; filtros e botões ficam à vista.{" "}
+                  <button type="button" onClick={() => setShowCriteriaHelp((v) => !v)} className="font-medium text-primary underline-offset-2 hover:underline">
+                    {showCriteriaHelp ? "Ocultar ajuda" : "Como ler os critérios?"}
+                  </button>
+                </p>
+              </div>
+              <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {selectedStudents.size}
+                <span className="hidden sm:inline"> selecionado{selectedStudents.size === 1 ? "" : "s"}</span>
+              </span>
             </div>
-            <div className="min-w-0 space-y-2 text-sm text-neutral-600">
-              <div className="text-sm font-semibold text-neutral-950">Critérios de graduação</div>
-              <p>
-                Cada aluno abaixo exibe seu progresso em relação ao critério configurado:
-                <span className="mx-1 rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-[11px] text-neutral-950">aulas feitas / mínimo</span>
-                e
-                <span className="mx-1 rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-[11px] text-neutral-950">meses de carência</span>.
-                Alunos com etiqueta
-                <span className="mx-1 inline-flex items-center rounded-md border border-amber-400/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">critério individual</span>
-                possuem regra personalizada.
-              </p>
-              <p>
-                Defina os critérios padrão em{" "}
-                <a href="/dojo/app/belts" className="font-medium text-red-600 underline-offset-4 hover:underline">Graduações → Faixas</a>{" "}
-                (tempo mínimo, número de aulas, avaliação ou mérito). Para regras caso a caso, edite o aluno em{" "}
-                <a href="/dojo/app/students" className="font-medium text-red-600 underline-offset-4 hover:underline">Alunos</a>.
-              </p>
+            {showCriteriaHelp && (
+              <div className="mt-3 space-y-1.5 rounded-lg border bg-background p-3 text-xs leading-relaxed text-muted-foreground">
+                <p>
+                  Cada aluno mostra o progresso no critério da faixa:
+                  <span className="mx-1 rounded border bg-muted px-1 font-mono text-[10px] text-foreground">aulas feitas / mínimo</span>e
+                  <span className="mx-1 rounded border bg-muted px-1 font-mono text-[10px] text-foreground">meses / carência</span>
+                  (em verde quando cumprido). A etiqueta
+                  <span className="mx-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800">critério individual</span>
+                  indica regra própria do aluno.
+                </p>
+                <p>
+                  Os critérios padrão ficam em{" "}
+                  <a href="/dojo/app/belts" className="font-medium text-primary hover:underline">Modalidades e Faixas</a>; regras caso a caso, no cadastro do aluno em{" "}
+                  <a href="/dojo/app/students" className="font-medium text-primary hover:underline">Alunos</a>.
+                </p>
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-3 p-3 md:p-5">
+            {/* Busca + filtros */}
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Buscar aluno…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="h-10 pl-9"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 shrink-0 gap-1.5 md:hidden"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+              >
+                <SlidersHorizontal className="h-4 w-4" /> Filtros
+                {activeFilterCount > 0 && (
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{activeFilterCount}</span>
+                )}
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showFilters ? "rotate-180" : ""}`} />
+              </Button>
             </div>
-          </div>
-        </div>
-      )}
 
+            <div className={`${showFilters ? "grid" : "hidden"} grid-cols-1 gap-2 sm:grid-cols-3 md:grid`}>
+              <FilterSelect
+                label="Turma"
+                value={filterClassId}
+                onChange={setFilterClassId}
+                options={[{ value: "all", label: "Todas as turmas" }, ...classOptions.map((c) => ({ value: c.id, label: `${c.name} (${c.students.size})` }))]}
+              />
+              <FilterSelect
+                label="Modalidade"
+                value={filterModality}
+                onChange={(v) => { setFilterModality(v); setFilterBeltId("all"); }}
+                options={[{ value: "all", label: "Todas as modalidades" }, ...modalities.map((m) => ({ value: m, label: modalityLabel(m) || m }))]}
+              />
+              <FilterSelect
+                label="Graduação atual"
+                value={filterBeltId}
+                onChange={setFilterBeltId}
+                options={[
+                  { value: "all", label: "Todas as graduações" },
+                  ...filterBeltOptions.map((b: any) => ({
+                    value: b.id,
+                    label: `${b.name}${filterModality === "all" ? ` (${modalityLabel(b.modality ?? "jiu-jitsu")})` : ""}`,
+                  })),
+                ]}
+              />
+            </div>
+
+            <div className={`${showFilters ? "flex" : "hidden"} flex-wrap items-center gap-1.5 md:flex`}>
+              <ToggleChip on={onlyEligible} onClick={() => setOnlyEligible((v) => !v)}>Critério cumprido</ToggleChip>
+              <ToggleChip on={onlySelected} onClick={() => setOnlySelected((v) => !v)}>Só selecionados</ToggleChip>
+              {activeFilterCount > 0 && (
+                <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+                  <X className="h-3 w-3" /> Limpar filtros
+                </button>
+              )}
+            </div>
+
+            {/* Ações em massa sobre a lista filtrada */}
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">
+                {filteredStudents.length} aluno{filteredStudents.length === 1 ? "" : "s"} na lista
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-xs"
+                  disabled={filteredStudents.length === 0}
+                  onClick={() => setSelectedStudents((prev) => new Set([...prev, ...filteredStudents.map((s: any) => s.id)]))}
+                >
+                  Marcar {activeFilterCount > 0 || search ? "listados" : "todos"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-xs"
+                  disabled={selectedStudents.size === 0}
+                  onClick={() => {
+                    if (activeFilterCount > 0 || search) {
+                      const listed = new Set(filteredStudents.map((s: any) => s.id));
+                      setSelectedStudents((prev) => new Set([...prev].filter((id) => !listed.has(id))));
+                    } else setSelectedStudents(new Set());
+                  }}
+                >
+                  Desmarcar {activeFilterCount > 0 || search ? "listados" : "todos"}
+                </Button>
+              </div>
+            </div>
+
+            <ScrollList aria-label="Alunos para graduar" className="divide-y divide-border">
+              {filteredStudents.map((s: any) => {
+                const belts = currentBeltEntries(s);
+                const rankedLabel = rankedBelts(s).map((b) => beltLabel(b)).join(" • ");
+                const isSelected = selectedStudents.has(s.id);
+                const firstBelt = belts.find((b: any) => b?.belt);
+                return (
+                  <label
+                    key={s.id}
+                    className={`group flex cursor-pointer flex-col gap-2 p-3 transition-colors sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
+                      isSelected ? "bg-primary/5" : "hover:bg-muted/50"
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleStudent(s.id)}
+                        className="h-5 w-5 shrink-0 accent-primary"
+                      />
+                      <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold ring-1 transition-colors ${
+                        isSelected ? "bg-primary text-primary-foreground ring-primary/40" : "bg-muted text-foreground ring-border"
+                      }`}>
+                        {initials(s.full_name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-bold text-foreground">{s.full_name}</div>
+                        <div className="mt-0.5 truncate text-[10px] uppercase tracking-wider text-muted-foreground">
+                          {rankedLabel || "Sem faixa"}
+                        </div>
+                        {firstBelt && (
+                          <div className="mt-1.5 sm:hidden">
+                            <BeltAuto belt={firstBelt.belt} degree={firstBelt.degree ?? 0} className="w-40" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="min-w-0 flex-1 pl-8 sm:pl-0">
+                      {(() => {
+                        const p = progressById.get(s.id);
+                        if (!p) return null;
+                        const badges: Array<{ text: string; ok?: boolean }> = [];
+                        const modeLabel =
+                          p.criteria_mode === "classes" ? "por aulas"
+                          : p.criteria_mode === "time" ? "por tempo"
+                          : p.criteria_mode === "evaluation" ? "por avaliação"
+                          : "por mérito";
+                        badges.push({ text: modeLabel });
+
+                        if (p.criteria_mode === "classes" || p.criteria_mode === "time") {
+                          if (p.min_classes != null) {
+                            const ok = p.attendance_since >= p.min_classes;
+                            badges.push({ text: `${ok ? "✓ " : ""}${p.attendance_since}/${p.min_classes} aulas`, ok });
+                          } else {
+                            badges.push({ text: `${p.attendance_since} aulas desde a última graduação` });
+                          }
+                          if (p.min_months != null) {
+                            const ok = p.months_since >= p.min_months;
+                            badges.push({ text: `${ok ? "✓ " : ""}${p.months_since}/${p.min_months} meses`, ok });
+                          } else {
+                            badges.push({ text: `${p.months_since} ${p.months_since === 1 ? "mês" : "meses"} de carência` });
+                          }
+                          if (p.min_classes == null && p.min_months == null) {
+                            badges.push({ text: "sem meta definida" });
+                          }
+                        }
+                        return (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {badges.map((b, i) => (
+                              <span
+                                key={i}
+                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-mono ${
+                                  b.ok === true
+                                    ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-500/20"
+                                    : "bg-muted text-muted-foreground ring-1 ring-border"
+                                }`}
+                              >
+                                {b.text}
+                              </span>
+                            ))}
+                            {p.has_override && (
+                              <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-500/20">
+                                critério individual
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
+                      {belts.filter((b: any) => b?.belt).slice(0, 3).map((b: any, i: number) => (
+                        <BeltAuto key={i} belt={b.belt} degree={b.degree ?? 0} className="w-[200px]" />
+                      ))}
+                    </div>
+                  </label>
+                );
+              })}
+
+              {filteredStudents.length === 0 && (
+                <div className="flex flex-col items-center gap-2 p-10 text-center">
+                  <Users className="h-8 w-8 text-muted-foreground/50" />
+                  <div className="text-sm font-medium text-muted-foreground">Nenhum aluno encontrado.</div>
+                  {activeFilterCount > 0 && (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>Limpar filtros</Button>
+                  )}
+                </div>
+              )}
+            </ScrollList>
+
+            {hiddenStudentsCount > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                {hiddenStudentsCount} aluno{hiddenStudentsCount === 1 ? "" : "s"} inativo{hiddenStudentsCount === 1 ? "" : "s"}, trancado{hiddenStudentsCount === 1 ? "" : "s"} ou cancelado{hiddenStudentsCount === 1 ? "" : "s"} não aparece{hiddenStudentsCount === 1 ? "" : "m"}.
+              </p>
+            )}
+
+            <StickyActions>
+              <span className="text-sm">
+                <b>{selectedStudents.size}</b> selecionado{selectedStudents.size === 1 ? "" : "s"}
+              </span>
+              <Button onClick={goToGrad} disabled={selectedStudents.size === 0} className="shadow-md shadow-primary/20">
+                Continuar <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Button>
+            </StickyActions>
+          </CardContent>
+        </Card>
+      )}
 
       {/* ============ PREÇOS POR FAIXA ============ */}
       {step === "select" && (
@@ -985,218 +1271,9 @@ function NewGraduationPage() {
         </Card>
       )}
 
-      {/* ============ STEP 1: SELECIONAR ALUNOS ============ */}
-      {step === "select" && (
-        <Card className="overflow-hidden shadow-sm">
-          <CardHeader className="border-b bg-muted/30">
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:flex-wrap sm:justify-between">
-              <div className="min-w-0">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Users className="h-4 w-4 text-primary" />
-                  Selecionar alunos
-                </CardTitle>
-                <p className="mt-1 text-xs text-muted-foreground">Marque os alunos que participarão desta cerimônia.</p>
-              </div>
-              <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {selectedStudents.size} selecionado{selectedStudents.size === 1 ? "" : "s"}
-              </span>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 md:p-5 space-y-4">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Buscar aluno…"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  className="h-10 pl-9"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => setSelectedStudents(new Set(filteredStudents.map((s: any) => s.id)))}>Todos</Button>
-                <Button variant="ghost" size="sm" className="flex-1 sm:flex-none" onClick={() => setSelectedStudents(new Set())}>Limpar</Button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Modalidade
-                </label>
-                <select
-                  value={filterModality}
-                  onChange={(e) => {
-                    setFilterModality(e.target.value);
-                    setFilterBeltId("all");
-                  }}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm capitalize"
-                >
-                  <option value="all">Todas as modalidades</option>
-                  {modalities.map((m) => (
-                    <option key={m} value={m} className="capitalize">{m}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Graduação atual
-                </label>
-                <select
-                  value={filterBeltId}
-                  onChange={(e) => setFilterBeltId(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  <option value="all">Todas as graduações</option>
-                  {filterBeltOptions.map((b: any) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                      {filterModality === "all" ? ` (${modalityLabel(b.modality ?? "jiu-jitsu")})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {(filterModality !== "all" || filterBeltId !== "all") && (
-                <div className="flex items-end">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setFilterModality("all");
-                      setFilterBeltId("all");
-                    }}
-                  >
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Limpar filtros
-                  </Button>
-                </div>
-              )}
-            </div>
-
-
-            <div className="max-h-[520px] divide-y divide-border overflow-y-auto rounded-xl border bg-background">
-              {filteredStudents.map((s: any) => {
-                const belts = currentBeltEntries(s);
-                const rankedLabel = rankedBelts(s).map((b) => beltLabel(b)).join(" • ");
-                const isSelected = selectedStudents.has(s.id);
-                return (
-                  <label
-                    key={s.id}
-                    className={`group flex flex-col gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:gap-4 ${
-                      isSelected ? "bg-primary/5" : "hover:bg-muted/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleStudent(s.id)}
-                        className="h-5 w-5 shrink-0 accent-primary"
-                      />
-                      <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold ring-1 transition-colors ${
-                        isSelected ? "bg-primary text-primary-foreground ring-primary/40" : "bg-muted text-foreground ring-border"
-                      }`}>
-                        {initials(s.full_name)}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-bold text-foreground">{s.full_name}</div>
-                        <div className="mt-0.5 truncate text-[10px] uppercase tracking-wider text-muted-foreground">
-                          {rankedLabel || "Sem faixa"}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      {(() => {
-                        const p = progressById.get(s.id);
-                        if (!p) return null;
-                        const badges: Array<{ text: string; ok?: boolean }> = [];
-                        const modeLabel =
-                          p.criteria_mode === "classes" ? "por aulas"
-                          : p.criteria_mode === "time" ? "por tempo"
-                          : p.criteria_mode === "evaluation" ? "por avaliação"
-                          : "por mérito";
-                        badges.push({ text: modeLabel });
-
-                        if (p.criteria_mode === "classes" || p.criteria_mode === "time") {
-                          if (p.min_classes != null) {
-                            const ok = p.attendance_since >= p.min_classes;
-                            badges.push({ text: `${ok ? "✓ " : ""}${p.attendance_since}/${p.min_classes} aulas`, ok });
-                          } else {
-                            badges.push({ text: `${p.attendance_since} aulas desde a última graduação` });
-                          }
-                          if (p.min_months != null) {
-                            const ok = p.months_since >= p.min_months;
-                            badges.push({ text: `${ok ? "✓ " : ""}${p.months_since}/${p.min_months} meses`, ok });
-                          } else {
-                            badges.push({ text: `${p.months_since} ${p.months_since === 1 ? "mês" : "meses"} de carência` });
-                          }
-                          if (p.min_classes == null && p.min_months == null) {
-                            badges.push({ text: "sem meta definida" });
-                          }
-                        }
-                        return (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {badges.map((b, i) => (
-                              <span
-                                key={i}
-                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-mono ${
-                                  b.ok === true
-                                    ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-500/20"
-                                    : "bg-muted text-muted-foreground ring-1 ring-border"
-                                }`}
-                              >
-                                {b.text}
-                              </span>
-                            ))}
-                            {p.has_override && (
-                              <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 ring-1 ring-amber-500/20">
-                                critério individual
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                    <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                      {belts.filter((b: any) => b?.belt).slice(0, 3).map((b: any, i: number) => (
-                        <BeltAuto
-                          key={i}
-                          belt={b.belt}
-                          degree={b.degree ?? 0}
-                          className="w-[220px]"
-                        />
-                      ))}
-                    </div>
-                  </label>
-                );
-              })}
-
-              {filteredStudents.length === 0 && (
-                <div className="flex flex-col items-center gap-2 p-10 text-center">
-                  <Users className="h-8 w-8 text-muted-foreground/50" />
-                  <div className="text-sm font-medium text-muted-foreground">Nenhum aluno encontrado.</div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-muted-foreground">
-                {filteredStudents.length} aluno{filteredStudents.length === 1 ? "" : "s"} listado{filteredStudents.length === 1 ? "" : "s"}
-                {hiddenStudentsCount > 0 && (
-                  <> · {hiddenStudentsCount} inativo{hiddenStudentsCount === 1 ? "" : "s"}, trancado{hiddenStudentsCount === 1 ? "" : "s"} ou cancelado{hiddenStudentsCount === 1 ? "" : "s"} não aparece{hiddenStudentsCount === 1 ? "" : "m"}</>
-                )}
-              </p>
-              <Button onClick={goToGrad} disabled={selectedStudents.size === 0} size="lg" className="shadow-md shadow-primary/20">
-                Continuar <ArrowRight className="ml-1.5 h-4 w-4" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* ============ STEP 2: GRADUAÇÃO ============ */}
       {step === "grad" && (
-        <Card className="overflow-hidden shadow-sm">
+        <Card className="overflow-clip shadow-sm">
           <CardHeader className="border-b bg-muted/30">
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               <GraduationCap className="h-4 w-4 shrink-0 text-primary" />
@@ -1272,7 +1349,7 @@ function NewGraduationPage() {
                   Cada aluno pode receber uma faixa/grau diferente
                 </span>
               </div>
-              <div className="divide-y divide-border overflow-hidden rounded-xl border bg-background">
+              <ScrollList aria-label="Graduação por aluno" className="divide-y divide-border">
                 {selectedRows.map((s: any) => {
                   const entry = perStudent[s.id] ?? { beltId: "", degree: 0 };
                   const chosenBelt = beltById.get(entry.beltId);
@@ -1413,7 +1490,7 @@ function NewGraduationPage() {
                     </div>
                   );
                 })}
-              </div>
+              </ScrollList>
             </section>
 
             {/* Dados comuns */}
@@ -1443,21 +1520,21 @@ function NewGraduationPage() {
             </section>
 
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <StickyActions>
               <Button variant="ghost" onClick={() => setStep("select")}>
                 <ArrowLeft className="mr-1.5 h-4 w-4" /> Voltar
               </Button>
-              <Button onClick={goToPayment} size="lg" className="shadow-md shadow-primary/20">
-                Próximo: pagamento <ArrowRight className="ml-1.5 h-4 w-4" />
+              <Button onClick={goToPayment} className="shadow-md shadow-primary/20">
+                Próximo<span className="hidden sm:inline">: pagamento</span> <ArrowRight className="ml-1.5 h-4 w-4" />
               </Button>
-            </div>
+            </StickyActions>
           </CardContent>
         </Card>
       )}
 
       {/* ============ STEP 3: PAGAMENTO ============ */}
       {step === "payment" && (
-        <Card className="overflow-hidden shadow-sm">
+        <Card className="overflow-clip shadow-sm">
           <CardHeader className="border-b bg-muted/30">
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               <Award className="h-4 w-4 shrink-0 text-primary" />
@@ -1473,7 +1550,7 @@ function NewGraduationPage() {
               Um lançamento em <b>Contas a receber</b> será criado automaticamente no financeiro.
             </p>
 
-            <div className="divide-y rounded-xl border bg-card">
+            <ScrollList aria-label="Taxas por aluno" className="divide-y bg-card">
               {selectedRows.map((s: any) => {
                 const entry = perStudent[s.id] ?? { beltId: "", degree: 0, fee: "", paid: false };
                 const belt = beltById.get(entry.beltId);
@@ -1560,7 +1637,7 @@ function NewGraduationPage() {
                   </div>
                 );
               })}
-            </div>
+            </ScrollList>
 
             {/* Totais */}
             <div className="grid grid-cols-1 gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-3">
@@ -1584,7 +1661,7 @@ function NewGraduationPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <StickyActions>
               <Button variant="ghost" onClick={() => setStep("grad")}>
                 <ArrowLeft className="mr-1.5 h-4 w-4" /> Voltar
               </Button>
@@ -1602,7 +1679,7 @@ function NewGraduationPage() {
                   Confirmar e emitir certificados <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Button>
               </div>
-            </div>
+            </StickyActions>
           </CardContent>
         </Card>
       )}
@@ -1611,7 +1688,7 @@ function NewGraduationPage() {
 
       {/* ============ STEP 3: CERTIFICADO ============ */}
       {step === "cert" && (
-        <Card className="overflow-hidden shadow-sm">
+        <Card className="overflow-clip shadow-sm">
           <CardHeader className="border-b bg-muted/30">
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
               <Award className="h-4 w-4 shrink-0 text-primary" />
@@ -1639,7 +1716,7 @@ function NewGraduationPage() {
               )}
             </div>
 
-            <div className="divide-y divide-border rounded-xl border bg-background">
+            <ScrollList aria-label="Certificados por aluno" className="divide-y divide-border">
               {registered.map(g => {
                 const s = selectedRows.find((x: any) => x.id === g.student_id);
                 const done = issued.has(g.student_id);
@@ -1678,9 +1755,9 @@ function NewGraduationPage() {
                   </div>
                 );
               })}
-            </div>
+            </ScrollList>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <StickyActions>
               <Button variant="ghost" onClick={reset}>Concluir</Button>
               <div className="flex flex-wrap gap-2">
                 {issued.size > 0 && (
@@ -1692,7 +1769,7 @@ function NewGraduationPage() {
                   Emitir todos ({registered.length - issued.size})
                 </Button>
               </div>
-            </div>
+            </StickyActions>
           </CardContent>
         </Card>
       )}
@@ -1742,3 +1819,47 @@ function NewGraduationPage() {
   );
 }
 
+
+/** Filtro em lista nativa (bom no celular), com rótulo pequeno em cima. */
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: Array<{ value: string; label: string }>;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`flex h-9 w-full rounded-md border bg-background px-3 text-sm ${value !== "all" ? "border-primary/50 ring-1 ring-primary/20" : "border-input"}`}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ToggleChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+        on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"
+      }`}
+    >
+      {on && <CheckCircle2 className="h-3 w-3" />}
+      {children}
+    </button>
+  );
+}

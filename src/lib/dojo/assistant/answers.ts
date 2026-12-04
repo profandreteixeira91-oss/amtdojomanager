@@ -842,7 +842,7 @@ Em [Graduações](/dojo/app/graduations) cada aluno mostra o progresso. No perfi
       "cerimônia de graduação",
       "dar grau para o aluno",
     ],
-    resposta: `1. Em [Graduações](/dojo/app/graduations), marque os alunos e clique em “Continuar”.
+    resposta: `1. Em [Graduações](/dojo/app/graduations), marque os alunos e clique em “Continuar” (o botão fica sempre no rodapé). Com muitos alunos, filtre por turma, modalidade ou graduação atual e use “Marcar listados”; no celular os filtros ficam em “Filtros”.
 2. Escolha a nova faixa e o grau; preencha data, avaliador e observações.
 3. Clique em “Próximo: pagamento”, confira a taxa de cada aluno e clique em “Confirmar e emitir certificados”.
 4. Escolha o modelo e clique em “Emitir todos”.
@@ -860,8 +860,9 @@ A nova faixa já aparece no app do aluno. Graduação com data futura fica agend
       "alunos aptos",
       "quem pode trocar de faixa",
       "progresso para a próxima faixa",
+      "filtrar alunos por turma na graduação",
     ],
-    resposta: `Em [Graduações](/dojo/app/graduations), cada aluno mostra o progresso em relação ao critério da faixa (tempo, aulas, avaliação ou mérito). Use a busca e os filtros por modalidade e graduação.`,
+    resposta: `Em [Graduações](/dojo/app/graduations), cada aluno mostra o progresso em relação ao critério da faixa (tempo, aulas, avaliação ou mérito). Clique em “Critério cumprido” para listar só quem já atingiu as metas de aulas e tempo, e combine com os filtros de turma, modalidade e graduação atual.`,
     tela: "/dojo/app/graduations",
     relacionadas: ["criterios-graduacao", "graduar-aluno"],
   },

@@ -34,6 +34,7 @@ import {
   LogOut,
   Search,
   Bell,
+  MessageCircleQuestion,
   ChevronDown,
   UserCircle,
   CalendarDays,
@@ -79,7 +80,7 @@ import { UnitScopeProvider } from "@/components/dojo/UnitScope";
 import { UnitSwitcher } from "@/components/dojo/UnitSwitcher";
 import { DojoSplash } from "@/components/dojo/DojoSplash";
 import { DojoCommandPalette } from "@/components/dojo/DojoCommandPalette";
-import { AssistantLauncher } from "@/components/dojo/assistant/AssistantLauncher";
+import { AssistantLauncher, toggleAssistant } from "@/components/dojo/assistant/AssistantLauncher";
 import { attachPushRotationListener, subscriptionToPayload, syncPushSubscription } from "@/lib/pwa/push-client";
 import { getOwnerPushPublicKey, subscribeOwnerPush } from "@/lib/dojo/owner-push.functions";
 
@@ -138,7 +139,14 @@ export const Route = createFileRoute("/dojo/app")({
   component: DojoLayout,
 });
 
-type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean };
+type NavItem = {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  exact?: boolean;
+  /** Item que executa uma ação em vez de navegar (ex.: abrir o Assistente virtual). */
+  action?: "assistant";
+};
 
 const nav: { label: string; items: NavItem[] }[] = [
   {
@@ -222,6 +230,7 @@ const nav: { label: string; items: NavItem[] }[] = [
     label: "Ajuda",
     items: [
       { to: "/dojo/app/tutorial", label: "Tutorial guiado", icon: Compass },
+      { to: "#assistente", label: "Assistente virtual", icon: MessageCircleQuestion, action: "assistant" },
       { to: "/dojo/app/notifications", label: "App & Notificações", icon: Bell },
       { to: "/dojo/app/support", label: "Suporte", icon: LifeBuoy },
     ],
@@ -486,7 +495,11 @@ function DojoLayoutInner({
       <TrialBanner />
       <PixDueBanner pathname={pathname} />
       <TrialExpiredOverlay pathname={pathname} onLogout={onLogout} />
-      <DojoCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} groups={visibleNav} />
+      <DojoCommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        groups={visibleNav.map((g) => ({ ...g, items: g.items.filter((i) => !i.action) }))}
+      />
       <Sidebar
         collapsible="icon"
         className="border-r-0 shadow-[4px_0_24px_-12px_rgb(127_29_29_/_0.45)]"
@@ -515,6 +528,22 @@ function DojoLayoutInner({
                     const Icon = item.icon;
                     const feature = featureForPath(item.to);
                     const locked = !!feature && !hasFeature(feature);
+                    if (item.action === "assistant") {
+                      return (
+                        <SidebarMenuItem key={item.to}>
+                          <SidebarMenuButton
+                            tooltip={item.label}
+                            onClick={() => {
+                              if (isMobile) setOpenMobile(false);
+                              toggleAssistant();
+                            }}
+                          >
+                            <Icon className="h-4 w-4" />
+                            <span>{item.label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      );
+                    }
                     return (
                       <SidebarMenuItem key={item.to}>
                         <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
@@ -557,7 +586,7 @@ function DojoLayoutInner({
         </SidebarFooter>
       </Sidebar>
 
-      <SidebarInset className="dojo-canvas min-w-0 overflow-x-hidden">
+      <SidebarInset className="dojo-canvas min-w-0 overflow-x-clip">
         <header className="dojo-topbar sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[color:var(--dojo-border)] px-2 sm:px-3 md:h-16 md:gap-3 md:px-6">
           <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-red-700 via-red-600 to-red-500" />
           <SidebarTrigger className="-ml-0.5 h-8 w-8 shrink-0 rounded-lg text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" />
@@ -663,7 +692,7 @@ function DojoLayoutInner({
           </DropdownMenu>
         </header>
 
-        <main className="min-w-0 max-w-full overflow-x-hidden p-3 sm:p-4 md:p-6 lg:p-8">
+        <main className="min-w-0 max-w-full overflow-x-clip p-3 sm:p-4 md:p-6 lg:p-8">
           <UnsavedChangesProvider>
             {blocked ? (
               <div className="mx-auto mt-16 flex max-w-md flex-col items-center rounded-2xl border border-[color:var(--dojo-border)] bg-white p-8 text-center shadow-sm">

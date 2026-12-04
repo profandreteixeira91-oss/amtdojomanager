@@ -34,7 +34,7 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - O acesso por status do aluno é garantido pelos helpers de identidade do banco e pelo trigger de
   presença; o gate do app e a revalidação periódica do perfil limpam o cache do aluno para que sessões
   abertas não mantenham acesso bloqueado.
-- O Assistente virtual do painel do dono (botão flutuante, `src/components/dojo/assistant`) não usa IA nem servidor:
+- O Assistente virtual do painel do dono (item "Assistente virtual" da sidebar, abaixo de "Tutorial guiado"; `src/components/dojo/assistant`) não usa IA nem servidor:
   responde só com o banco de respostas `src/lib/dojo/assistant/answers.ts`, buscado no navegador por
   `src/lib/dojo/assistant/engine.ts`. Ao mudar uma tela (nome de botão, aba, regra) ou criar um recurso, atualize as
   entradas dela no banco; nunca descreva recurso que não existe.

@@ -187,7 +187,11 @@
     /* Inter: 4, 6 e 9 abertos (leem melhor em valores e datas pequenos). */
     font-feature-settings: "cv02", "cv03", "cv04";
     font-optical-sizing: auto;
+    /* clip (e não hidden): corta a sobra lateral sem transformar html/body em área de rolagem.
+       Com hidden, nada com position: sticky grudava na tela (topbar, barras de Salvar/Continuar).
+       hidden fica como reserva para navegadores sem suporte a clip. */
     overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
     -webkit-tap-highlight-color: transparent;
     -webkit-overflow-scrolling: touch;
@@ -195,6 +199,7 @@
 
   #root {
     overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100vw;
   }
 

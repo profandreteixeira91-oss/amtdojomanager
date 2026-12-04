@@ -124,7 +124,7 @@ export default function AssistantPanel({
     <section
       role="dialog"
       aria-label="Assistente virtual"
-      className="fixed inset-x-2 bottom-2 top-16 z-40 flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl sm:inset-x-auto sm:bottom-24 sm:right-6 sm:top-auto sm:h-[min(600px,calc(100dvh-8rem))] sm:w-[400px]"
+      className="fixed inset-x-2 bottom-2 top-16 z-40 flex flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:top-auto sm:h-[min(640px,calc(100dvh-6rem))] sm:w-[400px]"
     >
       <header className="flex items-center gap-3 border-b border-border px-4 py-3">
         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
