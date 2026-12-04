@@ -1176,11 +1176,13 @@ Pagamentos pelo AMT Pay dão baixa sozinhos.`,
       "quanto entrou e saiu no mês",
       "lucro da academia",
       "planilha do financeiro",
+      "relatório por período",
+      "exportar relatório do ano",
     ],
     resposta: `Em [Financeiro](/dojo/app/finance):
 - “Painel”: recebimentos, projeção e últimos 12 meses.
 - “Fluxo de caixa”: entradas, saídas e saldo do período.
-- “Relatórios”: em cada um, “PDF” ou “CSV”; “PDF completo” gera tudo. O CSV abre no Excel (formato para o contador).`,
+- “Relatórios”: escolha o período no topo (este mês, mês passado, últimos 3 meses, este ano, ano passado ou “Personalizado”, com as datas De e Até) e, em cada relatório, clique em “PDF” ou “CSV”. O período vale para todos; “PDF completo” gera o resumo executivo do período. O CSV abre no Excel (formato para o contador).`,
     tela: "/dojo/app/finance",
     tutorial: "relatorios-financeiros",
     relacionadas: ["despesa", "painel"],

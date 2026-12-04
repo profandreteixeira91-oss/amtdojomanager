@@ -96,6 +96,21 @@ export function subnavItemClass(active: boolean) {
   );
 }
 
+/**
+ * Variante "botão" do submenu: cada item tem borda, fundo e sombra próprios, para ficar claro
+ * que é clicável (e não só um texto). Usada no Financeiro.
+ */
+export function subnavButtonClass(active: boolean) {
+  return cn(
+    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-semibold transition-all",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50 focus-visible:ring-offset-1",
+    "[&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0",
+    active
+      ? "border-red-600 bg-red-600 text-white shadow-[0_6px_14px_-8px_rgb(220_38_38_/_0.9)]"
+      : "border-neutral-200 bg-white text-neutral-700 shadow-[0_1px_2px_rgb(0_0_0_/_0.06)] hover:-translate-y-px hover:border-red-300 hover:text-red-700 hover:shadow-md active:translate-y-0 [&_svg]:text-neutral-400 hover:[&_svg]:text-red-600",
+  );
+}
+
 /** Mesmo visual para abas do Radix (TabsList/TabsTrigger). */
 export const SUBNAV_TABSLIST_CLS = "flex h-auto w-max min-w-full flex-nowrap justify-start gap-1 bg-transparent p-0";
 export const SUBNAV_TRIGGER_CLS =

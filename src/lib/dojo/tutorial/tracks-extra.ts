@@ -272,7 +272,7 @@ export const EXTRA_TRACKS: TutorialTrack[] = [
       },
       {
         title: "Exportar",
-        text: "Em cada relatório, use “PDF” ou “CSV”. “PDF completo” gera tudo de uma vez.",
+        text: "Escolha o período no topo (ou “Personalizado” para datas De e Até) e, em cada relatório, use “PDF” ou “CSV”. “PDF completo” gera o resumo do período.",
         hint: "O CSV abre no Excel — é o formato para enviar ao contador.",
         target: "text:PDF completo",
         seconds: 20,

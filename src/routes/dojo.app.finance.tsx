@@ -21,16 +21,16 @@ import { FinanceCashflow } from "@/components/dojo/finance/Cashflow";
 import {
   FinanceCategories,
   FinanceReconciliation,
-  FinanceReports,
   FinanceSettings,
 } from "@/components/dojo/finance/Config";
+import { FinanceReports } from "@/components/dojo/finance/Reports";
 import { PinGate } from "@/components/dojo/PinGate";
 import {
   FinanceMonthPicker,
   FinanceMonthProvider,
   useFinanceRealtime,
 } from "@/components/dojo/finance/month";
-import { DojoPageHero, SUBNAV_CLS, SUBNAV_ROW_CLS, subnavItemClass } from "@/components/dojo/DojoPageHero";
+import { DojoPageHero, subnavButtonClass } from "@/components/dojo/DojoPageHero";
 
 export const Route = createFileRoute("/dojo/app/finance")({
   head: () => ({ meta: [{ title: "Financeiro — AMT Dojo Manager" }] }),
@@ -122,19 +122,38 @@ function FinancePage() {
         title="Financeiro"
         description="Motor financeiro completo do dojo: fluxo de caixa, cobranças, mensalidades, relatórios e conciliação."
         footer={
-          <div className={SUBNAV_CLS}>
-            <div className={SUBNAV_ROW_CLS}>
-              {sections.map((s) => {
-                const Icon = s.icon;
-                return (
-                  <button key={s.id} type="button" onClick={() => setActive(s.id)} className={subnavItemClass(s.id === active)}>
-                    <Icon />
-                    {s.label}
-                  </button>
-                );
-              })}
+          <nav aria-label="Seções do financeiro" className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:overflow-visible [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-max flex-nowrap items-end gap-3 md:w-auto md:flex-wrap md:gap-x-4 md:gap-y-3">
+              {groupOrder.map((g, gi) => (
+                <div key={g} className={"flex items-end gap-3 " + (gi > 0 ? "md:border-l md:border-neutral-200 md:pl-4" : "")}>
+                  {gi > 0 && <span className="h-8 w-px shrink-0 bg-neutral-200 md:hidden" aria-hidden />}
+                  <div>
+                    <div className="mb-1.5 px-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-400">{g}</div>
+                    <div className="flex flex-nowrap gap-1.5">
+                      {sections
+                        .filter((s) => s.group === g)
+                        .map((s) => {
+                          const Icon = s.icon;
+                          const on = s.id === active;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setActive(s.id)}
+                              aria-current={on ? "page" : undefined}
+                              className={subnavButtonClass(on)}
+                            >
+                              <Icon />
+                              {s.label}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          </nav>
         }
       />
 
