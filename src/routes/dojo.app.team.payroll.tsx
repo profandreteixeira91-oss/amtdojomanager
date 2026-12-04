@@ -80,6 +80,19 @@ function currentMonth() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
+/** "2026-12-01" → "dezembro de 2026" (new Date("AAAA-MM-DD") é UTC e caía no mês anterior no Brasil). */
+function monthLabel(ref?: string | null) {
+  if (!ref) return "—";
+  return new Date(`${String(ref).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+}
+const PAY_TYPE_LABEL: Record<string, string> = {
+  fixed: "Salário fixo", hourly: "Hora/aula", per_class: "Por aula", percentage: "Percentual", commission: "Comissão",
+  contractor: "Prestador", mei: "MEI", autonomous: "Autônomo", other: "Outro",
+};
+const ROLE_LABEL: Record<string, string> = {
+  teacher: "Professor", instructor: "Instrutor", assistant: "Auxiliar", receptionist: "Recepção",
+  finance: "Financeiro", admin: "Administrador", manager: "Gerente", other: "Outro",
+};
 
 function PayrollPage() {
   const previewFn = useServerFn(computePayrollPreview);
@@ -128,25 +141,32 @@ function PayrollPage() {
       });
     },
     onSuccess: (res: any) => {
-      toast.success(`Folha fechada: ${res.created} colaborador(es).`);
+      toast.success(`Folha fechada: ${res.created} colaborador(es).`, {
+        description: "Os salários entraram como pendentes em Financeiro › Contas a pagar. Marque como pago ao pagar.",
+      });
       setSelected({});
-      qc.invalidateQueries({ queryKey: ["team-payments", month] });
-      qc.invalidateQueries({ queryKey: ["payroll-preview", month] });
-      qc.invalidateQueries({ queryKey: ["team-dashboard"] });
+      refreshAll();
     },
     onError: (e: any) => toast.error(e.message ?? "Falha ao fechar folha"),
   });
 
+  function refreshAll() {
+    qc.invalidateQueries({ queryKey: ["team-payments", month] });
+    qc.invalidateQueries({ queryKey: ["payroll-preview", month] });
+    qc.invalidateQueries({ queryKey: ["team-dashboard"] });
+    qc.invalidateQueries({ queryKey: ["team-member-payments"] });
+    qc.invalidateQueries({ queryKey: ["dojo-expenses"] });
+    qc.invalidateQueries({ queryKey: ["dojo-finance"] });
+  }
+
+  // Saída de caixa: sem cancelados e sem descontos (desconto só reduz o salário; adiantamento é dinheiro que saiu).
   const totals = useMemo(() => {
     const list = payments.data ?? [];
-    const totalGross = list
-      .filter((p: any) => p.status !== "canceled" && !["discount", "advance"].includes(p.kind))
-      .reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-    const paid = list.filter((p: any) => p.status === "paid").reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-    const pending = list
-      .filter((p: any) => p.status === "pending")
-      .reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
-    return { totalGross, paid, pending, count: list.length };
+    const outflow = list.filter((p: any) => p.status !== "canceled" && p.kind !== "discount");
+    const totalGross = outflow.reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+    const paid = outflow.filter((p: any) => p.status === "paid").reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+    const pending = outflow.filter((p: any) => p.status === "pending").reduce((s: number, p: any) => s + Number(p.amount || 0), 0);
+    return { totalGross, paid, pending, count: list.filter((p: any) => p.status !== "canceled").length };
   }, [payments.data]);
 
   // Adiantamento / Bônus / Desconto rápido
@@ -174,11 +194,16 @@ function PayrollPage() {
           status: "pending",
         },
       });
-      toast.success("Lançamento registrado");
+      toast.success("Lançamento registrado", {
+        description: extra.kind === "discount"
+          ? "O desconto reduz o salário no fechamento deste mês."
+          : extra.kind === "advance"
+            ? "Pendente em Contas a pagar; será descontado do salário no fechamento."
+            : "Pendente em Contas a pagar (pago à parte do salário).",
+      });
       setExtraOpen(false);
       setExtra({ member_id: "", kind: "advance", amount: "", description: "" });
-      qc.invalidateQueries({ queryKey: ["team-payments", month] });
-      qc.invalidateQueries({ queryKey: ["payroll-preview", month] });
+      refreshAll();
     } catch (e: any) {
       toast.error(e.message);
     }
@@ -187,9 +212,7 @@ function PayrollPage() {
   const printReceipt = (p: any) => {
     const memberName = p.dojo_team_members?.full_name ?? "—";
     const kind = KIND_LABELS[p.kind] ?? p.kind;
-    const ref = p.reference_month
-      ? new Date(p.reference_month).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
-      : "—";
+    const ref = monthLabel(p.reference_month);
     openBrandedPrintDocument({
       title: `Recibo — ${memberName}`,
       subtitle: `${kind} · Referência ${ref}`,
@@ -200,7 +223,7 @@ function PayrollPage() {
           do período <strong>${ref}</strong>${p.description ? ` — ${p.description}` : ""}.</p>
           ${p.hours_worked ? `<p>Horas trabalhadas: <strong>${p.hours_worked}</strong></p>` : ""}
           ${p.classes_count ? `<p>Aulas ministradas: <strong>${p.classes_count}</strong></p>` : ""}
-          <p style="margin-top:32px">Status: <strong>${p.status === "paid" ? "Pago" : "Pendente"}</strong>${p.paid_at ? ` em ${new Date(p.paid_at).toLocaleDateString("pt-BR")}` : ""}.</p>
+          <p style="margin-top:32px">Status: <strong>${p.status === "paid" ? "Pago" : "Pendente"}</strong>${p.paid_at ? ` em ${new Date(p.paid_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}.</p>
           <div style="margin-top:80px;border-top:1px solid #333;width:60%;padding-top:8px">
             ${memberName}<br/><small>Assinatura do colaborador</small>
           </div>
@@ -210,7 +233,7 @@ function PayrollPage() {
   };
 
   const kpis = [
-    { label: "Prévia do mês", value: brl(rows.reduce((s: number, r: any) => s + Number(r.net || 0), 0)), icon: Calculator, tone: "text-indigo-600" },
+    { label: "Salários líquidos (prévia)", value: brl(rows.reduce((s: number, r: any) => s + Number(r.net || 0), 0)), icon: Calculator, tone: "text-indigo-600" },
     { label: "Lançado (bruto)", value: brl(totals.totalGross), icon: Wallet, tone: "text-blue-600" },
     { label: "Pago no mês", value: brl(totals.paid), icon: CheckCircle2, tone: "text-emerald-600" },
     { label: "A pagar", value: brl(totals.pending), icon: Clock, tone: "text-amber-600" },
@@ -317,7 +340,7 @@ function PayrollPage() {
             <CardContent className="p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3">
                 <div className="text-sm text-muted-foreground">
-                  {eligible.length} colaborador(es) elegíveis para o fechamento de {month}.
+                  {eligible.length} colaborador(es) elegíveis para o fechamento de {monthLabel(`${month}-01`)}.
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="text-sm">
@@ -351,9 +374,9 @@ function PayrollPage() {
                       <TableHead className="text-right">Base</TableHead>
                       <TableHead className="text-right">Horas × R$</TableHead>
                       <TableHead className="text-right">Aulas × R$</TableHead>
-                      <TableHead className="text-right">Bônus</TableHead>
                       <TableHead className="text-right">Adiant./Desc.</TableHead>
-                      <TableHead className="text-right">Líquido</TableHead>
+                      <TableHead className="text-right">Salário líquido</TableHead>
+                      <TableHead className="text-right" title="Bônus, comissão, hora extra e reembolso: lançados e pagos à parte">Extras à parte</TableHead>
                       <TableHead className="text-right">Status</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -394,22 +417,22 @@ function PayrollPage() {
                               {r.full_name}
                             </Link>
                             <div className="text-xs text-muted-foreground">
-                              {r.role}
-                              {!r.has_config && " · sem configuração financeira"}
+                              {ROLE_LABEL[r.role] ?? r.role}
+                              {r.has_config ? ` · ${PAY_TYPE_LABEL[r.payment_type] ?? "—"}` : " · sem configuração financeira"}
                             </div>
                           </TableCell>
-                          <TableCell className="text-right">{brl(r.base)}</TableCell>
+                          <TableCell className="text-right">{r.base ? brl(r.base) : "—"}</TableCell>
                           <TableCell className="text-right">
-                            {r.hours ? `${r.hours}h × ${brl(r.hourly_rate)}` : "—"}
+                            {r.hourly_rate ? `${String(r.hours).replace(".", ",")}h × ${brl(r.hourly_rate)}` : "—"}
                           </TableCell>
                           <TableCell className="text-right">
-                            {r.classes ? `${r.classes} × ${brl(r.per_class_rate)}` : "—"}
+                            {r.per_class_rate ? `${r.classes} × ${brl(r.per_class_rate)}` : "—"}
                           </TableCell>
-                          <TableCell className="text-right">{r.bonuses ? brl(r.bonuses) : "—"}</TableCell>
                           <TableCell className="text-right text-rose-600">
                             {r.advances + r.discounts > 0 ? `− ${brl(r.advances + r.discounts)}` : "—"}
                           </TableCell>
                           <TableCell className="text-right font-semibold">{brl(r.net)}</TableCell>
+                          <TableCell className="text-right text-muted-foreground">{r.bonuses ? brl(r.bonuses) : "—"}</TableCell>
                           <TableCell className="text-right">
                             {r.already_closed ? (
                               <Badge variant="outline" className={STATUS_COLORS.paid}>
@@ -483,14 +506,16 @@ function PayrollPage() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            {p.status !== "paid" && (
+                            {p.status === "pending" && p.kind !== "discount" && (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={async () => {
-                                  await markPaidFn({ data: { id: p.id } });
-                                  qc.invalidateQueries({ queryKey: ["team-payments", month] });
-                                  toast.success("Marcado como pago");
+                                  try {
+                                    await markPaidFn({ data: { id: p.id } });
+                                    refreshAll();
+                                    toast.success("Marcado como pago", { description: "Baixado em Financeiro › Contas a pagar." });
+                                  } catch (e: any) { toast.error(e.message); }
                                 }}
                               >
                                 <CheckCircle2 className="mr-1 h-4 w-4" /> Pagar
@@ -504,10 +529,14 @@ function PayrollPage() {
                                 size="sm"
                                 variant="ghost"
                                 onClick={async () => {
-                                  if (!confirm("Cancelar este lançamento?")) return;
-                                  await deleteFn({ data: { id: p.id } });
-                                  qc.invalidateQueries({ queryKey: ["team-payments", month] });
-                                  qc.invalidateQueries({ queryKey: ["payroll-preview", month] });
+                                  if (!confirm(p.status === "paid"
+                                    ? "Cancelar este pagamento já pago? Ele sai de Contas a pagar e do fluxo de caixa."
+                                    : "Cancelar este lançamento?")) return;
+                                  try {
+                                    await deleteFn({ data: { id: p.id } });
+                                    refreshAll();
+                                    toast.success("Lançamento cancelado");
+                                  } catch (e: any) { toast.error(e.message); }
                                 }}
                               >
                                 <Trash2 className="h-4 w-4 text-rose-600" />

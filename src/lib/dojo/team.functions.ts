@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { calendarISO, dayISO, monthEndISO, todayISO, utcCalendarISO } from "@/lib/dates";
+import { addMonthsISO, calendarISO, dayISO, monthEndISO, todayISO, utcCalendarISO } from "@/lib/dates";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 
 const uuid = z.string().uuid();
@@ -42,7 +42,7 @@ export const getTeamMember = createServerFn({ method: "GET" })
 const memberSchema = z.object({
   id: uuid.optional(),
   full_name: z.string().min(1).max(200),
-  photo_url: z.string().url().nullable().optional(),
+  photo_url: z.string().url().nullable().optional().or(z.literal("")),
   cpf: z.string().nullable().optional(),
   rg: z.string().nullable().optional(),
   birth_date: z.string().nullable().optional(),
@@ -78,19 +78,34 @@ const memberSchema = z.object({
   specialties: z.string().nullable().optional(),
   biography: z.string().nullable().optional(),
   mini_resume: z.string().nullable().optional(),
-  professional_photo_url: z.string().url().nullable().optional(),
+  professional_photo_url: z.string().url().nullable().optional().or(z.literal("")),
   status: z.enum(["active", "inactive", "leave", "vacation", "terminated"]).optional(),
 });
+
+export const TEAM_STATUS_LABEL: Record<string, string> = {
+  active: "Ativo", inactive: "Inativo", leave: "Afastado", vacation: "Férias", terminated: "Desligado",
+};
 
 export const upsertTeamMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => memberSchema.parse(i))
   .handler(async ({ data, context }) => {
     const { id, ...rest } = data;
-    const payload = { ...rest, email: rest.email === "" ? null : rest.email } as typeof rest;
+    // Campo apagado na tela chega como "": vira null (data vazia quebrava o salvamento no banco).
+    const payload = Object.fromEntries(
+      Object.entries(rest).map(([k, v]) => [k, typeof v === "string" && v.trim() === "" ? null : typeof v === "string" ? v.trim() : v]),
+    ) as typeof rest;
+    if (payload.email) payload.email = String(payload.email).toLowerCase();
 
     if (id) {
       const before = await context.supabase.from("dojo_team_members").select("*").eq("id", id).maybeSingle();
+      const prev = before.data as any;
+      // O login do colaborador é o e-mail: trocar só no cadastro deixaria o acesso com o e-mail antigo.
+      if (prev?.user_id && "email" in payload && (prev.email ?? "").toLowerCase() !== (payload.email ?? "")) {
+        throw new Error(
+          `Este colaborador já tem login com ${prev.email}. Para trocar o e-mail, desvincule o login (aba Acesso) e crie de novo com o e-mail novo.`,
+        );
+      }
       const { error } = await context.supabase.from("dojo_team_members").update(payload).eq("id", id);
       if (error) throw new Error(error.message);
       await context.supabase.from("dojo_team_history").insert({
@@ -125,20 +140,29 @@ export const updateTeamMemberStatus = createServerFn({ method: "POST" })
     status: z.enum(["active", "inactive", "leave", "vacation", "terminated"]),
   }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("dojo_team_members")
-      .update({ status: data.status }).eq("id", data.id);
+    const { data: prev, error: prevErr } = await context.supabase
+      .from("dojo_team_members").select("status, user_id, termination_date").eq("id", data.id).maybeSingle();
+    if (prevErr) throw new Error(prevErr.message);
+    if (!prev) throw new Error("Colaborador não encontrado");
+    const patch: Record<string, unknown> = { status: data.status };
+    // Desligado ganha a data de desligamento; ao voltar a ativo, ela é limpa.
+    if (data.status === "terminated" && !(prev as any).termination_date) patch.termination_date = todayISO();
+    if (data.status === "active") patch.termination_date = null;
+    const { error } = await context.supabase.from("dojo_team_members").update(patch as never).eq("id", data.id);
     if (error) throw new Error(error.message);
-    // Espelha a situação na base de acesso do Portal da Equipe.
+    // Espelha a situação na base de acesso do Portal da Equipe: só "Ativo" entra. Um login desvinculado não volta.
+    const portalActive = data.status === "active" && !!(prev as any).user_id;
     await context.supabase
       .from("dojo_staff_accounts")
-      .update({ status: data.status === "active" ? "active" : "inactive" })
+      .update({ status: portalActive ? "active" : "inactive" })
       .eq("member_id", data.id);
     await context.supabase.from("dojo_team_history").insert({
       owner_id: context.userId, member_id: data.id,
-      event_type: "profile_change", description: `Status: ${data.status}`,
+      event_type: "profile_change",
+      description: `Situação: ${TEAM_STATUS_LABEL[(prev as any).status] ?? (prev as any).status ?? "—"} → ${TEAM_STATUS_LABEL[data.status]}`,
       actor_user_id: context.userId,
     });
-    return { ok: true };
+    return { ok: true, portalActive, hasLogin: !!(prev as any).user_id };
   });
 
 export const deleteTeamMember = createServerFn({ method: "POST" })
@@ -155,6 +179,11 @@ export const deleteTeamMember = createServerFn({ method: "POST" })
       .from("dojo_staff_accounts")
       .update({ status: "inactive" })
       .eq("member_id", data.id);
+    await context.supabase.from("dojo_team_history").insert({
+      owner_id: context.userId, member_id: data.id,
+      event_type: "profile_change", description: "Colaborador desligado (acesso ao Portal da Equipe revogado)",
+      actor_user_id: context.userId,
+    });
     return { ok: true };
   });
 
@@ -242,6 +271,14 @@ export const unlinkTeamMemberUser = createServerFn({ method: "POST" })
       .update({ user_id: null })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    // Sem isto o colaborador continuava entrando no Portal da Equipe: o acesso vive em dojo_staff_accounts.
+    const { error: saErr } = await context.supabase.from("dojo_staff_accounts").delete().eq("member_id", data.id);
+    if (saErr) throw new Error(saErr.message);
+    await context.supabase.from("dojo_team_history").insert({
+      owner_id: context.userId, member_id: data.id,
+      event_type: "log", description: "Login desvinculado (acesso ao sistema e ao Portal da Equipe removido)",
+      actor_user_id: context.userId,
+    });
     return { ok: true };
   });
 
@@ -279,13 +316,16 @@ export const setTeamMemberLogin = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 2) cria ou atualiza a senha
+    // 2) cria a conta — ou, se o e-mail já tem conta, decide com segurança
     let userId: string | null = member.user_id ?? null;
+    let linkedExisting = false;
     const create = await supabaseAdmin.auth.admin.createUser({
       email,
       password: data.password,
       email_confirm: true,
       user_metadata: { full_name: member.full_name ?? undefined },
+      // Marca a conta como criada por esta academia: só nesse caso o dono pode redefinir a senha depois.
+      app_metadata: { dojo_staff_owner: member.owner_id },
     });
     if (create.error) {
       const msg = String(create.error.message || "").toLowerCase();
@@ -296,20 +336,44 @@ export const setTeamMemberLogin = createServerFn({ method: "POST" })
         msg.includes("duplicate");
       if (!alreadyExists) throw new Error(create.error.message);
 
-      // usuário já existe: localizar e atualizar senha
-      // paginar até achar
-      let found: string | null = null;
-      for (let page = 1; page <= 20 && !found; page++) {
-        const list = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
-        if (list.error) throw new Error(list.error.message);
-        const hit = list.data.users.find((u) => (u.email ?? "").toLowerCase() === email);
-        if (hit) found = hit.id;
-        if (list.data.users.length < 200) break;
+      // Localiza a conta pelo e-mail (função do banco que só o dono do colaborador pode chamar; ela já grava o vínculo).
+      const { data: found, error: findErr } = await context.supabase.rpc("dojo_link_team_member_by_email", {
+        _member_id: member.id,
+        _email: email,
+      });
+      if (findErr || !found) throw new Error(findErr?.message ?? "Não foi possível localizar a conta deste e-mail");
+      const foundId = String(found);
+
+      if (member.user_id && member.user_id === foundId) {
+        // Login já vinculado a este colaborador: o dono só redefine a senha de conta criada pela própria academia
+        // (contas antigas, sem a marca, também valem desde que não sejam de dono de academia).
+        const { data: au } = await supabaseAdmin.auth.admin.getUserById(foundId);
+        const mark = (au?.user?.app_metadata as Record<string, unknown> | undefined)?.dojo_staff_owner;
+        const { data: ownProfile } = await supabaseAdmin
+          .from("dojo_academy_profile").select("owner_id").eq("owner_id", foundId).maybeSingle();
+        if ((mark && mark !== member.owner_id) || (!mark && ownProfile)) {
+          throw new Error(
+            "Esta conta não foi criada pela sua academia, então a senha não pode ser trocada aqui. O colaborador pode usar “Esqueci minha senha” na tela de login.",
+          );
+        }
+        const upd = await supabaseAdmin.auth.admin.updateUserById(foundId, { password: data.password });
+        if (upd.error) throw new Error(upd.error.message);
+      } else {
+        // A conta já existia (app do aluno, loja, outra academia). NUNCA troca a senha de uma conta que não foi criada
+        // aqui — isso permitiria tomar a conta de outra pessoa digitando o e-mail dela.
+        const [{ data: ownProfile }, { data: ownerRows }] = await Promise.all([
+          supabaseAdmin.from("dojo_academy_profile").select("owner_id").eq("owner_id", foundId).maybeSingle(),
+          supabaseAdmin.from("dojo_users").select("id").eq("auth_user_id", foundId).eq("role", "owner").limit(1),
+        ]);
+        if (ownProfile || (ownerRows?.length ?? 0) > 0 || foundId === context.userId) {
+          await context.supabase.from("dojo_team_members").update({ user_id: member.user_id ?? null }).eq("id", member.id);
+          throw new Error(
+            "Este e-mail é de uma conta de dono de academia no AMT Dojo Manager e não pode virar login de colaborador. Cadastre outro e-mail para ele.",
+          );
+        }
+        linkedExisting = true;
       }
-      if (!found) throw new Error("Usuário existe mas não foi possível localizá-lo");
-      const upd = await supabaseAdmin.auth.admin.updateUserById(found, { password: data.password });
-      if (upd.error) throw new Error(upd.error.message);
-      userId = found;
+      userId = foundId;
     } else {
       userId = create.data.user?.id ?? null;
     }
@@ -342,18 +406,20 @@ export const setTeamMemberLogin = createServerFn({ method: "POST" })
       );
     if (saErr) throw new Error(saErr.message);
 
-    // Limpa qualquer contexto administrativo herdado de versões anteriores.
-    await supabaseAdmin.from("dojo_users").delete().eq("auth_user_id", userId).neq("role", "owner");
+    // Limpa contexto administrativo herdado de versões anteriores — só desta academia (nunca de outros dojos).
+    await supabaseAdmin.from("dojo_users").delete().eq("auth_user_id", userId).eq("owner_id", member.owner_id).neq("role", "owner");
 
     await context.supabase.from("dojo_team_history").insert({
       owner_id: context.userId,
       member_id: data.id,
       event_type: "log",
-      description: member.user_id ? "Senha do login atualizada" : "Login de sistema criado",
+      description: linkedExisting
+        ? "Login vinculado a uma conta que já existia (senha mantida)"
+        : member.user_id ? "Senha do login atualizada" : "Login de sistema criado",
       actor_user_id: context.userId,
     });
 
-    return { ok: true, user_id: userId, email };
+    return { ok: true, user_id: userId, email, linkedExisting };
   });
 
 
@@ -410,7 +476,8 @@ export const checkTeamMemberGate = createServerFn({ method: "GET" })
     // Permite acesso somente quando ao menos uma dessas linhas está vinculada
     // ao próprio user_id e ativa.
     const linkedActive = rows.some(
-      (r) => r.user_id === context.userId && (r.status ?? "active") !== "inactive",
+      // Desligado também não entra (antes só "inactive" bloqueava).
+      (r) => r.user_id === context.userId && !["inactive", "terminated"].includes(r.status ?? "active"),
     );
     if (linkedActive) return { blocked: false as const };
     const anyLinked = rows.some((r) => !!r.user_id);
@@ -455,9 +522,11 @@ export const getMyTeamPermissions = createServerFn({ method: "GET" })
     }
 
     const row = identity.member;
+    // Mesma regra do Portal da Equipe: sem permissões salvas, vale o padrão do cargo (antes o painel bloqueava tudo).
+    const { resolveStaffPermissions } = await import("@/lib/dojo/permissions");
     return {
       isOwner: false as const,
-      permissions: (row.permissions ?? {}) as Record<string, "none" | "read" | "write">,
+      permissions: resolveStaffPermissions(row.permissions as any, row.role) as Record<string, "none" | "read" | "write">,
       member: { id: row.member_id, role: row.role, full_name: row.full_name, owner_id: row.owner_id },
       academy: (academy ?? null) as StaffAcademy | null,
     };
@@ -526,7 +595,7 @@ const paymentSchema = z.object({
   kind: z.enum(["salary", "advance", "discount", "bonus", "commission", "overtime", "reimbursement", "other"]),
   reference_month: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
-  amount: z.number(),
+  amount: z.number().positive("Informe um valor maior que zero").max(10_000_000),
   hours_worked: z.number().nullable().optional(),
   classes_count: z.number().int().nullable().optional(),
   status: z.enum(["pending", "paid", "canceled"]).optional(),
@@ -622,6 +691,10 @@ export const markPaymentPaid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ id: uuid, paid_at: z.string().optional() }).parse(i))
   .handler(async ({ data, context }) => {
+    const { data: cur } = await context.supabase.from("dojo_team_payments").select("status, kind").eq("id", data.id).maybeSingle();
+    if (!cur) throw new Error("Lançamento não encontrado");
+    if ((cur as any).status === "canceled") throw new Error("Lançamento cancelado não pode ser pago.");
+    if ((cur as any).kind === "discount") throw new Error("Desconto não é pago: ele só reduz o salário líquido.");
     const { error } = await context.supabase.from("dojo_team_payments")
       .update({ status: "paid", paid_at: data.paid_at ?? new Date().toISOString() }).eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -649,6 +722,37 @@ function hoursBetween(startTime: string, endTime: string): number {
   return Math.max(0, mins / 60);
 }
 
+/**
+ * Ganhos do período conforme o TIPO de pagamento configurado (um só cálculo para o lançamento na ficha e para a
+ * prévia da folha). Antes a prévia somava salário + hora + aula sempre: quem mudava de "fixo" para "hora/aula"
+ * continuava recebendo o salário antigo junto.
+ * Percentual e comissão dependem de receita: entram como lançamento avulso (Comissão).
+ */
+function earningsFor(cfg: any, hours: number, classes: number) {
+  const type = String(cfg?.payment_type ?? "fixed");
+  const base = Number(cfg?.base_salary || 0);
+  const hourlyRate = Number(cfg?.hourly_rate || 0);
+  const perClassRate = Number(cfg?.per_class_rate || 0);
+  const r = { type, base: 0, hourlyRate: 0, perClassRate: 0, hourly: 0, perClass: 0 };
+  if (type === "fixed") r.base = base;
+  else if (type === "hourly") { r.hourlyRate = hourlyRate; r.hourly = hourlyRate * hours; }
+  else if (type === "per_class") { r.perClassRate = perClassRate; r.perClass = perClassRate * classes; }
+  else if (type === "percentage" || type === "commission") { /* lançado como comissão */ }
+  else {
+    r.base = base;
+    r.hourlyRate = hourlyRate; r.hourly = hourlyRate * hours;
+    r.perClassRate = perClassRate; r.perClass = perClassRate * classes;
+  }
+  return { ...r, total: Math.round((r.base + r.hourly + r.perClass) * 100) / 100 };
+}
+
+/** Aulas em que o colaborador foi o professor efetivo (substituto, ou titular travado/atual da turma). */
+function isMyOccurrence(o: any, memberId: string) {
+  if (o.substitute_teacher_id) return o.substitute_teacher_id === memberId;
+  const effective = o.original_teacher_id ?? o.dojo_classes?.teacher_id ?? null;
+  return effective === memberId;
+}
+
 export const computeMemberEarnings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
@@ -659,6 +763,11 @@ export const computeMemberEarnings = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
+    if (data.from > data.to) throw new Error("A data inicial não pode ser depois da final.");
+    // Garante as aulas do período na agenda antes de contar.
+    const { materializeOccurrences } = await import("@/lib/dojo/class-occurrences.server");
+    await materializeOccurrences(context.supabase, context.userId, data.from, data.to).catch(() => 0);
+
     const [{ data: cfg }, { data: occs }] = await Promise.all([
       context.supabase.from("dojo_team_payroll_config").select("*").eq("member_id", data.member_id).maybeSingle(),
       context.supabase
@@ -666,15 +775,11 @@ export const computeMemberEarnings = createServerFn({ method: "POST" })
         .select("id, start_time, end_time, original_teacher_id, substitute_teacher_id, status, dojo_classes(teacher_id)")
         .gte("occurrence_date", data.from)
         .lte("occurrence_date", data.to)
-        .neq("status", "canceled"),
+        .neq("status", "canceled")
+        .limit(5000),
     ]);
 
-    const mine = (occs ?? []).filter((o: any) => {
-      if (o.substitute_teacher_id) return o.substitute_teacher_id === data.member_id;
-      // Sem substituição: efetivo é o titular travado na ocorrência OU (fallback) o professor atual da turma
-      const effective = o.original_teacher_id ?? o.dojo_classes?.teacher_id ?? null;
-      return effective === data.member_id;
-    });
+    const mine = (occs ?? []).filter((o: any) => isMyOccurrence(o, data.member_id));
     const classes = mine.length;
     const hours = mine.reduce((s: number, o: any) => {
       if (!o.start_time || !o.end_time) return s;
@@ -682,29 +787,17 @@ export const computeMemberEarnings = createServerFn({ method: "POST" })
     }, 0);
 
     const c: any = cfg ?? {};
-    const payment_type = (c.payment_type ?? "fixed") as string;
-    const base_salary = Number(c.base_salary || 0);
-    const hourly_rate = Number(c.hourly_rate || 0);
-    const per_class_rate = Number(c.per_class_rate || 0);
-    const commission_percent = Number(c.commission_percent || 0);
-
-    let suggested_amount = 0;
-    if (payment_type === "hourly") suggested_amount = hourly_rate * hours;
-    else if (payment_type === "per_class") suggested_amount = per_class_rate * classes;
-    else if (payment_type === "fixed") suggested_amount = base_salary;
-    else if (payment_type === "percentage") suggested_amount = 0; // depende de receita, tratado no fechamento
-    else if (payment_type === "commission") suggested_amount = 0;
-    else suggested_amount = base_salary + hourly_rate * hours + per_class_rate * classes;
-
+    const e = earningsFor(c, hours, classes);
     return {
-      payment_type,
-      base_salary,
-      hourly_rate,
-      per_class_rate,
-      commission_percent,
+      payment_type: e.type,
+      has_config: !!cfg,
+      base_salary: e.base,
+      hourly_rate: e.hourlyRate,
+      per_class_rate: e.perClassRate,
+      commission_percent: Number(c.commission_percent || 0),
       classes,
       hours: Number(hours.toFixed(2)),
-      suggested_amount: Number(suggested_amount.toFixed(2)),
+      suggested_amount: e.total,
     };
   });
 
@@ -722,6 +815,9 @@ export const computePayrollPreview = createServerFn({ method: "POST" })
   .validator((i: unknown) => z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }).parse(i))
   .handler(async ({ data, context }) => {
     const { start, end } = monthBounds(data.month);
+    // As aulas do mês precisam existir para contar hora/aula e por aula.
+    const { materializeOccurrences } = await import("@/lib/dojo/class-occurrences.server");
+    await materializeOccurrences(context.supabase, context.userId, start, monthEndISO(start)).catch(() => 0);
     const [{ data: members }, { data: configs }, { data: occs }, { data: att }, { data: existing }] =
       await Promise.all([
         context.supabase
@@ -734,7 +830,8 @@ export const computePayrollPreview = createServerFn({ method: "POST" })
           .select("id, start_time, end_time, original_teacher_id, substitute_teacher_id, status, dojo_classes(teacher_id)")
           .gte("occurrence_date", start)
           .lt("occurrence_date", end)
-          .neq("status", "canceled"),
+          .neq("status", "canceled")
+          .limit(10000),
         context.supabase
           .from("dojo_team_attendance")
           .select("member_id, hours_worked")
@@ -749,11 +846,7 @@ export const computePayrollPreview = createServerFn({ method: "POST" })
     const configByMember = new Map((configs ?? []).map((c: any) => [c.member_id, c]));
     const rows = (members ?? []).map((m: any) => {
       const cfg: any = configByMember.get(m.id) ?? {};
-      const myOccs = (occs ?? []).filter((o: any) => {
-        if (o.substitute_teacher_id) return o.substitute_teacher_id === m.id;
-        const effective = o.original_teacher_id ?? o.dojo_classes?.teacher_id ?? null;
-        return effective === m.id;
-      });
+      const myOccs = (occs ?? []).filter((o: any) => isMyOccurrence(o, m.id));
       const classes = myOccs.length;
       const scheduleHours = myOccs.reduce((s: number, o: any) => {
         if (!o.start_time || !o.end_time) return s;
@@ -764,10 +857,8 @@ export const computePayrollPreview = createServerFn({ method: "POST" })
         .reduce((s: number, a: any) => s + Number(a.hours_worked || 0), 0);
       const hours = attHours > 0 ? attHours : scheduleHours;
 
-      const base = Number(cfg.base_salary || 0);
-      const hourly = Number(cfg.hourly_rate || 0) * hours;
-      const perClass = Number(cfg.per_class_rate || 0) * classes;
-      const proposed = base + hourly + perClass;
+      const e = earningsFor(cfg, hours, classes);
+      const proposed = e.total;
 
       const rowsForMember = (existing ?? []).filter((e: any) => e.member_id === m.id);
       const advances = rowsForMember
@@ -787,7 +878,9 @@ export const computePayrollPreview = createServerFn({ method: "POST" })
         (e: any) => e.kind === "salary" && e.status !== "canceled",
       );
 
-      const net = Math.max(0, proposed + bonuses - advances - discounts);
+      // Bônus, comissão, hora extra e reembolso já são lançamentos próprios (cada um vira uma conta a pagar):
+      // somá-los ao salário pagava duas vezes. O salário líquido desconta só adiantamentos e descontos.
+      const net = Math.max(0, Math.round((proposed - advances - discounts) * 100) / 100);
 
       return {
         member_id: m.id,
@@ -795,16 +888,17 @@ export const computePayrollPreview = createServerFn({ method: "POST" })
         role: m.role,
         status: m.status,
         payment_type: cfg.payment_type ?? null,
-        base,
-        hourly_rate: Number(cfg.hourly_rate || 0),
-        per_class_rate: Number(cfg.per_class_rate || 0),
-        hours,
+        base: e.base,
+        hourly_rate: e.hourlyRate,
+        per_class_rate: e.perClassRate,
+        hours: Number(hours.toFixed(2)),
         classes,
         earnings: proposed,
         bonuses,
         advances,
         discounts,
         net,
+        month_total: Math.round((net + bonuses) * 100) / 100,
         already_closed: alreadyClosed,
         has_config: Object.keys(cfg).length > 0,
       };
@@ -928,21 +1022,39 @@ export const listTeamDocuments = createServerFn({ method: "GET" })
       .select("*").eq("member_id", data.member_id).is("archived_at", null)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    // Arquivos no bucket privado abrem por link assinado (1 h); URLs externas/antigas seguem como estão.
+    return Promise.all(
+      (rows ?? []).map(async (r: any) => {
+        const path = privateDocPath(r.file_url);
+        if (!path) return { ...r, open_url: r.file_url, is_private: false };
+        const { data: signed } = await context.supabase.storage.from(TEAM_DOCS_BUCKET).createSignedUrl(path, 3600);
+        return { ...r, open_url: signed?.signedUrl ?? null, is_private: true };
+      }),
+    );
   });
+
+/** Documentos da equipe ficam no bucket privado `dojo-documents`, na pasta do dono (`<owner>/team/<membro>/…`). */
+export const TEAM_DOCS_BUCKET = "dojo-documents";
+const PRIVATE_PREFIX = `storage:${TEAM_DOCS_BUCKET}/`;
+function privateDocPath(fileUrl?: string | null) {
+  return fileUrl && fileUrl.startsWith(PRIVATE_PREFIX) ? fileUrl.slice(PRIVATE_PREFIX.length) : null;
+}
 
 export const addTeamDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
     member_id: uuid,
     kind: z.enum(["contract", "rg", "cpf", "proof", "certificate", "course", "diploma", "other"]),
-    title: z.string().min(1),
-    file_url: z.string().url(),
+    title: z.string().trim().min(1).max(200),
+    file_url: z.string().url().or(z.string().regex(/^storage:dojo-documents\/[^\s]+$/)),
     file_size: z.number().optional(),
     mime_type: z.string().optional(),
     notes: z.string().optional(),
   }).parse(i))
   .handler(async ({ data, context }) => {
+    // Arquivo privado só pode estar na pasta do próprio dono (a policy do bucket também exige isso).
+    const p = privateDocPath(data.file_url);
+    if (p && !p.startsWith(`${context.userId}/`)) throw new Error("Arquivo inválido");
     const { data: row, error } = await context.supabase.from("dojo_team_documents")
       .insert({ ...data, owner_id: context.userId }).select("id").single();
     if (error) throw new Error(error.message);
@@ -1009,9 +1121,10 @@ export const getTeamDashboard = createServerFn({ method: "GET" })
     const { data: members } = await context.supabase
       .from("dojo_team_members").select("id, role, status, birth_date, full_name, photo_url");
 
-    const now = new Date();
-    const monthStart = calendarISO(new Date(now.getFullYear(), now.getMonth(), 1));
-    const nextMonth = calendarISO(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+    // Mês no fuso do Brasil (no servidor, UTC, a virada do mês chegava 3h antes).
+    const today = todayISO();
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const nextMonth = addMonthsISO(monthStart, 1);
 
     const { data: payments } = await context.supabase
       .from("dojo_team_payments").select("amount, status, kind")
@@ -1021,14 +1134,15 @@ export const getTeamDashboard = createServerFn({ method: "GET" })
     const active = list.filter((m) => m.status === "active");
     const byRole = (r: string) => active.filter((m) => m.role === r).length;
 
-    const currentMonth = now.getMonth() + 1;
-    const birthdays = list.filter((m) => {
-      if (!m.birth_date) return false;
-      return new Date(m.birth_date).getMonth() + 1 === currentMonth;
-    });
+    const currentMonth = today.slice(5, 7);
+    const birthdays = list.filter(
+      (m) => m.birth_date && String(m.birth_date).slice(5, 7) === currentMonth && m.status !== "terminated",
+    );
 
-    const payroll = (payments ?? []).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const payrollPaid = (payments ?? []).filter((p) => p.status === "paid").reduce((s, p) => s + Number(p.amount || 0), 0);
+    // Saída de caixa da folha: sem cancelados e sem descontos (desconto só reduz o líquido).
+    const outflow = (payments ?? []).filter((p) => p.status !== "canceled" && p.kind !== "discount");
+    const payroll = outflow.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const payrollPaid = outflow.filter((p) => p.status === "paid").reduce((s, p) => s + Number(p.amount || 0), 0);
     const payrollPending = payroll - payrollPaid;
 
     return {

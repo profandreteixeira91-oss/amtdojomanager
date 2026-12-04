@@ -419,7 +419,7 @@ Para corrigir dados, clique em “Editar dados” no topo (ou em “Editar” no
       "cadastrar recepcionista",
       "incluir instrutor",
     ],
-    resposta: `Em [Equipe](/dojo/app/team), clique em “Novo Colaborador”, preencha nome completo e e-mail (o e-mail é necessário para criar o login depois) e clique em “Cadastrar colaborador”. Na ficha dele ficam dados pessoais e profissionais, agenda, pagamentos, documentos e contratos.`,
+    resposta: `Em [Equipe](/dojo/app/team), clique em “Novo Colaborador”, preencha nome completo e e-mail (o e-mail é necessário para criar o login depois) e clique em “Cadastrar colaborador”. A ficha dele abre em seguida, com as abas Pessoais, Profissionais, Acesso (login e permissões), Agenda, Financeiro, Pagamentos, Documentos, Contratos e Histórico. Para trocar a foto, clique nela; a situação (Ativo, Férias, Afastado, Inativo, Desligado) muda no topo da ficha.`,
     tela: "/dojo/app/team",
     tutorial: "convidar-equipe",
     relacionadas: ["acesso-professor", "folha"],
@@ -435,10 +435,11 @@ Para corrigir dados, clique em “Editar dados” no topo (ou em “Editar” no
       "link do portal da equipe",
     ],
     resposta: `1. Cadastre a pessoa em [Equipe](/dojo/app/team) com e-mail.
-2. Em [Usuários do Sistema](/dojo/app/system-users), clique no nome dela e em “Criar login”, definindo uma senha.
-3. Marque os módulos que ela pode ver e clique em “Salvar permissões”.
+2. Em [Usuários do Sistema](/dojo/app/system-users), clique no nome dela e em “Criar login”, definindo uma senha (ou, na ficha do colaborador, aba “Acesso”).
+3. Marque os módulos que ela pode ver e clique em “Salvar permissões”. Enquanto você não salvar, vale o padrão do cargo.
 
-Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no botão “Link do Portal da Equipe”, na tela da Equipe.`,
+Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no botão “Link do Portal da Equipe”, na tela da Equipe. Só quem está com situação **Ativo** entra; em Férias, Afastado, Inativo ou Desligado o acesso fica suspenso.
+Se o e-mail já tiver conta no sistema (por exemplo, no app do aluno), o login é só vinculado e a senha dessa conta não muda: o colaborador entra com a senha que já usa.`,
     tela: "/dojo/app/system-users",
     tutorial: "convidar-equipe",
     relacionadas: ["permissoes", "senha-professor"],
@@ -466,7 +467,7 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
       "trocar senha do professor",
       "redefinir senha da recepção",
     ],
-    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), abra o cartão do colaborador e clique em “Trocar senha” para definir uma senha nova.`,
+    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), abra o cartão do colaborador e clique em “Trocar senha” para definir uma senha nova (ou na ficha dele em [Equipe](/dojo/app/team) › aba “Acesso” › “Atualizar senha”). Se o login foi vinculado a uma conta que já existia (ex.: app do aluno), a senha não pode ser trocada por aqui: o colaborador usa “Esqueci minha senha” na tela de login.`,
     tela: "/dojo/app/system-users",
     relacionadas: ["revogar-acesso", "permissoes"],
   },
@@ -479,7 +480,7 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
       "remover acesso da equipe",
       "professor saiu da academia",
     ],
-    resposta: `Em [Usuários do Sistema](/dojo/app/system-users), abra o cartão do colaborador e clique em “Revogar acesso”. Na ficha dele em [Equipe](/dojo/app/team), registre a data de desligamento (aba “Profissionais”).`,
+    resposta: `Na ficha dele em [Equipe](/dojo/app/team), clique em “Desligar” (ou mude a situação para “Desligado”): o acesso ao painel e ao Portal da Equipe é revogado na hora e a data de desligamento é registrada; o histórico fica guardado. Para só tirar o login e manter o cadastro ativo, use “Revogar acesso” em [Usuários do Sistema](/dojo/app/system-users) (ou “Desvincular” na aba “Acesso” da ficha).`,
     tela: "/dojo/app/system-users",
     relacionadas: ["senha-professor"],
   },
@@ -506,9 +507,11 @@ Professores e recepção entram pelo **Portal da Equipe**: copie o endereço no 
       "comissão e bônus do professor",
       "adiantamento do funcionário",
     ],
-    resposta: `Em [Folha de Pagamento](/dojo/app/team/payroll):
-1. “Novo lançamento”: colaborador, tipo (base, horas, aulas, bônus, adiantamento ou desconto), valor e descrição. Clique em “Registrar”.
-2. Na aba “Prévia & Fechamento”, confira o líquido de cada um e feche o mês.`,
+    resposta: `1. Na ficha do colaborador em [Equipe](/dojo/app/team) › aba “Financeiro”, escolha o tipo de pagamento (salário fixo, hora/aula, por aula…) e os valores.
+2. Em [Folha de Pagamento](/dojo/app/team/payroll), aba “Prévia & Fechamento”: o salário é calculado pelo tipo de pagamento e pelas aulas da agenda (substituições contam para quem deu a aula), menos adiantamentos e descontos do mês. Marque os colaboradores e clique em “Fechar folha”.
+3. Adiantamento, bônus, comissão, hora extra, reembolso ou desconto: “Lançamento avulso”. Bônus e afins são pagos à parte (coluna “Extras à parte”); adiantamento e desconto reduzem o salário.
+
+Tudo entra em Financeiro › Contas a pagar como pendente; use “Pagar” na aba “Lançamentos do mês” quando pagar. O ícone de impressora gera o recibo.`,
     tela: "/dojo/app/team/payroll",
     relacionadas: ["substituir-professor", "despesa"],
   },

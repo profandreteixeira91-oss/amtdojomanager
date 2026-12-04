@@ -20,6 +20,13 @@ export const listTeamSchedule = createServerFn({ method: "GET" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
+    // Garante as aulas do período (antes, além de ~8 semanas da última edição da turma a escala ficava vazia).
+    try {
+      const { materializeOccurrences } = await import("@/lib/dojo/class-occurrences.server");
+      await materializeOccurrences(context.supabase, context.userId, data.from, data.to);
+    } catch (e) {
+      console.warn("[team-schedule] materialize:", (e as Error)?.message);
+    }
     let q = context.supabase
       .from("dojo_team_schedule_view")
       .select("*")
@@ -57,49 +64,12 @@ export const generateOccurrences = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
-    // 1. Buscar schedules ativos
-    let schedulesQ = context.supabase
-      .from("dojo_class_schedules")
-      .select("id, class_id, weekday, start_time, end_time, owner_id, dojo_classes!inner(status)")
-      .eq("owner_id", context.userId);
-    if (data.class_id) schedulesQ = schedulesQ.eq("class_id", data.class_id);
-
-    const { data: schedules, error } = await schedulesQ;
-    if (error) throw new Error(error.message);
-
-    const active = (schedules ?? []).filter(
-      (s: any) => s.dojo_classes?.status === "active",
-    );
-
-    // 2. Iterar entre from-to e criar registros (idempotente por unique key)
-    const rows: any[] = [];
-    const start = new Date(data.from + "T00:00:00Z");
-    const end = new Date(data.to + "T00:00:00Z");
-    for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
-      const wd = d.getUTCDay(); // 0-6
-      for (const s of active) {
-        if (Number(s.weekday) !== wd) continue;
-        const dateStr = d.toISOString().slice(0, 10);
-        rows.push({
-          owner_id: context.userId,
-          class_id: s.class_id,
-          schedule_id: s.id,
-          occurrence_date: dateStr,
-          start_time: s.start_time,
-          end_time: s.end_time,
-          status: "scheduled",
-        });
-      }
-    }
-
-    if (rows.length === 0) return { created: 0 };
-
-    const { error: upErr } = await context.supabase
-      .from("dojo_class_occurrences")
-      .upsert(rows, { onConflict: "class_id,occurrence_date,schedule_id", ignoreDuplicates: true });
-    if (upErr) throw new Error(upErr.message);
-
-    return { created: rows.length };
+    // Idempotente; cada horário só gera aulas a partir do dia em que foi criado (não inventa aulas no passado).
+    const { materializeOccurrences } = await import("@/lib/dojo/class-occurrences.server");
+    const created = await materializeOccurrences(context.supabase, context.userId, data.from, data.to, {
+      classId: data.class_id ?? null,
+    });
+    return { created };
   });
 
 // ============ SUBSTITUIÇÃO ============
@@ -131,10 +101,22 @@ export const substituteTeacher = createServerFn({ method: "POST" })
     const originalTeacherId =
       (occ as any).original_teacher_id ?? (occ as any).dojo_classes?.teacher_id ?? null;
 
+    if (originalTeacherId && originalTeacherId === data.substitute_teacher_id) {
+      throw new Error("Escolha um professor diferente do titular da aula.");
+    }
+    if (data.apply_to_period && data.period_end && data.period_end < (occ as any).occurrence_date) {
+      throw new Error("A data final do período não pode ser anterior à aula.");
+    }
+
     const affectedOccurrenceIds: string[] = [data.occurrence_id];
 
     // Aplicar em período se solicitado
     if (data.apply_to_period && data.period_end) {
+      // As aulas do período (ex.: férias longas) precisam existir para receber o substituto.
+      const { materializeOccurrences } = await import("@/lib/dojo/class-occurrences.server");
+      await materializeOccurrences(context.supabase, context.userId, (occ as any).occurrence_date, data.period_end, {
+        classId: (occ as any).class_id,
+      });
       const { data: futureOccs } = await context.supabase
         .from("dojo_class_occurrences")
         .select("id")

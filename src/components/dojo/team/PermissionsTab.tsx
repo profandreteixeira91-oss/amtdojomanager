@@ -81,10 +81,20 @@ export function PermissionsTab({
     }
     setBusy(true);
     try {
-      await setLoginFn({ data: { id: memberId, password } });
-      toast.success(linkedUserId ? "Senha atualizada" : "Conta criada e vinculada");
+      const r: any = await setLoginFn({ data: { id: memberId, password } });
+      if (r?.linkedExisting) {
+        toast.success("Login vinculado", {
+          description: "Este e-mail já tinha conta no sistema (app do aluno ou loja). A senha dela NÃO foi trocada: o colaborador entra com a senha que já usa ou usa “Esqueci minha senha”.",
+          duration: 12000,
+        });
+      } else {
+        toast.success(linkedUserId ? "Senha atualizada" : "Login criado", {
+          description: "Passe o e-mail e a senha ao colaborador. Ele entra pelo link do Portal da Equipe.",
+        });
+      }
       setPassword("");
       qc.invalidateQueries({ queryKey: ["team-member", memberId] });
+      qc.invalidateQueries({ queryKey: ["team-member-history", memberId] });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -93,12 +103,13 @@ export function PermissionsTab({
   };
 
   const unlink = async () => {
-    if (!confirm("Desvincular esta conta de login? O colaborador perderá acesso ao painel.")) return;
+    if (!confirm("Desvincular o login? O colaborador perde o acesso ao painel e ao Portal da Equipe na hora.")) return;
     setBusy(true);
     try {
       await unlinkFn({ data: { id: memberId } });
-      toast.success("Conta desvinculada");
+      toast.success("Login desvinculado", { description: "O acesso ao sistema e ao Portal da Equipe foi removido." });
       qc.invalidateQueries({ queryKey: ["team-member", memberId] });
+      qc.invalidateQueries({ queryKey: ["team-member-history", memberId] });
     } catch (e: any) {
       toast.error(e.message);
     } finally {
@@ -115,7 +126,8 @@ export function PermissionsTab({
             <KeyRound className="h-4 w-4" /> Conta de login
           </div>
           <p className="text-xs text-muted-foreground">
-            Defina uma senha e o sistema criará a conta automaticamente com o e-mail cadastrado no perfil do colaborador. Não é necessário cadastro prévio.
+            Defina uma senha e o sistema cria o login com o e-mail do cadastro. Se o e-mail já tiver conta (ex.: app do aluno),
+            o login é só vinculado e a senha dele não muda. Só o colaborador com situação <b>Ativo</b> entra no Portal da Equipe.
           </p>
 
           <div className="rounded-md border bg-muted/30 p-2 text-xs">
@@ -178,6 +190,11 @@ export function PermissionsTab({
             </div>
           </div>
 
+          {!(initialPermissions && Object.keys(initialPermissions).length > 0) && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Permissões ainda não salvas: até você salvar, vale o padrão do cargo (o que aparece abaixo).
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {PERMISSION_MODULES.map((mod) => {
               const lvl = perms[mod.key] ?? "none";

@@ -183,8 +183,16 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
     }
     setBusy(true);
     try {
-      await saveLoginFn({ data: { id: member.id, password } });
-      toast.success(hasLogin ? "Senha atualizada" : "Login criado com sucesso");
+      const r: any = await saveLoginFn({ data: { id: member.id, password } });
+      if (r?.linkedExisting) {
+        toast.success("Login vinculado", {
+          description: "Este e-mail já tinha conta no sistema (app do aluno ou loja). A senha dela NÃO foi trocada: o colaborador entra com a senha que já usa ou usa “Esqueci minha senha”.",
+          duration: 12000,
+        });
+      } else {
+        toast.success(hasLogin ? "Senha atualizada" : "Login criado com sucesso");
+      }
+      qc.invalidateQueries({ queryKey: ["team-members"] });
       setPassOpen(false);
       setPassword("");
       setPassword2("");
@@ -212,11 +220,12 @@ function MemberRow({ member, qc }: { member: any; qc: ReturnType<typeof useQuery
   };
 
   const revokeLogin = async () => {
-    if (!confirm("Revogar o acesso deste colaborador ao painel?")) return;
+    if (!confirm("Revogar o acesso deste colaborador? Ele sai do painel e do Portal da Equipe na hora.")) return;
     setBusy(true);
     try {
       await unlinkFn({ data: { id: member.id } });
-      toast.success("Acesso revogado");
+      toast.success("Acesso revogado", { description: "Painel e Portal da Equipe bloqueados para este login." });
+      qc.invalidateQueries({ queryKey: ["team-members"] });
       qc.invalidateQueries({ queryKey: ["dojo", "team", "system-users"] });
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao revogar acesso");

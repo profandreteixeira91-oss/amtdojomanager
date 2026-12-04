@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { maskCEP, maskCPF, maskPhone } from "@/lib/br-masks";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -92,6 +93,7 @@ function TeamPage() {
   const statusFn = useServerFn(updateTeamMemberStatus);
   const purgeFn = useServerFn(purgeTeamMembers);
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -135,10 +137,12 @@ function TeamPage() {
       if (roleFilter !== "all" && m.role !== roleFilter) return false;
       if (statusFilter !== "all" && m.status !== statusFilter) return false;
       if (!s) return true;
+      const digits = s.replace(/\D/g, "");
       return (
         m.full_name?.toLowerCase().includes(s) ||
         m.email?.toLowerCase().includes(s) ||
-        m.cpf?.toLowerCase().includes(s)
+        m.cpf?.toLowerCase().includes(s) ||
+        (digits.length >= 3 && [m.phone, m.whatsapp, m.cpf].some((v: string | null) => String(v ?? "").replace(/\D/g, "").includes(digits)))
       );
     });
   }, [list.data, search, roleFilter, statusFilter]);
@@ -160,17 +164,23 @@ function TeamPage() {
     } catch {}
   };
 
+  const [creating, setCreating] = useState(false);
   const onCreate = async () => {
     if (!form.full_name.trim()) {
       toast.error("Informe o nome completo");
       return;
     }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      toast.error("E-mail inválido");
+      return;
+    }
+    setCreating(true);
     try {
       const payload = Object.fromEntries(
         Object.entries(form).map(([k, v]) => [k, v === "" ? null : v]),
       );
-      await saveFn({ data: { ...payload, full_name: form.full_name, role: form.role } as any });
-      toast.success("Colaborador cadastrado");
+      const r: any = await saveFn({ data: { ...payload, full_name: form.full_name.trim(), role: form.role } as any });
+      toast.success("Colaborador cadastrado", { description: "Complete o cadastro, o acesso e o financeiro na ficha dele." });
       setOpen(false);
       setForm({
         full_name: "", role: "teacher", email: "", phone: "", whatsapp: "",
@@ -181,14 +191,23 @@ function TeamPage() {
       });
       qc.invalidateQueries({ queryKey: ["team-members"] });
       qc.invalidateQueries({ queryKey: ["team-dashboard"] });
+      if (r?.id) navigate({ to: "/dojo/app/team/$id", params: { id: r.id } });
     } catch (e: any) {
       toast.error(e.message);
+    } finally {
+      setCreating(false);
     }
   };
 
   const onStatusChange = async (id: string, status: string) => {
+    if (status === "terminated" && !confirm("Marcar como desligado? O acesso ao sistema e ao Portal da Equipe é revogado.")) return;
     try {
-      await statusFn({ data: { id, status: status as any } });
+      const r: any = await statusFn({ data: { id, status: status as any } });
+      toast.success(`Situação: ${STATUS_LABELS[status] ?? status}`, {
+        description: r?.hasLogin
+          ? r.portalActive ? "Acesso ao Portal da Equipe liberado." : "Acesso ao Portal da Equipe suspenso enquanto não estiver Ativo."
+          : undefined,
+      });
       qc.invalidateQueries({ queryKey: ["team-members"] });
       qc.invalidateQueries({ queryKey: ["team-dashboard"] });
     } catch (e: any) {
@@ -243,11 +262,15 @@ function TeamPage() {
   ];
 
 
+  const MASKS: Record<string, (v: string) => string> = {
+    cpf: maskCPF, phone: maskPhone, whatsapp: maskPhone, emergency_contact_phone: maskPhone, zip_code: maskCEP,
+    state: (v) => v.toUpperCase().slice(0, 2),
+  };
   const fld = (k: string, ph: string, extra?: any) => (
     <Input
       placeholder={ph}
       value={form[k] ?? ""}
-      onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+      onChange={(e) => setForm({ ...form, [k]: MASKS[k] ? MASKS[k](e.target.value) : e.target.value })}
       {...extra}
     />
   );
@@ -279,7 +302,17 @@ function TeamPage() {
               {fld("cpf", "CPF")}
               {fld("rg", "RG")}
               {fld("birth_date", "Data de nascimento", { type: "date" })}
-              {fld("gender", "Sexo")}
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={form.gender ?? ""}
+                onChange={(e) => setForm({ ...form, gender: e.target.value })}
+              >
+                <option value="">Sexo</option>
+                <option value="masculino">Masculino</option>
+                <option value="feminino">Feminino</option>
+                <option value="outro">Outro</option>
+                <option value="prefiro_nao_informar">Prefiro não informar</option>
+              </select>
               {fld("nationality", "Nacionalidade")}
               {fld("admission_date", "Data de admissão", { type: "date" })}
             </div>
@@ -299,8 +332,9 @@ function TeamPage() {
             <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
               <Input
                 placeholder="CEP"
+                inputMode="numeric"
                 value={form.zip_code ?? ""}
-                onChange={(e) => setForm({ ...form, zip_code: e.target.value })}
+                onChange={(e) => setForm({ ...form, zip_code: maskCEP(e.target.value) })}
                 onBlur={(e) => lookupCep(e.target.value)}
               />
               <div className="md:col-span-2">{fld("address_street", "Rua")}</div>
@@ -322,8 +356,8 @@ function TeamPage() {
           <p className="text-xs text-muted-foreground">
             Após criar o cadastro você poderá completar graduação, confederação, documentos, permissões, agenda e financeiro na tela do colaborador.
           </p>
-          <Button onClick={onCreate} className="w-full bg-red-600 text-white hover:bg-red-500">
-            Cadastrar colaborador
+          <Button onClick={() => void onCreate()} disabled={creating} className="w-full bg-red-600 text-white hover:bg-red-500">
+            {creating ? "Cadastrando…" : "Cadastrar colaborador"}
           </Button>
         </div>
       </DialogContent>
