@@ -1,4 +1,4 @@
-/** Proventos, descontos, líquido e encargos de um holerite (prévia ou fechado). Só apresentação. */
+/** Proventos, descontos, líquido e encargos de um documento da folha (prévia ou fechado). Só apresentação. */
 import { AlertTriangle } from "lucide-react";
 import type { CalcResult } from "@/lib/dojo/hr/payroll-calc";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,16 @@ export function PayslipBreakdown({ calc, compact }: { calc: CalcResult; compact?
           ))}
         </div>
       )}
+      {!compact && calc.info && calc.info.length > 0 && (
+        <dl className="grid gap-x-4 gap-y-1 rounded-xl bg-neutral-50 px-3 py-2 text-[12px] sm:grid-cols-2">
+          {calc.info.map(([k, v]) => (
+            <div key={k} className="min-w-0">
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{k}</dt>
+              <dd className="font-medium text-neutral-800">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <Block title="Proventos" rows={earnings} tone="earning" total={calc.gross} />
       <Block title="Descontos" rows={deductions} tone="deduction" total={calc.totalDeductions} />
       <div className="flex items-center justify-between rounded-xl bg-neutral-900 px-3 py-2.5 text-white">
@@ -30,7 +40,8 @@ export function PayslipBreakdown({ calc, compact }: { calc: CalcResult; compact?
           <Pair label="Base INSS" value={brl(calc.baseInss)} />
           <Pair label="Base IRRF" value={brl(calc.baseIrrf)} />
           <Pair label="IRRF" value={calc.irrfRate ? `${String(calc.irrfRate).replace(".", ",")}%${calc.irrfMethod === "simplified" ? " (simplificado)" : ""}` : "isento"} />
-          <Pair label="FGTS do mês" value={brl(calc.fgts)} />
+          <Pair label={calc.document === "holerite" ? "FGTS do mês" : "FGTS"} value={brl(calc.fgts)} />
+          {Number(calc.employer.fine || 0) > 0 && <Pair label="Multa do FGTS" value={brl(Number(calc.employer.fine))} />}
           <Pair label="INSS patronal" value={brl(calc.employer.inss)} />
           <Pair label="Custo da academia" value={brl(calc.gross + calc.employer.total)} />
         </dl>

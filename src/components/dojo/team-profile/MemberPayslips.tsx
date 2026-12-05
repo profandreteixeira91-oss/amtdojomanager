@@ -1,4 +1,7 @@
-/** Holerites do colaborador (ficha › Remuneração e pagamentos › Holerites): mês corrente em prévia e os fechados. */
+/**
+ * Holerites e recibos do colaborador (ficha › Remuneração e pagamentos › Holerites): mês corrente em prévia, holerites
+ * fechados e os recibos de férias, 13º e o termo de rescisão.
+ */
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,6 +20,13 @@ import { brl } from "./labels";
 
 const brDay = (d?: string | null) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "—");
 const monthName = (m: string) => new Date(`${m.slice(0, 7)}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+function docTitle(r: any) {
+  if (r.kind === "vacation") return `Férias ${brDay(r.period_start)} a ${brDay(r.period_end)}`;
+  if (r.kind === "thirteenth_1") return `13º salário ${String(r.competence).slice(0, 4)} — 1ª parcela`;
+  if (r.kind === "thirteenth_2") return `13º salário ${String(r.competence).slice(0, 4)} — 2ª parcela`;
+  if (r.kind === "termination") return `Rescisão — ${brDay(r.period_end)}`;
+  return monthName(r.competence);
+}
 
 export function MemberPayslips({ memberId, hasConfig }: { memberId: string; hasConfig: boolean }) {
   const listFn = useServerFn(listMemberPayslips);
@@ -25,8 +35,9 @@ export function MemberPayslips({ memberId, hasConfig }: { memberId: string; hasC
   const q = useQuery({ queryKey: ["team-member-payslips", memberId], queryFn: () => listFn({ data: { member_id: memberId } }) });
   const [busyId, setBusyId] = useState<string | null>(null);
   const month = todayISO().slice(0, 7);
-  const rows = (q.data ?? []) as any[];
-  const hasCurrent = rows.some((r) => String(r.competence).startsWith(month));
+  // Férias programadas (rascunho) e registros de férias pagas fora do sistema ficam na aba Férias e 13º.
+  const rows = ((q.data ?? []) as any[]).filter((r) => r.kind === "monthly" || (r.status === "closed" && !r.details?.historical));
+  const hasCurrent = rows.some((r) => r.kind === "monthly" && String(r.competence).startsWith(month));
 
   const print = async (key: string, payload: any) => {
     setBusyId(key);
@@ -42,9 +53,9 @@ export function MemberPayslips({ memberId, hasConfig }: { memberId: string; hasC
 
   return (
     <Panel
-      title="Holerites"
+      title="Holerites e recibos"
       icon={FileText}
-      description="Os holerites são fechados na Folha de Pagamento. Aqui ficam para consultar e reimprimir."
+      description="Holerites, férias, 13º e rescisão fechados ficam aqui para consultar e reimprimir."
       action={
         <Button size="sm" variant="outline" asChild>
           <Link to="/dojo/app/team/payroll"><ExternalLink className="mr-1 h-4 w-4" /> Folha</Link>
@@ -59,7 +70,7 @@ export function MemberPayslips({ memberId, hasConfig }: { memberId: string; hasC
         <div className="space-y-2">
           {!hasCurrent && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-neutral-200 bg-neutral-50/60 px-3 py-2.5">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[12rem] flex-1">
                 <div className="text-sm font-medium capitalize text-neutral-900">{monthName(month)}</div>
                 <div className="text-[11px] text-neutral-500">Ainda não fechado: a prévia usa os valores de hoje.</div>
               </div>
@@ -77,10 +88,10 @@ export function MemberPayslips({ memberId, hasConfig }: { memberId: string; hasC
                 const paid = r.salary?.status === "paid";
                 return (
                   <li key={r.id} className="flex flex-wrap items-center gap-3 bg-white px-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium capitalize text-neutral-900">{monthName(r.competence)}</div>
+                    <div className="min-w-[12rem] flex-1">
+                      <div className={cn("text-sm font-medium text-neutral-900", r.kind === "monthly" && "capitalize")}>{docTitle(r)}</div>
                       <div className="text-[11px] text-neutral-500">
-                        {employmentLabel(r.employment_type)} · bruto {brl(r.gross)} · descontos {brl(r.total_deductions)}
+                        {r.kind === "monthly" ? employmentLabel(r.employment_type) : "Recibo"} · bruto {brl(r.gross)} · descontos {brl(r.total_deductions)}
                         {closed ? ` · pagamento ${paid && r.salary?.paid_at ? `feito em ${brDay(r.salary.paid_at)}` : `em ${brDay(r.pay_date)}`}` : ""}
                       </div>
                     </div>
@@ -93,7 +104,7 @@ export function MemberPayslips({ memberId, hasConfig }: { memberId: string; hasC
                     </span>
                     <Button size="sm" variant="outline" className="h-8" disabled={busyId === r.id} onClick={() => void print(r.id, { id: r.id })}>
                       {busyId === r.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Printer className="mr-1 h-4 w-4" />}
-                      {closed ? "Holerite" : "Prévia"}
+                      {!closed ? "Prévia" : r.kind === "monthly" ? "Holerite" : r.kind === "termination" ? "Termo" : "Recibo"}
                     </Button>
                   </li>
                 );

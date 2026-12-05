@@ -63,7 +63,10 @@ export const PAYMENT_KINDS = [
   ["discount", "Desconto"],
   ["other", "Outro"],
 ] as const;
-export const paymentKindLabel = (k?: string | null) => PAYMENT_KINDS.find(([x]) => x === k)?.[1] ?? k ?? "—";
+/** Tipos lançados só pela folha (documento próprio): não aparecem no formulário de lançamento. */
+const DOC_PAYMENT_KINDS: Record<string, string> = { vacation: "Férias", thirteenth: "13º salário", termination: "Rescisão" };
+export const paymentKindLabel = (k?: string | null) =>
+  PAYMENT_KINDS.find(([x]) => x === k)?.[1] ?? (k ? DOC_PAYMENT_KINDS[k] : undefined) ?? k ?? "—";
 
 export const METHOD_LABEL: Record<string, string> = {
   pix: "PIX", transfer: "Transferência", cash: "Dinheiro", card: "Cartão", other: "Outro",

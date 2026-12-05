@@ -16,6 +16,8 @@
 import { monthDayCounts } from "./business-days";
 import { inssCeiling, inssProgressive, irrfByTable, irrfReduction, round2, type TaxTable } from "./tax-tables";
 
+export { round2 };
+
 export type EmploymentType = "clt" | "intern" | "apprentice" | "autonomous" | "mei" | "pj" | "other";
 
 export const EMPLOYMENT_TYPES: Array<{ key: EmploymentType; label: string; hint: string }> = [
@@ -67,10 +69,21 @@ export type CalcInput = {
   launched: LaunchedPayment[];
   table: TaxTable;
   employerInssRate: number;
+  /** Dias de salário do mês (padrão 30): menos nas férias e no mês da rescisão. */
+  baseDays?: number;
+  /** Rótulo do salário-base (ex.: "Saldo de salário" na rescisão). */
+  baseLabel?: string;
+  /**
+   * Férias gozadas no mês: o recibo de férias já reteve INSS sobre a parte do mês. O INSS do mês é calculado sobre o
+   * total (salário + férias do mês) e desconta o que o recibo reteve, para respeitar as faixas e o teto.
+   */
+  vacation?: { days: number; inssBase: number; inssWithheld: number } | null;
 };
 
+export type DocumentKind = "holerite" | "bolsa" | "rpa" | "recibo" | "ferias" | "decimo" | "rescisao";
+
 export type CalcResult = {
-  document: "holerite" | "bolsa" | "rpa" | "recibo";
+  document: DocumentKind;
   withholds: boolean;
   items: PayslipItem[];
   gross: number;
@@ -84,9 +97,12 @@ export type CalcResult = {
   irrf: number;
   irrfRate: number;
   irrfMethod: "legal" | "simplified" | null;
-  employer: { fgts: number; inss: number; total: number };
+  /** fine = multa do FGTS na rescisão (40% ou 20%). */
+  employer: { fgts: number; inss: number; total: number; fine?: number };
   mergedPaymentIds: string[];
   warnings: string[];
+  /** Linhas de informação do documento (período de gozo, avos, aviso prévio…). */
+  info?: Array<[string, string]>;
 };
 
 const n = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
@@ -96,7 +112,30 @@ export function documentTitle(doc: CalcResult["document"]) {
   return doc === "holerite" ? "Recibo de pagamento de salário"
     : doc === "bolsa" ? "Recibo de pagamento de bolsa-estágio"
       : doc === "rpa" ? "Recibo de pagamento a autônomo (RPA)"
-        : "Recibo de pagamento";
+        : doc === "ferias" ? "Aviso e recibo de férias"
+          : doc === "decimo" ? "Recibo de 13º salário"
+            : doc === "rescisao" ? "Termo de rescisão do contrato de trabalho"
+              : "Recibo de pagamento";
+}
+
+/**
+ * IRRF de um rendimento: dedução legal (INSS + dependentes + pensão) ou desconto simplificado, o que for melhor;
+ * tabela progressiva; redução da Lei 15.270 pelo rendimento tributável; retenção de até R$ 10 dispensada.
+ * Serve ao mês, às férias (calculadas em separado) e ao 13º (tributação exclusiva).
+ */
+export function irrfFor(taxableIncome: number, inss: number, dependents: number, otherDeductions: number, t: TaxTable) {
+  if (!(taxableIncome > 0)) return { irrf: 0, base: 0, rate: 0, method: null as CalcResult["irrfMethod"] };
+  const legal = n(inss) + n(dependents) * t.irrfDependent + n(otherDeductions);
+  const useSimplified = t.irrfSimplified > legal;
+  const base = Math.max(0, round2(taxableIncome - (useSimplified ? t.irrfSimplified : legal)));
+  const byTable = irrfByTable(base, t);
+  const reduced = Math.max(0, round2(byTable.tax - irrfReduction(taxableIncome, byTable.tax, t)));
+  return {
+    irrf: reduced <= t.irrfMinimum ? 0 : reduced,
+    base,
+    rate: byTable.rate,
+    method: (useSimplified ? "simplified" : "legal") as CalcResult["irrfMethod"],
+  };
 }
 
 export function computePayslip(c: CalcInput): CalcResult {
@@ -131,9 +170,11 @@ export function computePayslip(c: CalcInput): CalcResult {
 
   // ---- proventos fixos e da agenda ----
   let taxable = 0;
-  const base = usesBase ? n(c.baseSalary) : 0;
-  const baseLabel = isClt ? "Salário base" : isIntern ? "Bolsa-estágio" : isRpa ? "Serviços prestados" : "Remuneração";
-  taxable += earn("001", baseLabel, base, isClt ? "30 dias" : null);
+  const days = c.baseDays == null ? 30 : Math.min(30, Math.max(0, Number(c.baseDays)));
+  const fullBase = usesBase ? n(c.baseSalary) : 0;
+  const base = round2((fullBase * days) / 30);
+  const baseLabel = c.baseLabel ?? (isClt ? "Salário base" : isIntern ? "Bolsa-estágio" : isRpa ? "Serviços prestados" : "Remuneração");
+  taxable += earn("001", baseLabel, base, isClt || days < 30 ? `${days} dias` : null);
   const hourly = usesHours ? n(c.hourlyRate) * n(c.hours) : 0;
   taxable += earn("002", "Horas-aula", hourly, fmtH(n(c.hours)));
   const perClass = usesClasses ? n(c.perClassRate) * n(c.classes) : 0;
@@ -143,7 +184,7 @@ export function computePayslip(c: CalcInput): CalcResult {
 
   // Valor da hora para horas extras, atrasos e adicional noturno.
   const monthlyHours = n(c.weeklyHours || 44) * 5;
-  const salaryRef = base > 0 ? base : variable;
+  const salaryRef = fullBase > 0 ? fullBase : variable;
   const hourBase = type === "hourly" && n(c.hourlyRate) > 0 ? n(c.hourlyRate) : monthlyHours > 0 ? salaryRef / monthlyHours : 0;
 
   const inp = c.inputs ?? {};
@@ -212,25 +253,24 @@ export function computePayslip(c: CalcInput): CalcResult {
   // ---- INSS ----
   let inss = 0;
   const ceiling = inssCeiling(t);
-  const baseInss = isClt || isRpa ? Math.min(taxableIncome, ceiling) : 0;
-  if (isClt) inss = inssProgressive(baseInss, t);
+  const vac = isClt && c.vacation && c.vacation.days > 0 ? c.vacation : null;
+  // Com férias no mês, a base do INSS soma a parte das férias (o recibo de férias já reteve a parte dele).
+  const baseInss = isClt || isRpa ? Math.min(taxableIncome + (vac ? n(vac.inssBase) : 0), ceiling) : 0;
+  if (isClt) inss = Math.max(0, round2(inssProgressive(baseInss, t) - (vac ? n(vac.inssWithheld) : 0)));
   if (isRpa) inss = round2(baseInss * (t.autonomousInssRate / 100));
-  deduct("101", "INSS", inss, isRpa ? `${t.autonomousInssRate}%` : null);
+  deduct("101", vac ? "INSS (descontado o retido nas férias)" : "INSS", inss, isRpa ? `${t.autonomousInssRate}%` : null);
 
-  // ---- IRRF ----
+  // ---- IRRF (as férias são tributadas em separado, no recibo delas) ----
   let irrf = 0;
   let irrfRate = 0;
   let baseIrrf = 0;
   let irrfMethod: CalcResult["irrfMethod"] = null;
   if (withholds && taxableIncome > 0) {
-    const legal = inss + n(c.irDependents) * t.irrfDependent + irDeductibleExtra;
-    const useSimplified = t.irrfSimplified > legal;
-    irrfMethod = useSimplified ? "simplified" : "legal";
-    baseIrrf = Math.max(0, round2(taxableIncome - (useSimplified ? t.irrfSimplified : legal)));
-    const byTable = irrfByTable(baseIrrf, t);
-    irrfRate = byTable.rate;
-    const reduced = Math.max(0, round2(byTable.tax - irrfReduction(taxableIncome, byTable.tax, t)));
-    irrf = reduced <= t.irrfMinimum ? 0 : reduced;
+    const r = irrfFor(taxableIncome, inss, n(c.irDependents), irDeductibleExtra, t);
+    irrf = r.irrf;
+    irrfRate = r.rate;
+    baseIrrf = r.base;
+    irrfMethod = r.method;
   }
   deduct("102", "IRRF", irrf, irrfRate ? `${String(irrfRate).replace(".", ",")}%` : null);
 
@@ -238,8 +278,8 @@ export function computePayslip(c: CalcInput): CalcResult {
   if (isRpa && n(c.issRate) > 0) deduct("103", "ISS", taxableIncome * (n(c.issRate) / 100), `${String(n(c.issRate)).replace(".", ",")}%`);
 
   // ---- vale-transporte (até 6% do salário-base, limitado ao custo) ----
-  if (isClt && c.transportVoucher) {
-    const cap = salaryRef * (t.transportVoucherRate / 100);
+  if (isClt && c.transportVoucher && days > 0) {
+    const cap = ((salaryRef * days) / 30) * (t.transportVoucherRate / 100);
     const cost = c.transportVoucherCost == null ? cap : n(c.transportVoucherCost);
     deduct("104", "Vale-transporte", Math.min(cap, cost), `${t.transportVoucherRate}%`);
   }
@@ -268,7 +308,8 @@ export function computePayslip(c: CalcInput): CalcResult {
   const fgts = isClt ? round2(baseFgts * ((emp === "apprentice" ? t.apprenticeFgtsRate : t.fgtsRate) / 100)) : 0;
   const employerInss = isClt || isRpa ? round2(taxableIncome * (n(c.employerInssRate) / 100)) : 0;
 
-  if (isClt && base > 0 && base < t.minWage && n(c.weeklyHours || 44) >= 44) {
+  if (vac) warnings.push(`Férias no mês: salário de ${days} dias; as férias estão no recibo de férias.`);
+  if (isClt && fullBase > 0 && fullBase < t.minWage && n(c.weeklyHours || 44) >= 44) {
     warnings.push("Salário base abaixo do salário mínimo para jornada integral.");
   }
 

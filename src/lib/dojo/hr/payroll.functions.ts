@@ -14,15 +14,18 @@ import type { Json } from "@/integrations/supabase/types";
 import { ensureExpenseForPayment } from "@/lib/dojo/team.functions";
 import { cleanInputs, cleanItems, computePayslip, documentTitle, type CalcResult, type LaunchedPayment, type PayslipInputs, type PayslipItem } from "./payroll-calc";
 import { taxTableFor, round2 } from "./tax-tables";
-import { payDateFor, payDayRuleLabel, taxGuideDueDate } from "./business-days";
+import { bankDayOnOrBefore, payDateFor, payDayRuleLabel, taxGuideDueDate } from "./business-days";
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Identificador inválido");
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido");
 
-type Sb = any;
+export type Sb = any;
 
-function monthStart(month: string) { return `${month}-01`; }
-function nextMonthStart(month: string) {
+/** Lançamentos que não entram no holerite mensal (são pagos por documento próprio ou à parte). */
+const NOT_IN_PAYSLIP = ["salary", "reimbursement", "vacation", "thirteenth", "termination"];
+
+export function monthStart(month: string) { return `${month}-01`; }
+export function nextMonthStart(month: string) {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m, 1));
   return d.toISOString().slice(0, 10);
@@ -38,11 +41,11 @@ function isMyOccurrence(o: any, memberId: string) {
   if (o.substitute_teacher_id) return o.substitute_teacher_id === memberId;
   return (o.original_teacher_id ?? o.dojo_classes?.teacher_id ?? null) === memberId;
 }
-const compLabel = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
+export const compLabel = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
 // ============ contexto do mês ============
 
-async function loadMonth(sb: Sb, ownerId: string, month: string) {
+export async function loadMonth(sb: Sb, ownerId: string, month: string) {
   const start = monthStart(month);
   const end = nextMonthStart(month);
   try {
@@ -51,18 +54,33 @@ async function loadMonth(sb: Sb, ownerId: string, month: string) {
     await materializeOccurrences(sb, ownerId, start, last);
   } catch { /* a agenda é complementar: sem ela, horas e aulas ficam zeradas */ }
 
-  const [members, configs, occs, att, pays, slips, settings] = await Promise.all([
+  const [members, configs, occs, att, pays, slips, settings, vacations] = await Promise.all([
     sb.from("dojo_team_members").select("*").order("full_name"),
     sb.from("dojo_team_payroll_config").select("*"),
     sb.from("dojo_class_occurrences")
-      .select("id, start_time, end_time, original_teacher_id, substitute_teacher_id, status, dojo_classes(teacher_id)")
+      .select("id, occurrence_date, start_time, end_time, original_teacher_id, substitute_teacher_id, status, dojo_classes(teacher_id)")
       .gte("occurrence_date", start).lt("occurrence_date", end).neq("status", "canceled").limit(10000),
-    sb.from("dojo_team_attendance").select("member_id, hours_worked").gte("work_date", start).lt("work_date", end),
+    sb.from("dojo_team_attendance").select("member_id, work_date, hours_worked").gte("work_date", start).lt("work_date", end),
     sb.from("dojo_team_payments").select("id, member_id, kind, amount, status, description, notes").eq("reference_month", start),
-    sb.from("dojo_team_payslips").select("*").eq("competence", start).neq("status", "canceled"),
+    sb.from("dojo_team_payslips").select("*").eq("competence", start).eq("kind", "monthly").neq("status", "canceled"),
     sb.from("dojo_hr_settings").select("*").eq("owner_id", ownerId).maybeSingle(),
+    // Férias fechadas com gozo no mês: reduzem o salário e entram na base do INSS do mês.
+    sb.from("dojo_team_payslips").select("member_id, details").eq("kind", "vacation").eq("status", "closed")
+      .lt("period_start", end).gte("period_end", start),
   ]);
-  for (const r of [members, configs, pays, slips]) if (r.error) throw new Error(r.error.message);
+  const { data: terms } = await sb.from("dojo_team_payslips").select("member_id").eq("kind", "termination").eq("competence", start).eq("status", "closed");
+  for (const r of [members, configs, pays, slips, vacations]) if (r.error) throw new Error(r.error.message);
+  const vacationByMember = new Map<string, { days: number; inssBase: number; inssWithheld: number }>();
+  for (const v of (vacations.data ?? []) as any[]) {
+    const part = v.details?.by_month?.[month];
+    if (!part) continue;
+    const cur = vacationByMember.get(v.member_id) ?? { days: 0, inssBase: 0, inssWithheld: 0 };
+    vacationByMember.set(v.member_id, {
+      days: cur.days + Number(part.days || 0),
+      inssBase: round2(cur.inssBase + Number(part.base || 0)),
+      inssWithheld: round2(cur.inssWithheld + Number(part.inss || 0)),
+    });
+  }
   return {
     month, start,
     members: (members.data ?? []) as any[],
@@ -72,24 +90,34 @@ async function loadMonth(sb: Sb, ownerId: string, month: string) {
     pays: (pays.data ?? []) as any[],
     slips: new Map(((slips.data ?? []) as any[]).map((s) => [s.member_id, s])),
     settings: (settings.data ?? null) as any,
+    vacationByMember,
+    terminated: new Set(((terms ?? []) as any[]).map((t) => t.member_id as string)),
   };
 }
-type MonthCtx = Awaited<ReturnType<typeof loadMonth>>;
+export type MonthCtx = Awaited<ReturnType<typeof loadMonth>>;
 
-/** Cálculo ao vivo de um colaborador (rascunho/prévia). */
-function liveCalc(ctx: MonthCtx, m: any, inputsOverride?: PayslipInputs) {
+/**
+ * Cálculo ao vivo de um colaborador (rascunho/prévia). `until` limita a agenda e o salário ao último dia trabalhado
+ * (saldo de salário da rescisão).
+ */
+export function liveCalc(ctx: MonthCtx, m: any, inputsOverride?: PayslipInputs, until?: string) {
   const cfg: any = ctx.configs.get(m.id) ?? null;
-  const mine = ctx.occs.filter((o) => isMyOccurrence(o, m.id));
+  const mine = ctx.occs.filter((o) => isMyOccurrence(o, m.id) && (!until || String(o.occurrence_date ?? "") <= until));
   const classes = mine.length;
   const scheduleHours = mine.reduce((s, o) => s + hoursBetween(o.start_time, o.end_time), 0);
-  const attHours = ctx.att.filter((a) => a.member_id === m.id).reduce((s, a) => s + Number(a.hours_worked || 0), 0);
+  const attHours = ctx.att.filter((a) => a.member_id === m.id && (!until || String(a.work_date) <= until)).reduce((s, a) => s + Number(a.hours_worked || 0), 0);
   const hours = round2(attHours > 0 ? attHours : scheduleHours);
   const draft = ctx.slips.get(m.id);
   const inputs = inputsOverride ?? cleanInputs(draft?.inputs);
   const launched: LaunchedPayment[] = ctx.pays
-    .filter((p) => p.member_id === m.id && p.kind !== "salary" && p.kind !== "reimbursement" && p.status !== "canceled")
+    .filter((p) => p.member_id === m.id && !NOT_IN_PAYSLIP.includes(p.kind) && p.status !== "canceled")
     .map((p) => ({ id: p.id, kind: p.kind, amount: Number(p.amount), status: p.status, description: p.description }));
   const year = Number(ctx.month.slice(0, 4));
+  const vacation = ctx.vacationByMember.get(m.id) ?? null;
+  // Saldo de salário: dias até o último dia (mês inteiro trabalhado = 30 dias).
+  const lastOfMonth = new Date(Date.UTC(Number(ctx.month.slice(0, 4)), Number(ctx.month.slice(5, 7)), 0)).getUTCDate();
+  const untilDays = until ? (Number(until.slice(8, 10)) >= lastOfMonth ? 30 : Math.min(30, Number(until.slice(8, 10)))) : 30;
+  const baseDays = Math.max(0, untilDays - (vacation?.days ?? 0));
   const calc = computePayslip({
     competence: ctx.month,
     employment: cfg?.employment_type ?? null,
@@ -110,13 +138,16 @@ function liveCalc(ctx: MonthCtx, m: any, inputsOverride?: PayslipInputs) {
     launched,
     table: taxTableFor(year, ctx.settings?.tax_tables),
     employerInssRate: Number(ctx.settings?.employer_inss_rate || 0),
+    baseDays,
+    baseLabel: until ? "Saldo de salário" : undefined,
+    vacation,
   });
   const payDate = payDateFor(ctx.month, cfg?.pay_day_rule, cfg?.pay_day);
   return { cfg, calc, inputs, hours, classes, payDate };
 }
 
 /** Holerite fechado no mesmo formato do cálculo ao vivo. */
-function storedResult(s: any): CalcResult {
+export function storedResult(s: any): CalcResult {
   const ec = (s.employer_costs ?? {}) as any;
   return {
     document: (s.snapshot?.document ?? "holerite") as CalcResult["document"],
@@ -126,9 +157,10 @@ function storedResult(s: any): CalcResult {
     baseInss: Number(s.base_inss ?? 0), inss: Number(s.inss ?? 0), baseFgts: Number(s.base_fgts ?? 0), fgts: Number(s.fgts ?? 0),
     baseIrrf: Number(s.base_irrf ?? 0), irrf: Number(s.irrf ?? 0), irrfRate: Number(s.snapshot?.irrfRate ?? 0),
     irrfMethod: s.snapshot?.irrfMethod ?? null,
-    employer: { fgts: Number(ec.fgts ?? 0), inss: Number(ec.inss ?? 0), total: Number(ec.total ?? 0) },
+    employer: { fgts: Number(ec.fgts ?? 0), inss: Number(ec.inss ?? 0), total: Number(ec.total ?? 0), fine: ec.fine == null ? undefined : Number(ec.fine) },
     mergedPaymentIds: Array.isArray(s.snapshot?.merged_payment_ids) ? s.snapshot.merged_payment_ids : [],
-    warnings: [],
+    warnings: Array.isArray(s.details?.warnings) ? s.details.warnings : [],
+    info: Array.isArray(s.snapshot?.info) ? s.snapshot.info : Array.isArray(s.details?.info) ? s.details.info : undefined,
   };
 }
 
@@ -165,6 +197,7 @@ export const getPayrollMonth = createServerFn({ method: "POST" })
           pay_rule: payDayRuleLabel(live.cfg?.pay_day_rule, live.cfg?.pay_day),
           hours: live.hours,
           classes: live.classes,
+          vacation_days: ctx.vacationByMember.get(m.id)?.days ?? 0,
           inputs: closed ? cleanInputs(slip.inputs) : live.inputs,
           calc: calc as unknown as Json,
           payslip: slip ? {
@@ -215,24 +248,30 @@ export const savePayslipInputs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ member_id: uuid, month: monthSchema, inputs: inputsSchema }).parse(i))
   .handler(async ({ data, context }) => {
-    const ctx = await loadMonth(context.supabase, context.userId, data.month);
-    const m = ctx.members.find((x) => x.id === data.member_id);
-    if (!m) throw new Error("Colaborador não encontrado");
-    const slip = ctx.slips.get(m.id);
-    if (slip?.status === "closed") throw new Error("O holerite deste mês já está fechado. Reabra para mudar.");
-    const inputs = cleanInputs(data.inputs);
-    const live = liveCalc(ctx, m, inputs);
-    const row = {
-      owner_id: context.userId, member_id: m.id, competence: ctx.start, status: "draft",
-      employment_type: live.cfg?.employment_type ?? null, pay_date: live.payDate, inputs: inputs as unknown as Json,
-      ...calcColumns(live.calc),
-    };
-    const res = slip
-      ? await (context.supabase as Sb).from("dojo_team_payslips").update(row).eq("id", slip.id)
-      : await (context.supabase as Sb).from("dojo_team_payslips").insert(row);
-    if (res.error) throw new Error(res.error.message);
-    return { calc: live.calc as unknown as Json };
+    const calc = await saveDraftInputs(context.supabase, context.userId, data.member_id, data.month, data.inputs);
+    return { calc: calc as unknown as Json };
   });
+
+/** Grava as variáveis do mês no rascunho do holerite (criando-o se preciso) e devolve o cálculo. */
+export async function saveDraftInputs(sb: Sb, ownerId: string, memberId: string, month: string, rawInputs: unknown) {
+  const ctx = await loadMonth(sb, ownerId, month);
+  const m = ctx.members.find((x) => x.id === memberId);
+  if (!m) throw new Error("Colaborador não encontrado");
+  const slip = ctx.slips.get(m.id);
+  if (slip?.status === "closed") throw new Error("O holerite deste mês já está fechado. Reabra para mudar.");
+  const inputs = cleanInputs(rawInputs);
+  const live = liveCalc(ctx, m, inputs);
+  const row = {
+    owner_id: ownerId, member_id: m.id, competence: ctx.start, kind: "monthly", status: "draft",
+    employment_type: live.cfg?.employment_type ?? null, pay_date: live.payDate, inputs: inputs as unknown as Json,
+    ...calcColumns(live.calc),
+  };
+  const res = slip
+    ? await sb.from("dojo_team_payslips").update(row).eq("id", slip.id)
+    : await sb.from("dojo_team_payslips").insert(row);
+  if (res.error) throw new Error(res.error.message);
+  return live.calc;
+}
 
 /** Cálculo ao vivo para o formulário de variáveis (sem gravar). */
 export const previewPayslip = createServerFn({ method: "POST" })
@@ -246,7 +285,7 @@ export const previewPayslip = createServerFn({ method: "POST" })
     return { calc: live.calc as unknown as Json, pay_date: live.payDate };
   });
 
-function calcColumns(c: CalcResult) {
+export function calcColumns(c: CalcResult) {
   return {
     items: c.items as unknown as Json,
     gross: c.gross, total_deductions: c.totalDeductions, net: c.net,
@@ -277,6 +316,7 @@ export const closePayslips = createServerFn({ method: "POST" })
       if (!m) { skipped.push({ member_id: id, reason: "Colaborador não encontrado" }); continue; }
       const slip = ctx.slips.get(id);
       if (slip?.status === "closed") { skipped.push({ member_id: id, reason: `${m.full_name}: já fechado` }); continue; }
+      if (ctx.terminated.has(id)) { skipped.push({ member_id: id, reason: `${m.full_name}: o saldo de salário deste mês está na rescisão` }); continue; }
       if (legacySalary(ctx, id, slip)) {
         skipped.push({ member_id: id, reason: `${m.full_name}: já existe salário lançado neste mês (cancele-o para fechar com holerite)` });
         continue;
@@ -397,20 +437,35 @@ export const reopenPayslip = createServerFn({ method: "POST" })
   });
 
 /**
- * Guias da competência em Contas a pagar, somando os holerites fechados: FGTS (FGTS Digital) e INSS + IRRF retidos
- * + INSS patronal (DCTFWeb), vencendo no dia 20 do mês seguinte. Guia já paga não é alterada.
+ * Guias da competência em Contas a pagar, somando os documentos fechados, vencendo no dia 20 do mês seguinte:
+ * - FGTS (FGTS Digital): holerites e férias da competência, 1ª parcela do 13º paga no mês e 2ª parcela (dezembro).
+ *   O FGTS da rescisão (com a multa) tem guia própria, lançada no fechamento da rescisão.
+ * - INSS + IRRF retidos + INSS patronal (DCTFWeb): holerites, férias e rescisões da competência.
+ * - Em dezembro, guia à parte do INSS/IRRF do 13º (DCTFWeb anual), vencendo em 20/12.
+ * Guia já paga não é alterada.
  */
-async function refreshGuides(sb: Sb, ownerId: string, month: string, settings: any) {
+export async function refreshGuides(sb: Sb, ownerId: string, month: string, settings: any) {
   const start = monthStart(month);
-  const { data: slips } = await sb.from("dojo_team_payslips").select("fgts, inss, irrf, employer_costs").eq("competence", start).eq("status", "closed");
-  const list = (slips ?? []) as any[];
-  const fgts = round2(list.reduce((s, x) => s + Number(x.fgts || 0), 0));
-  const taxes = round2(list.reduce((s, x) => s + Number(x.inss || 0) + Number(x.irrf || 0) + Number(x.employer_costs?.inss || 0), 0));
+  const end = nextMonthStart(month);
+  const cols = "kind, fgts, inss, irrf, employer_costs";
+  const [{ data: byCompetence }, { data: firstParts }] = await Promise.all([
+    sb.from("dojo_team_payslips").select(cols).eq("competence", start).eq("status", "closed"),
+    sb.from("dojo_team_payslips").select(cols).eq("kind", "thirteenth_1").eq("status", "closed").gte("pay_date", start).lt("pay_date", end),
+  ]);
+  const comp = ((byCompetence ?? []) as any[]).filter((x) => x.kind !== "thirteenth_1");
+  const fgtsRows = [...comp.filter((x) => x.kind !== "termination"), ...((firstParts ?? []) as any[])];
+  const taxRows = comp.filter((x) => ["monthly", "vacation", "termination"].includes(x.kind));
+  const thirteenthRows = comp.filter((x) => x.kind === "thirteenth_2");
+  const taxesOf = (rows: any[]) => round2(rows.reduce((s, x) => s + Number(x.inss || 0) + Number(x.irrf || 0) + Number(x.employer_costs?.inss || 0), 0));
+  const fgts = round2(fgtsRows.reduce((s, x) => s + Number(x.fgts || 0), 0));
+  const taxes = taxesOf(taxRows);
+  const thirteenth = taxesOf(thirteenthRows);
   const create = settings ? settings.create_tax_guides !== false : true;
   const due = taxGuideDueDate(month);
+  const due13 = bankDayOnOrBefore(`${month.slice(0, 4)}-12`, 20);
 
   const { data: run } = await sb.from("dojo_team_payroll_runs").select("*").eq("owner_id", ownerId).eq("competence", start).maybeSingle();
-  const upsertExpense = async (currentId: string | null, amount: number, description: string) => {
+  const upsertExpense = async (currentId: string | null, amount: number, description: string, dueDate: string) => {
     if (currentId) {
       const { data: cur } = await sb.from("dojo_expenses").select("id, status").eq("id", currentId).maybeSingle();
       if (cur?.status === "paid") return cur.id as string;
@@ -419,22 +474,59 @@ async function refreshGuides(sb: Sb, ownerId: string, month: string, settings: a
         return null;
       }
       if (cur) {
-        await sb.from("dojo_expenses").update({ amount, description, due_date: due }).eq("id", cur.id);
+        await sb.from("dojo_expenses").update({ amount, description, due_date: dueDate }).eq("id", cur.id);
         return cur.id as string;
       }
     }
     if (!create || amount <= 0) return null;
     const { data: ins } = await sb.from("dojo_expenses").insert({
-      owner_id: ownerId, category: "Encargos da folha", description, amount, due_date: due, status: "pending",
+      owner_id: ownerId, category: "Encargos da folha", description, amount, due_date: dueDate, status: "pending",
     }).select("id").single();
     return (ins?.id as string) ?? null;
   };
-  const fgtsId = await upsertExpense(run?.fgts_expense_id ?? null, fgts, `FGTS — competência ${compLabel(month)}`);
-  const taxesId = await upsertExpense(run?.taxes_expense_id ?? null, taxes, `INSS e IRRF (DCTFWeb) — competência ${compLabel(month)}`);
-  const row = { owner_id: ownerId, competence: start, fgts_expense_id: fgtsId, taxes_expense_id: taxesId, totals: { fgts, taxes, payslips: list.length } as Json };
+  const fgtsId = await upsertExpense(run?.fgts_expense_id ?? null, fgts, `FGTS — competência ${compLabel(month)}`, due);
+  const taxesId = await upsertExpense(run?.taxes_expense_id ?? null, taxes, `INSS e IRRF (DCTFWeb) — competência ${compLabel(month)}`, due);
+  const thirteenthId = await upsertExpense(run?.thirteenth_expense_id ?? null, thirteenth, `INSS e IRRF do 13º salário (DCTFWeb) — ${month.slice(0, 4)}`, due13);
+  const count = fgtsRows.length + taxRows.length;
+  const row = {
+    owner_id: ownerId, competence: start, fgts_expense_id: fgtsId, taxes_expense_id: taxesId, thirteenth_expense_id: thirteenthId,
+    totals: { fgts, taxes, thirteenth, documents: count } as Json,
+  };
   if (run) await sb.from("dojo_team_payroll_runs").update(row).eq("id", run.id);
-  else if (list.length > 0) await sb.from("dojo_team_payroll_runs").insert(row);
-  return { fgts, taxes, due, created: create };
+  else if (count > 0) await sb.from("dojo_team_payroll_runs").insert(row);
+  return { fgts, taxes, thirteenth, due, created: create };
+}
+
+/** Competências cujas guias um documento afeta (para recalcular ao fechar ou reabrir). */
+export function guideMonthsOf(slip: { kind: string; competence: string; pay_date?: string | null }) {
+  if (slip.kind === "thirteenth_1") return [String(slip.pay_date ?? slip.competence).slice(0, 7)];
+  return [String(slip.competence).slice(0, 7)];
+}
+
+export async function academySnapshot(sb: Sb, ownerId: string) {
+  const { data } = await sb
+    .from("dojo_academy_profile")
+    .select("legal_name, trade_name, cnpj, address, address_number, address_complement, neighborhood, city, state, zip, logo_url")
+    .eq("owner_id", ownerId).maybeSingle();
+  return data ?? null;
+}
+
+export function memberSnapshot(m: any) {
+  return {
+    full_name: m.full_name, cpf: m.cpf, role: m.role, cbo: m.cbo, pis_pasep: m.pis_pasep,
+    ctps_number: m.ctps_number, ctps_series: m.ctps_series, admission_date: m.admission_date,
+  };
+}
+
+export function configSnapshot(cfg: any) {
+  if (!cfg) return null;
+  return {
+    employment_type: cfg.employment_type ?? null, payment_type: cfg.payment_type,
+    base_salary: cfg.base_salary, hourly_rate: cfg.hourly_rate, per_class_rate: cfg.per_class_rate,
+    weekly_hours: cfg.weekly_hours, ir_dependents: cfg.ir_dependents,
+    pix_key: cfg.pix_key, bank_name: cfg.bank_name, bank_agency: cfg.bank_agency, bank_account: cfg.bank_account,
+    tax_id: cfg.tax_id,
+  };
 }
 
 // ============ holerites do colaborador e documento ============
@@ -445,8 +537,8 @@ export const listMemberPayslips = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("dojo_team_payslips")
-      .select("id, competence, status, employment_type, pay_date, gross, total_deductions, net, inss, irrf, fgts, team_payment_id, closed_at")
-      .eq("member_id", data.member_id).neq("status", "canceled").order("competence", { ascending: false }).limit(60);
+      .select("id, kind, competence, period_start, period_end, status, employment_type, pay_date, gross, total_deductions, net, inss, irrf, fgts, team_payment_id, closed_at, details")
+      .eq("member_id", data.member_id).neq("status", "canceled").order("competence", { ascending: false }).order("period_start", { ascending: false }).limit(120);
     if (error) throw new Error(error.message);
     const ids = (rows ?? []).map((r: any) => r.team_payment_id).filter(Boolean);
     const { data: pays } = ids.length
@@ -469,14 +561,15 @@ export const getPayslipDocument = createServerFn({ method: "POST" })
       const { data: s, error } = await sb.from("dojo_team_payslips").select("*").eq("id", data.id).maybeSingle();
       if (error) throw new Error(error.message);
       if (!s) throw new Error("Holerite não encontrado");
-      if (s.status === "closed") {
+      if (s.status === "closed" || s.kind !== "monthly") {
         let paidAt: string | null = null;
         if (s.team_payment_id) {
           const { data: p } = await sb.from("dojo_team_payments").select("status, paid_at").eq("id", s.team_payment_id).maybeSingle();
           paidAt = p?.status === "paid" ? p.paid_at : null;
         }
         return {
-          preview: false, competence: String(s.competence).slice(0, 7), pay_date: s.pay_date as string | null, paid_at: paidAt,
+          preview: s.status !== "closed", competence: String(s.competence).slice(0, 7), pay_date: s.pay_date as string | null, paid_at: paidAt,
+          kind: s.kind as string, period_start: s.period_start as string | null, period_end: s.period_end as string | null,
           calc: storedResult(s) as unknown as Json, snapshot: s.snapshot as Json,
         };
       }

@@ -658,6 +658,7 @@ export async function ensureExpenseForPayment(supabase: any, ownerId: string, pa
     salary: "Salário", advance: "Adiantamento", discount: "Desconto",
     bonus: "Bônus", commission: "Comissão", overtime: "Hora extra",
     reimbursement: "Reembolso", other: "Pagamento",
+    vacation: "Férias", thirteenth: "13º salário", termination: "Rescisão",
   };
   const description = `${kindLabel[pay.kind] ?? "Pagamento"} — ${name}${pay.description ? ` · ${pay.description}` : ""}`;
   const isPaid = pay.status === "paid";
@@ -743,7 +744,7 @@ export const deletePayment = createServerFn({ method: "POST" })
     // dizendo que foi pago um valor que não está mais em Contas a pagar.
     const { data: slip } = await context.supabase
       .from("dojo_team_payslips").select("id").eq("team_payment_id", data.id).eq("status", "closed").maybeSingle();
-    if (slip) throw new Error("Este pagamento é o salário de um holerite fechado. Para cancelar, reabra o holerite na Folha de Pagamento.");
+    if (slip) throw new Error("Este pagamento é de um documento fechado da folha (holerite, férias, 13º ou rescisão). Para cancelar, reabra o documento.");
     const { error } = await context.supabase.from("dojo_team_payments")
       .update({ status: "canceled" }).eq("id", data.id);
     if (error) throw new Error(error.message);

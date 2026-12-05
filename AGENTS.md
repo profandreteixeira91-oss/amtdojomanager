@@ -51,6 +51,11 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   IRRF) e atualize o Assistente. A academia pode ajustar em `dojo_hr_settings.tax_tables`. O holerite fechado
   (`dojo_team_payslips`) guarda cálculo e cópia dos dados; o salário dele só sai reabrindo o holerite. O sistema não
   transmite eSocial, FGTS Digital nem DCTFWeb: isso é do contador da academia.
+  Férias, 13º e rescisão (só CLT e aprendiz) também são documentos em `dojo_team_payslips` (`kind` vacation,
+  thirteenth_1, thirteenth_2, termination), calculados só em `src/lib/dojo/hr/labor-calc.ts` (prazos e avos em
+  `labor-dates.ts`); o pagamento de cada um sai reabrindo o documento. As guias por competência são somadas em
+  `refreshGuides` (`hr/payroll.functions.ts`). O ponto (`timesheet-calc.ts`) é lançado pela academia, por exceção;
+  marcação pelo próprio colaborador exigiria REP homologado (Portaria 671/2021) e não deve ser criada sem isso.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

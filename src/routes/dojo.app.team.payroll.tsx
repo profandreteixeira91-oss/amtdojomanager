@@ -1,11 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { z } from "zod";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  AlertTriangle, Ban, Calculator, CheckCircle2, Clock, FileText, Info, Landmark, Loader2, Lock, MoreHorizontal,
-  Plus, Printer, RotateCcw, Settings2, SlidersHorizontal, Wallet,
+  AlertTriangle, Ban, Calculator, CheckCircle2, Clock, FileText, Gift, Info, Landmark, Loader2, Lock, MoreHorizontal,
+  Plane, Plus, Printer, RotateCcw, Settings2, SlidersHorizontal, Wallet,
 } from "lucide-react";
 
 import { deletePayment, listPayments, markPaymentPaid, upsertPayment } from "@/lib/dojo/team.functions";
@@ -38,14 +39,22 @@ import { PayslipBreakdown } from "@/components/dojo/team-profile/PayslipBreakdow
 import { HrSettingsDialog } from "@/components/dojo/team-profile/HrSettingsDialog";
 import { paymentStatus } from "@/components/dojo/team-profile/MemberPayments";
 import { paymentKindLabel, roleLabel } from "@/components/dojo/team-profile/labels";
+import { PayrollVacations } from "@/components/dojo/team-profile/PayrollVacations";
+import { PayrollThirteenth } from "@/components/dojo/team-profile/PayrollThirteenth";
+import { PayrollTimesheet } from "@/components/dojo/team-profile/PayrollTimesheet";
+
+const TABS = ["holerites", "ponto", "ferias", "decimo", "lancamentos"] as const;
+type Tab = (typeof TABS)[number];
+const searchSchema = z.object({ aba: z.enum(TABS).optional().catch(undefined) });
 
 export const Route = createFileRoute("/dojo/app/team/payroll")({
   head: () => ({
     meta: [
       { title: "Folha de Pagamento — AMT Dojo Manager" },
-      { name: "description", content: "Holerites, fechamento mensal, encargos e pagamentos da equipe da academia." },
+      { name: "description", content: "Holerites, ponto, férias, 13º salário, encargos e pagamentos da equipe da academia." },
     ],
   }),
+  validateSearch: (s) => searchSchema.parse(s),
   component: PayrollPage,
 });
 
@@ -56,7 +65,7 @@ const monthLabel = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateStrin
 type Row = {
   member_id: string; full_name: string; role: string; status: string; photo_url: string | null; has_config: boolean;
   employment_type: string | null; payment_type: string | null; pay_date: string | null; pay_rule: string;
-  hours: number; classes: number; inputs: any; calc: CalcResult;
+  hours: number; classes: number; vacation_days: number; inputs: any; calc: CalcResult;
   payslip: { id: string; status: string; closed_at: string | null; salary_status: string | null } | null;
   legacy_salary: { id: string; amount: number; status: string } | null;
 };
@@ -82,7 +91,10 @@ function PayrollPage() {
   const listFn = useServerFn(listPayments);
 
   const [month, setMonth] = useState(todayISO().slice(0, 7));
-  const [tab, setTab] = useState<"holerites" | "lancamentos">("holerites");
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const tab: Tab = search.aba ?? "holerites";
+  const setTab = (k: Tab) => navigate({ to: "/dojo/app/team/payroll", search: { aba: k === "holerites" ? undefined : k }, replace: true });
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [inputsFor, setInputsFor] = useState<Row | null>(null);
   const [detail, setDetail] = useState<Row | null>(null);
@@ -167,7 +179,7 @@ function PayrollPage() {
       icon={Wallet}
       eyebrow="Equipe"
       title="Folha de Pagamento"
-      description="Holerites conforme a CLT, fechamento do mês, encargos e pagamentos da equipe."
+      description="Holerites conforme a CLT, ponto, férias, 13º salário, encargos e pagamentos da equipe."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Input type="month" value={month} onChange={(e) => setMonth(e.target.value || todayISO().slice(0, 7))} className="w-[170px]" aria-label="Competência" />
@@ -184,9 +196,12 @@ function PayrollPage() {
         <Kpi icon={FileText} label="Encargos da academia" value={totals ? brl(totals.employer) : "…"} hint={q.data ? `FGTS ${brl(totals?.fgts ?? 0)}${q.data.employer_inss_rate ? ` + INSS ${String(q.data.employer_inss_rate).replace(".", ",")}%` : ""}` : undefined} />
       </div>
 
-      <SubNav<"holerites" | "lancamentos">
+      <SubNav<Tab>
         items={[
           { key: "holerites", label: "Holerites do mês", icon: FileText, badge: closable.length || null },
+          { key: "ponto", label: "Ponto", icon: Clock },
+          { key: "ferias", label: "Férias", icon: Plane },
+          { key: "decimo", label: "13º salário", icon: Gift },
           { key: "lancamentos", label: "Lançamentos do mês", icon: Wallet, badge: (payments.data ?? []).filter((p: any) => p.status !== "canceled").length || null },
         ]}
         value={tab}
@@ -291,6 +306,7 @@ function PayrollPage() {
                           </Link>
                           <div className="text-[11px] text-neutral-500">
                             {roleLabel(r.role)} · {r.has_config ? employmentLabel(r.employment_type) : "sem remuneração"}
+                            {r.vacation_days > 0 && ` · férias ${r.vacation_days} dia(s)`}
                             {r.calc.warnings.length > 0 && !closed && <AlertTriangle className="ml-1 inline h-3 w-3 text-amber-600" aria-label="Há avisos no cálculo" />}
                           </div>
                         </td>
@@ -320,6 +336,10 @@ function PayrollPage() {
           </div>
         </Panel>
       )}
+
+      {tab === "ponto" && <PayrollTimesheet month={month} members={rows.filter((r) => r.has_config)} />}
+      {tab === "ferias" && <PayrollVacations />}
+      {tab === "decimo" && <PayrollThirteenth year={year} />}
 
       {tab === "lancamentos" && (
         <MonthPayments month={month} payments={(payments.data ?? []) as any[]} loading={payments.isLoading} onChanged={refreshAll} branding={branding} />
@@ -527,7 +547,7 @@ function MonthPayments({ month, payments, loading, onChanged, branding }: { mont
                         {p.status === "pending" && p.kind !== "discount" && (
                           <Button size="sm" variant="outline" className="h-8" onClick={() => void pay(p)}><CheckCircle2 className="mr-1 h-4 w-4 text-emerald-600" /> Pagar</Button>
                         )}
-                        {p.kind !== "salary" && (
+                        {!["salary", "vacation", "thirteenth", "termination"].includes(p.kind) && (
                           <Button size="icon" variant="ghost" className="h-8 w-8" title="Recibo" aria-label="Recibo" onClick={() => receipt(p)}><Printer className="h-4 w-4" /></Button>
                         )}
                         {p.status !== "canceled" && (

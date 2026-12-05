@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import {
   AlertTriangle, ArrowLeft, Award, Briefcase, Building2, CalendarCheck, CalendarDays, Camera, CheckCircle2, Clock,
   FileText, History, IdCard, KeyRound, LayoutDashboard, Mail as MailIcon, MapPin, MessageSquare, MoreHorizontal,
-  NotebookPen, Pencil, Phone, PhoneOff, Plus, Printer, Receipt, RefreshCw, ShieldCheck, Sparkles, UserX, User as UserIcon,
-  Users, Wallet,
+  NotebookPen, Pencil, Phone, PhoneOff, Plane, Plus, Printer, Receipt, RefreshCw, Scale, ShieldCheck, Sparkles, UserX,
+  User as UserIcon, Users, Wallet,
 } from "lucide-react";
 
 import {
@@ -52,6 +52,8 @@ import { MemberDocuments } from "@/components/dojo/team-profile/MemberDocuments"
 import { MemberClasses, MemberUpcoming, UpcomingClassRow, teachesOccurrence } from "@/components/dojo/team-profile/MemberSchedule";
 import { HistoryItem, MemberHistory } from "@/components/dojo/team-profile/MemberHistory";
 import { MemberPayslips } from "@/components/dojo/team-profile/MemberPayslips";
+import { MemberLabor } from "@/components/dojo/team-profile/MemberLabor";
+import { TerminationDialog } from "@/components/dojo/team-profile/TerminationDialog";
 import { employmentLabel } from "@/lib/dojo/hr/payroll-calc";
 import { payDateFor, payDayRuleLabel } from "@/lib/dojo/hr/business-days";
 import {
@@ -78,6 +80,7 @@ const SUBSECTIONS: Record<SectionKey, NavItem<string>[]> = {
     { key: "remuneracao", label: "Remuneração", icon: Wallet },
     { key: "lancamentos", label: "Lançamentos", icon: Receipt },
     { key: "holerites", label: "Holerites", icon: FileText },
+    { key: "ferias", label: "Férias e 13º", icon: Plane },
   ],
   documentos: [
     { key: "arquivos", label: "Arquivos", icon: FileText },
@@ -186,6 +189,7 @@ function TeamMemberDetail() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [confirmTerminate, setConfirmTerminate] = useState(false);
+  const [terminationOpen, setTerminationOpen] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
 
   const invalidateMember = () => {
@@ -246,6 +250,7 @@ function TeamMemberDetail() {
 
   const status = m.status ?? "active";
   const isTerminated = status === "terminated";
+  const isCltMember = payroll?.employment_type === "clt" || payroll?.employment_type === "apprentice";
   const hasLogin = !!m.user_id;
   const portalActive = hasLogin && status === "active";
   const since = m.admission_date ? String(m.admission_date).slice(0, 10) : null;
@@ -518,9 +523,14 @@ function TeamMemberDetail() {
                     {k === status && <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-600" />}
                   </DropdownMenuItem>
                 ))}
+                {!isTerminated && isCltMember && (
+                  <DropdownMenuItem className="text-red-600 focus:text-red-700" onClick={() => setTerminationOpen(true)}>
+                    <Scale className="mr-2 h-4 w-4" /> Calcular rescisão e desligar
+                  </DropdownMenuItem>
+                )}
                 {!isTerminated && (
                   <DropdownMenuItem className="text-red-600 focus:text-red-700" disabled={statusBusy} onClick={() => setConfirmTerminate(true)}>
-                    <UserX className="mr-2 h-4 w-4" /> Desligar colaborador
+                    <UserX className="mr-2 h-4 w-4" /> {isCltMember ? "Só desligar (sem rescisão)" : "Desligar colaborador"}
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -973,6 +983,7 @@ function TeamMemberDetail() {
           <MemberPayments payments={payRows} loading={payments.isLoading} onNew={() => setPaymentOpen(true)} onChanged={invalidatePayments} />
         )}
         {section === "financeiro" && sub === "holerites" && <MemberPayslips memberId={id} hasConfig={!!payroll} />}
+        {section === "financeiro" && sub === "ferias" && <MemberLabor memberId={id} memberName={m.full_name} onTerminate={() => setTerminationOpen(true)} />}
 
         {/* ================= DOCUMENTOS ================= */}
         {section === "documentos" && sub === "arquivos" && (
@@ -1031,6 +1042,19 @@ function TeamMemberDetail() {
         memberName={m.full_name}
         paymentType={payroll?.payment_type}
         onSaved={() => { invalidatePayments(); go("financeiro", "lancamentos"); }}
+      />
+
+      <TerminationDialog
+        open={terminationOpen}
+        onOpenChange={setTerminationOpen}
+        memberId={id}
+        memberName={m.full_name}
+        onDone={() => {
+          invalidateMember();
+          invalidatePayments();
+          for (const k of ["team-member-labor", "team-member-payslips", "dojo-expenses"]) qc.invalidateQueries({ queryKey: [k] });
+          go("financeiro", "ferias");
+        }}
       />
 
       <AlertDialog open={confirmTerminate} onOpenChange={setConfirmTerminate}>

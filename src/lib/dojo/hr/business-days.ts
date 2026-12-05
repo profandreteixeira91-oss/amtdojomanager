@@ -94,12 +94,25 @@ export function payDateFor(competence: string, rule: string | null | undefined, 
   return iso(y, m, total);
 }
 
-/** Vencimento das guias (FGTS Digital e DCTFWeb): dia 20 do mês seguinte, antecipado se não for dia útil. */
+/** Dia bancário: segunda a sexta que não seja feriado nacional (as guias são pagas no banco). */
+export function isBankDay(dateISO: string): boolean {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  const w = weekday(y, m, d);
+  return w !== 0 && w !== 6 && !nationalHolidays(y).has(dateISO);
+}
+
+/** Dia N do mês ("AAAA-MM"), antecipado para o dia bancário anterior. */
+export function bankDayOnOrBefore(month: string, day: number): string {
+  const [y, m] = month.split("-").map(Number);
+  let d = Math.min(day, daysIn(y, m));
+  while (d > 1 && !isBankDay(iso(y, m, d))) d--;
+  return iso(y, m, d);
+}
+
+/** Vencimento das guias (FGTS Digital e DCTFWeb): dia 20 do mês seguinte, antecipado se não for dia bancário. */
 export function taxGuideDueDate(competence: string): string {
   const { y, m } = shiftMonth(competence, 1);
-  let d = 20;
-  while (d > 1 && !isBusinessDay(iso(y, m, d))) d--;
-  return iso(y, m, d);
+  return bankDayOnOrBefore(`${y}-${pad(m)}`, 20);
 }
 
 export function payDayRuleLabel(rule: string | null | undefined, day: number | null | undefined): string {

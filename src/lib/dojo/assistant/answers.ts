@@ -523,7 +523,7 @@ Financeiro, Planos, Equipe, Unidades, AMT Pay e as configurações ficam só com
 
 Use “Pagar” na aba “Lançamentos do mês” quando pagar. O holerite sai em “Mais ações” › “Imprimir holerite” na linha do colaborador, ou na ficha dele, em “Holerites”.`,
     tela: "/dojo/app/team/payroll",
-    relacionadas: ["holerite", "data-pagamento-salario", "encargos-folha", "substituir-professor"],
+    relacionadas: ["holerite", "data-pagamento-salario", "encargos-folha", "ponto-equipe", "ferias-colaborador", "decimo-terceiro", "rescisao", "substituir-professor"],
   },
   {
     id: "holerite",
@@ -585,6 +585,89 @@ Em [Folha de Pagamento](/dojo/app/team/payroll) › “Tabelas e encargos” voc
 - confere ou ajusta as tabelas, caso o governo mude algo no meio do ano (“Restaurar tabelas oficiais” desfaz o ajuste).
 
 O sistema calcula e emite os holerites. O envio de eSocial, FGTS Digital e DCTFWeb continua com seu contador.`,
+    tela: "/dojo/app/team/payroll",
+    relacionadas: ["folha", "holerite"],
+  },
+  {
+    id: "ferias-colaborador",
+    tema: "Equipe",
+    perguntas: [
+      "Como dou férias para o professor?",
+      "férias do funcionário",
+      "recibo de férias",
+      "vender férias abono pecuniário",
+      "férias vencidas",
+      "período aquisitivo",
+    ],
+    resposta: `Férias com recibo valem para CLT e aprendiz e dependem da data de admissão (ficha › “Mais ações” › “Dados profissionais”).
+1. Na ficha do colaborador › “Remuneração e pagamentos” › “Férias e 13º” aparecem os períodos aquisitivos: direito, dias gozados, saldo e o prazo para conceder. Em [Folha de Pagamento](/dojo/app/team/payroll), aba “Férias”, você vê a equipe toda, com alerta quando o prazo está perto ou já venceu (depois dele, a lei manda pagar em dobro).
+2. Clique em “Programar férias”: escolha o período, o início, os dias de gozo, se o colaborador vende 1/3 (abono pecuniário) e a data do aviso. O recibo aparece ao lado, já calculado: salário + média das variáveis dos últimos 12 meses, 1/3, INSS e IRRF.
+3. “Programar” guarda como programada; “Fechar recibo” lança o líquido em Contas a pagar vencendo 2 dias antes do início e soma FGTS e INSS/IRRF às guias do mês.
+4. No mês das férias, o holerite paga só os dias trabalhados e acerta o INSS com o que o recibo já reteve.
+
+As faltas sem justificativa registradas nos holerites reduzem o direito (30, 24, 18 ou 12 dias). Férias pagas antes de usar o sistema podem ser registradas com “Já foram pagas fora do sistema”, para o saldo ficar certo. Enquanto o pagamento não for feito, dá para reabrir ou descartar em “Mais ações” (os três pontos).`,
+    tela: "/dojo/app/team/payroll",
+    relacionadas: ["decimo-terceiro", "folha", "holerite"],
+  },
+  {
+    id: "decimo-terceiro",
+    tema: "Equipe",
+    perguntas: [
+      "Como pago o 13º salário?",
+      "décimo terceiro",
+      "primeira parcela do 13º",
+      "segunda parcela do 13º",
+      "avos do 13º",
+    ],
+    resposta: `Em [Folha de Pagamento](/dojo/app/team/payroll), aba “13º salário”, ficam os colaboradores CLT e aprendiz do ano (o ano segue o mês escolhido no topo da página):
+- escolha “1ª parcela” (metade, sem INSS e sem IRRF, até 30/11) ou “2ª parcela” (13º inteiro com INSS e IRRF, menos a 1ª parcela, até 20/12);
+- marque os colaboradores e clique em “Fechar”, informando a data de pagamento. O líquido vai para Contas a pagar e cada um ganha o recibo para imprimir.
+
+Avos: cada mês do ano com 15 dias ou mais de contrato. A base é o salário + a média das variáveis de janeiro a novembro. O FGTS entra na guia do mês do pagamento; o INSS e o IRRF da 2ª parcela, numa guia própria que vence em 20/12. Para desfazer uma parcela ainda não paga, use a ficha do colaborador › “Férias e 13º”. Quem foi desligado no ano recebe o 13º proporcional na rescisão.`,
+    tela: "/dojo/app/team/payroll",
+    relacionadas: ["ferias-colaborador", "rescisao", "encargos-folha"],
+  },
+  {
+    id: "rescisao",
+    tema: "Equipe",
+    perguntas: [
+      "Como faço a rescisão do professor?",
+      "demitir funcionário",
+      "pedido de demissão",
+      "termo de rescisão TRCT",
+      "aviso prévio",
+      "multa do FGTS 40%",
+      "acordo 484-A",
+    ],
+    resposta: `Para CLT e aprendiz: na ficha do colaborador, “Mais ações” › “Calcular rescisão e desligar” (ou “Férias e 13º” › “Calcular rescisão”).
+1. Escolha o tipo: dispensa sem justa causa, pedido de demissão, acordo (art. 484-A), fim do contrato por prazo (experiência) ou justa causa.
+2. Escolha o aviso prévio (trabalhado, indenizado, dispensado ou não cumprido, conforme o tipo) e o último dia trabalhado. Na dispensa e no acordo, informe o saldo do FGTS do extrato para a multa; em branco, o sistema estima pelos documentos fechados.
+3. O termo aparece calculado: saldo de salário, aviso prévio proporcional (30 dias + 3 por ano), 13º proporcional, férias vencidas (em dobro se passou o prazo) e proporcionais com 1/3, INSS e IRRF, e a multa de 40% (ou 20% no acordo).
+4. “Fechar rescisão” lança o líquido em Contas a pagar com vencimento em 10 dias, cria a guia do FGTS rescisório com a multa, muda o colaborador para Desligado e revoga o acesso ao Portal da Equipe. O termo sai em “Holerites” ou em “Férias e 13º”.
+
+Se o holerite do mês já foi fechado, reabra-o antes: o saldo de salário entra na rescisão. Enquanto nada for pago, “Desfazer rescisão” volta tudo. Seguro-desemprego, chave do FGTS e o envio ao eSocial ficam com o contador. Para estágio, autônomo, MEI e PJ use só “Desligar colaborador”.`,
+    tela: "/dojo/app/team",
+    relacionadas: ["decimo-terceiro", "ferias-colaborador", "folha"],
+  },
+  {
+    id: "ponto-equipe",
+    tema: "Equipe",
+    perguntas: [
+      "Como controlo o ponto dos professores?",
+      "folha de ponto",
+      "espelho de ponto",
+      "registrar falta do funcionário",
+      "banco de horas hora extra",
+      "jornada de trabalho",
+    ],
+    resposta: `Em [Folha de Pagamento](/dojo/app/team/payroll), aba “Ponto”, escolha o colaborador; o mês é o do topo da página.
+- O registro é por exceção: dia útil sem marcação conta como jornada cumprida. Lance só o que foge da jornada: “Falta”, “Falta justificada”, “Afastado”, “Feriado local”, “Folga compensada” ou os horários de entrada e saída (até dois períodos por dia). Cada linha salva ao sair dela.
+- O resumo mostra horas previstas e trabalhadas, extras 50% (dia útil ou folga) e 100% (domingo e feriado), horas noturnas (22h às 5h), atrasos, faltas e descansos semanais perdidos. A tolerância é de 10 minutos por dia.
+- “Levar para o holerite” copia faltas, atrasos e horas extras e noturnas para as variáveis do holerite do mês.
+- “Jornada” define as horas previstas por dia da semana (até 44 h semanais); sem ajuste, vale o padrão pelas horas semanais da remuneração.
+- “Espelho” imprime o mês para o colaborador assinar.
+
+Avisos aparecem quando falta intervalo de 1 h, quando há menos de 11 h entre jornadas ou mais de 2 h extras no dia. A marcação pelo próprio colaborador (relógio ou aplicativo de ponto) exige equipamento homologado e não é feita aqui.`,
     tela: "/dojo/app/team/payroll",
     relacionadas: ["folha", "holerite"],
   },

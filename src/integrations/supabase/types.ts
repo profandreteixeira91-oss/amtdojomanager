@@ -8674,6 +8674,10 @@ export type Database = {
           clock_in: string | null
           clock_out: string | null
           created_at: string
+          entry_1: string | null
+          entry_2: string | null
+          exit_1: string | null
+          exit_2: string | null
           hours_worked: number | null
           id: string
           justification: string | null
@@ -8689,6 +8693,10 @@ export type Database = {
           clock_in?: string | null
           clock_out?: string | null
           created_at?: string
+          entry_1?: string | null
+          entry_2?: string | null
+          exit_1?: string | null
+          exit_2?: string | null
           hours_worked?: number | null
           id?: string
           justification?: string | null
@@ -8703,6 +8711,10 @@ export type Database = {
           clock_in?: string | null
           clock_out?: string | null
           created_at?: string
+          entry_1?: string | null
+          entry_2?: string | null
+          exit_1?: string | null
+          exit_2?: string | null
           hours_worked?: number | null
           id?: string
           justification?: string | null
@@ -9209,6 +9221,7 @@ export type Database = {
           transport_voucher_cost: number | null
           updated_at: string
           weekly_hours: number
+          work_schedule: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
@@ -9242,6 +9255,7 @@ export type Database = {
           transport_voucher_cost?: number | null
           updated_at?: string
           weekly_hours?: number
+          work_schedule?: NonNullable<Json>
         }
         Update: {
           bank_account?: string | null
@@ -9274,6 +9288,7 @@ export type Database = {
           transport_voucher_cost?: number | null
           updated_at?: string
           weekly_hours?: number
+          work_schedule?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -9293,6 +9308,7 @@ export type Database = {
           id: string
           owner_id: string
           taxes_expense_id: string | null
+          thirteenth_expense_id: string | null
           totals: NonNullable<Json>
           updated_at: string
         }
@@ -9304,6 +9320,7 @@ export type Database = {
           id?: string
           owner_id: string
           taxes_expense_id?: string | null
+          thirteenth_expense_id?: string | null
           totals?: NonNullable<Json>
           updated_at?: string
         }
@@ -9314,6 +9331,7 @@ export type Database = {
           id?: string
           owner_id?: string
           taxes_expense_id?: string | null
+          thirteenth_expense_id?: string | null
           totals?: NonNullable<Json>
           updated_at?: string
         }
@@ -9332,6 +9350,13 @@ export type Database = {
             referencedRelation: "dojo_expenses"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "dojo_team_payroll_runs_thirteenth_expense_id_fkey"
+            columns: ["thirteenth_expense_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_expenses"
+            referencedColumns: ["id"]
+          },
         ]
       }
       dojo_team_payslips: {
@@ -9342,6 +9367,7 @@ export type Database = {
           closed_at: string | null
           competence: string
           created_at: string
+          details: NonNullable<Json>
           employer_costs: NonNullable<Json>
           employment_type: string | null
           fgts: number | null
@@ -9356,6 +9382,8 @@ export type Database = {
           net: number
           owner_id: string
           pay_date: string | null
+          period_end: string | null
+          period_start: string | null
           snapshot: NonNullable<Json>
           status: string
           team_payment_id: string | null
@@ -9370,6 +9398,7 @@ export type Database = {
           closed_at?: string | null
           competence: string
           created_at?: string
+          details?: NonNullable<Json>
           employer_costs?: NonNullable<Json>
           employment_type?: string | null
           fgts?: number | null
@@ -9384,6 +9413,8 @@ export type Database = {
           net?: number
           owner_id: string
           pay_date?: string | null
+          period_end?: string | null
+          period_start?: string | null
           snapshot?: NonNullable<Json>
           status?: string
           team_payment_id?: string | null
@@ -9397,6 +9428,7 @@ export type Database = {
           closed_at?: string | null
           competence?: string
           created_at?: string
+          details?: NonNullable<Json>
           employer_costs?: NonNullable<Json>
           employment_type?: string | null
           fgts?: number | null
@@ -9411,6 +9443,8 @@ export type Database = {
           net?: number
           owner_id?: string
           pay_date?: string | null
+          period_end?: string | null
+          period_start?: string | null
           snapshot?: NonNullable<Json>
           status?: string
           team_payment_id?: string | null
