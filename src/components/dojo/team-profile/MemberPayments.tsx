@@ -21,6 +21,7 @@ type Filter = "all" | "pending" | "paid" | "canceled";
 
 export function paymentStatus(p: any): { label: string; cls: string } {
   if (p.status === "paid") return { label: "Pago", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
+  if (p.status === "canceled" && String(p.notes ?? "").startsWith("holerite:")) return { label: "No holerite", cls: "bg-sky-50 text-sky-700 ring-sky-200" };
   if (p.status === "canceled") return { label: "Cancelado", cls: "bg-neutral-100 text-neutral-500 ring-neutral-200" };
   if (p.kind === "discount") return { label: "A descontar", cls: "bg-rose-50 text-rose-700 ring-rose-200" };
   return { label: "A pagar", cls: "bg-amber-50 text-amber-800 ring-amber-200" };

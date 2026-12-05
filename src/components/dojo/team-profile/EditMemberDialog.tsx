@@ -15,7 +15,7 @@ import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
 import { upsertTeamMember } from "@/lib/dojo/team.functions";
 import { maskCEP, maskCPF, maskPhone, onlyDigits } from "@/lib/br-masks";
 import { MODALITY_CATALOG, modalityLabel, normalizeModality } from "@/lib/dojo/modalities";
-import { formatBeltName, formatDegree } from "@/lib/dojo/degree-label";
+import { degreeUnit, formatBeltFull, formatBeltName, formatDegree } from "@/lib/dojo/degree-label";
 import { cn } from "@/lib/utils";
 import { Field, SELECT_CLS } from "@/components/dojo/student-profile/ui";
 import {
@@ -23,6 +23,14 @@ import {
 } from "./labels";
 
 export type MemberEditPart = "dados" | "profissional";
+
+/** Modalidade da faixa atual; sem faixa, a primeira modalidade que o professor ensina e que tem faixas. */
+function initialBeltModality(member: any, belts: any[]) {
+  const current = belts.find((b) => b.id === member.belt_id);
+  if (current) return normalizeModality(current.modality);
+  const withBelts = new Set(belts.map((b) => normalizeModality(b.modality)));
+  return memberModalities(member.modalities).map(normalizeModality).find((m) => withBelts.has(m)) ?? "";
+}
 
 const str = (v: unknown) => (v == null ? "" : typeof v === "object" ? "" : String(v));
 const orNull = (v: string) => (v.trim() === "" ? null : v.trim());
@@ -49,6 +57,7 @@ function professionalFrom(m: any) {
     belt_id: str(m.belt_id), belt_grade: m.belt_grade == null ? 0 : Number(m.belt_grade),
     confederation_name: str(m.confederation_name), confederation_number: str(m.confederation_number),
     biography: str(m.biography), mini_resume: str(m.mini_resume),
+    pis_pasep: str(m.pis_pasep), ctps_number: str(m.ctps_number), ctps_series: str(m.ctps_series), cbo: str(m.cbo),
   };
 }
 
@@ -67,8 +76,7 @@ export function EditMemberDialog({
   const [w, setW] = useState(() => professionalFrom(member));
   const [busy, setBusy] = useState(false);
   const [otherModality, setOtherModality] = useState("");
-  const initialBelt = belts.find((b) => b.id === member.belt_id);
-  const [beltModality, setBeltModality] = useState(() => normalizeModality(initialBelt?.modality));
+  const [beltModality, setBeltModality] = useState(() => initialBeltModality(member, belts));
 
   // Recarrega só ao abrir: um refetch em segundo plano não pode apagar o que está sendo digitado.
   useEffect(() => {
@@ -76,7 +84,7 @@ export function EditMemberDialog({
     setP(personalFrom(member));
     setW(professionalFrom(member));
     setOtherModality("");
-    setBeltModality(normalizeModality(belts.find((b) => b.id === member.belt_id)?.modality));
+    setBeltModality(initialBeltModality(member, belts));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -88,6 +96,10 @@ export function EditMemberDialog({
     const ids = [...new Set(belts.map((b) => normalizeModality(b.modality)).filter(Boolean))];
     return ids.sort((a, b) => modalityLabel(a).localeCompare(modalityLabel(b)));
   }, [belts]);
+  // As modalidades que o professor ensina aparecem primeiro na lista da graduação.
+  const teaches = useMemo(() => new Set(w.modalities.map(normalizeModality)), [w.modalities]);
+  const beltModalitiesMine = beltModalities.filter((m) => teaches.has(m));
+  const beltModalitiesOther = beltModalities.filter((m) => !teaches.has(m));
   const beltOptions = useMemo(
     () => belts.filter((b) => normalizeModality(b.modality) === beltModality).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)),
     [belts, beltModality],
@@ -162,6 +174,7 @@ export function EditMemberDialog({
             belt_grade: w.belt_id ? Math.min(Math.max(0, Number(w.belt_grade) || 0), maxDegrees || 10) : null,
             confederation_name: orNull(w.confederation_name), confederation_number: orNull(w.confederation_number),
             biography: orNull(w.biography), mini_resume: orNull(w.mini_resume),
+            pis_pasep: orNull(w.pis_pasep), ctps_number: orNull(w.ctps_number), ctps_series: orNull(w.ctps_series), cbo: orNull(w.cbo),
           },
         });
       }
@@ -281,6 +294,13 @@ export function EditMemberDialog({
               </Field>
             </Group>
 
+            <Group title="Documentos trabalhistas (holerite)">
+              <Field label="PIS/PASEP/NIT"><Input inputMode="numeric" value={w.pis_pasep} onChange={(e) => setWf("pis_pasep", e.target.value.replace(/[^\d.\-]/g, "").slice(0, 20))} /></Field>
+              <Field label="CBO" hint="Código Brasileiro de Ocupações do cargo (consulte com seu contador)."><Input value={w.cbo} onChange={(e) => setWf("cbo", e.target.value.slice(0, 10))} placeholder="0000-00" /></Field>
+              <Field label="CTPS (número)"><Input value={w.ctps_number} onChange={(e) => setWf("ctps_number", e.target.value.slice(0, 20))} /></Field>
+              <Field label="CTPS (série)"><Input value={w.ctps_series} onChange={(e) => setWf("ctps_series", e.target.value.slice(0, 10))} /></Field>
+            </Group>
+
             <div>
               <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">Modalidades que ensina</div>
               <div className="flex flex-wrap gap-2">
@@ -339,7 +359,18 @@ export function EditMemberDialog({
                     onChange={(e) => { setBeltModality(e.target.value); setWf("belt_id", ""); setWf("belt_grade", 0); }}
                   >
                     <option value="">Sem graduação</option>
-                    {beltModalities.map((m) => <option key={m} value={m}>{modalityLabel(m)}</option>)}
+                    {beltModalitiesMine.length > 0 ? (
+                      <>
+                        <optgroup label="Modalidades que ensina">
+                          {beltModalitiesMine.map((m) => <option key={m} value={m}>{modalityLabel(m)}</option>)}
+                        </optgroup>
+                        <optgroup label="Outras">
+                          {beltModalitiesOther.map((m) => <option key={m} value={m}>{modalityLabel(m)}</option>)}
+                        </optgroup>
+                      </>
+                    ) : (
+                      beltModalities.map((m) => <option key={m} value={m}>{modalityLabel(m)}</option>)
+                    )}
                   </select>
                 </Field>
                 <Field label="Faixa">
@@ -353,7 +384,7 @@ export function EditMemberDialog({
                     {beltOptions.map((b) => <option key={b.id} value={b.id}>{formatBeltName(b.name, b.modality)}</option>)}
                   </select>
                 </Field>
-                <Field label="Grau">
+                <Field label={selBelt && degreeUnit(selBelt.modality) === "Dan" ? "Dan" : "Grau"}>
                   <select
                     className={SELECT_CLS}
                     value={String(w.belt_grade)}
@@ -366,10 +397,20 @@ export function EditMemberDialog({
                   </select>
                 </Field>
               </div>
-              {selBelt && (
-                <div className="mt-3 w-full overflow-hidden sm:w-[260px]">
-                  <BeltAuto belt={selBelt} degree={Number(w.belt_grade) || 0} className="w-full" />
+              {selBelt ? (
+                <div className="mt-3 flex flex-col gap-2 rounded-xl bg-neutral-50 p-3 sm:flex-row sm:items-center sm:gap-4">
+                  <div className="w-full overflow-hidden sm:w-[240px] sm:shrink-0">
+                    <BeltAuto belt={selBelt} degree={Number(w.belt_grade) || 0} className="w-full" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-neutral-900">{formatBeltFull(selBelt.name, selBelt.modality, Number(w.belt_grade) || 0)}</div>
+                    <div className="text-[11px] uppercase tracking-wide text-neutral-500">{modalityLabel(selBelt.modality)}</div>
+                  </div>
                 </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-neutral-500">
+                  Escolha a modalidade, a faixa e o grau: as opções vêm de Modalidades e Faixas, com os graus que cada faixa permite.
+                </p>
               )}
             </div>
 

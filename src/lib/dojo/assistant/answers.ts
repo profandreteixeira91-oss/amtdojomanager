@@ -516,13 +516,77 @@ Financeiro, Planos, Equipe, Unidades, AMT Pay e as configurações ficam só com
       "comissão e bônus do professor",
       "adiantamento do funcionário",
     ],
-    resposta: `1. Na ficha do colaborador em [Equipe](/dojo/app/team) › “Remuneração e pagamentos” › “Remuneração”, clique em “Editar” (ou em “Configurar”), escolha como ele recebe (salário fixo, hora/aula, por aula…) e os valores. Um lançamento avulso também pode ser feito na própria ficha, no botão “Lançamento”, com “Calcular pela agenda”.
-2. Em [Folha de Pagamento](/dojo/app/team/payroll), aba “Prévia & Fechamento”: o salário é calculado pelo tipo de pagamento e pelas aulas da agenda (substituições contam para quem deu a aula), menos adiantamentos e descontos do mês. Marque os colaboradores e clique em “Fechar folha”.
-3. Adiantamento, bônus, comissão, hora extra, reembolso ou desconto: “Lançamento avulso”. Bônus e afins são pagos à parte (coluna “Extras à parte”); adiantamento e desconto reduzem o salário.
+    resposta: `1. Na ficha do colaborador em [Equipe](/dojo/app/team) › “Remuneração e pagamentos” › “Remuneração”, clique em “Editar” (ou “Configurar”) e escolha o tipo de vínculo (CLT, estágio, aprendiz, autônomo/RPA, MEI ou PJ), como ele recebe (salário fixo, hora/aula, por aula…), os valores e a data de pagamento.
+2. Em [Folha de Pagamento](/dojo/app/team/payroll), aba “Holerites do mês”, cada colaborador aparece com proventos, descontos e líquido já calculados: INSS, IRRF, FGTS, DSR e vale-transporte conforme o vínculo, e as aulas da agenda para quem recebe por hora ou por aula (substituições contam para quem deu a aula). Em “Variáveis” você informa faltas, atrasos, horas extras, horas noturnas e proventos ou descontos só daquele mês.
+3. Marque os colaboradores e clique em “Fechar”. O líquido entra em Financeiro › Contas a pagar vencendo na data de pagamento de cada um, e as guias do mês (FGTS e INSS/IRRF) entram vencendo no dia 20 do mês seguinte.
+4. Adiantamento, bônus, comissão, hora extra, reembolso ou desconto: “Lançamento avulso”. Para quem tem retenção (CLT, estágio, aprendiz, RPA), bônus, comissão e hora extra lançados entram no holerite e pagam imposto; adiantamento e desconto reduzem o líquido; reembolso é pago à parte.
 
-Tudo entra em Financeiro › Contas a pagar como pendente; use “Pagar” na aba “Lançamentos do mês” quando pagar. O ícone de impressora gera o recibo.`,
+Use “Pagar” na aba “Lançamentos do mês” quando pagar. O holerite sai em “Mais ações” › “Imprimir holerite” na linha do colaborador, ou na ficha dele, em “Holerites”.`,
     tela: "/dojo/app/team/payroll",
-    relacionadas: ["substituir-professor", "despesa"],
+    relacionadas: ["holerite", "data-pagamento-salario", "encargos-folha", "substituir-professor"],
+  },
+  {
+    id: "holerite",
+    tema: "Equipe",
+    perguntas: [
+      "Como emito o holerite do professor?",
+      "contracheque",
+      "recibo de salário",
+      "imprimir holerite",
+      "RPA do autônomo",
+      "reabrir holerite",
+    ],
+    resposta: `Em [Folha de Pagamento](/dojo/app/team/payroll), aba “Holerites do mês”, abra “Mais ações” (os três pontos) na linha do colaborador:
+- “Prévia do holerite”: antes de fechar, sai com a marca de prévia (não vale como recibo).
+- “Imprimir holerite”: depois de fechar, sai o documento definitivo para imprimir ou salvar em PDF, com assinatura do colaborador.
+
+O documento muda conforme o vínculo: holerite (CLT e aprendiz), recibo de bolsa (estágio), RPA (autônomo) ou recibo (MEI e PJ). Ele usa os dados guardados no fechamento, então reimprimir depois sai igual.
+Os holerites também ficam na ficha do colaborador › “Remuneração e pagamentos” › “Holerites”.
+Para corrigir um holerite fechado, use “Reabrir holerite”: o salário sai de Contas a pagar e o holerite volta a rascunho. Só dá para reabrir enquanto o salário não foi pago.
+CPF, PIS/PASEP, CTPS e CBO do holerite são preenchidos na ficha › “Mais ações” › “Dados profissionais”; o CNPJ e o endereço vêm do cadastro da academia.`,
+    tela: "/dojo/app/team/payroll",
+    relacionadas: ["folha", "encargos-folha"],
+  },
+  {
+    id: "data-pagamento-salario",
+    tema: "Equipe",
+    perguntas: [
+      "Como defino o dia de pagamento do salário?",
+      "quinto dia útil",
+      "data de pagamento do professor",
+      "pagar todo dia 30",
+    ],
+    resposta: `Na ficha do colaborador em [Equipe](/dojo/app/team) › “Remuneração e pagamentos” › “Remuneração”, clique em “Editar” e escolha em “Data de pagamento”:
+- “Dia útil do mês seguinte” (padrão: 5º, o prazo da CLT; sábado conta como dia útil);
+- “Dia fixo do mês seguinte”;
+- “Dia fixo do próprio mês” (ex.: todo dia 30).
+
+Dia que cai em domingo ou feriado nacional é antecipado. Ao fechar a folha, o salário entra em Contas a pagar vencendo nessa data. A próxima data aparece na ficha, na Visão geral.`,
+    tela: "/dojo/app/team",
+    relacionadas: ["folha", "holerite"],
+  },
+  {
+    id: "encargos-folha",
+    tema: "Equipe",
+    perguntas: [
+      "Como o sistema calcula INSS, IRRF e FGTS?",
+      "tabela do INSS",
+      "tabela do imposto de renda",
+      "INSS patronal",
+      "guia do FGTS",
+      "salário-família",
+      "vale-transporte desconto",
+    ],
+    resposta: `O cálculo usa as tabelas oficiais do ano, já preenchidas: INSS progressivo até o teto, IRRF com a dedução mais vantajosa (dependentes ou desconto simplificado) e a redução da Lei 15.270 (imposto zerado até R$ 5.000), FGTS de 8% (aprendiz 2%), salário-família e vale-transporte de até 6% do salário-base. Estágio não tem INSS nem FGTS; o autônomo (RPA) tem INSS de 11% e, se você configurar, ISS. MEI e PJ não têm retenção.
+
+Em [Folha de Pagamento](/dojo/app/team/payroll) › “Tabelas e encargos” você:
+- informa o INSS patronal (0% no Simples Nacional, em que ele vai no DAS);
+- liga ou desliga as guias automáticas em Contas a pagar (FGTS e INSS/IRRF, vencendo no dia 20 do mês seguinte);
+- confere ou ajusta as tabelas, caso o governo mude algo no meio do ano (“Restaurar tabelas oficiais” desfaz o ajuste).
+
+O sistema calcula e emite os holerites. O envio de eSocial, FGTS Digital e DCTFWeb continua com seu contador.`,
+    tela: "/dojo/app/team/payroll",
+    relacionadas: ["folha", "holerite"],
   },
   {
     id: "substituir-professor",

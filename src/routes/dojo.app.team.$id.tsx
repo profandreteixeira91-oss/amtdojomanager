@@ -51,6 +51,9 @@ import { MemberPayments } from "@/components/dojo/team-profile/MemberPayments";
 import { MemberDocuments } from "@/components/dojo/team-profile/MemberDocuments";
 import { MemberClasses, MemberUpcoming, UpcomingClassRow, teachesOccurrence } from "@/components/dojo/team-profile/MemberSchedule";
 import { HistoryItem, MemberHistory } from "@/components/dojo/team-profile/MemberHistory";
+import { MemberPayslips } from "@/components/dojo/team-profile/MemberPayslips";
+import { employmentLabel } from "@/lib/dojo/hr/payroll-calc";
+import { payDateFor, payDayRuleLabel } from "@/lib/dojo/hr/business-days";
 import {
   GENDER_LABEL, MARITAL_LABEL, PIX_KEY_TYPES, STATUS_OPTIONS, STATUS_TONE, brl, durationLabel, memberModalities,
   paymentTypeLabel, payrollFields, payrollSummary, roleLabel, statusLabel, whatsAppUrl,
@@ -74,6 +77,7 @@ const SUBSECTIONS: Record<SectionKey, NavItem<string>[]> = {
   financeiro: [
     { key: "remuneracao", label: "Remuneração", icon: Wallet },
     { key: "lancamentos", label: "Lançamentos", icon: Receipt },
+    { key: "holerites", label: "Holerites", icon: FileText },
   ],
   documentos: [
     { key: "arquivos", label: "Arquivos", icon: FileText },
@@ -193,7 +197,7 @@ function TeamMemberDetail() {
   const invalidatePayments = () => {
     qc.invalidateQueries({ queryKey: ["team-member-payments", id] });
     qc.invalidateQueries({ queryKey: ["team-payments"] });
-    qc.invalidateQueries({ queryKey: ["payroll-preview"] });
+    qc.invalidateQueries({ queryKey: ["payroll-month"] });
     qc.invalidateQueries({ queryKey: ["team-dashboard"] });
     qc.invalidateQueries({ queryKey: ["dojo-expenses"] });
     qc.invalidateQueries({ queryKey: ["dojo-finance"] });
@@ -612,13 +616,24 @@ function TeamMemberDetail() {
               {payroll ? (
                 <div className="space-y-3">
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-wide text-neutral-500">{paymentTypeLabel(payroll.payment_type)}</div>
+                    <div className="text-xs font-medium uppercase tracking-wide text-neutral-500">{employmentLabel(payroll.employment_type)} · {paymentTypeLabel(payroll.payment_type)}</div>
                     <div className="text-2xl font-black tracking-tight tabular-nums text-neutral-950">{payrollSummary(payroll) ?? "Valor não informado"}</div>
                   </div>
-                  <div className="rounded-lg bg-neutral-50 px-2.5 py-2 text-xs">
-                    <div className="text-neutral-500">PIX</div>
-                    <div className="truncate font-semibold text-neutral-900">{payroll.pix_key || "não informado"}</div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-lg bg-neutral-50 px-2.5 py-2">
+                      <div className="text-neutral-500">Próximo pagamento</div>
+                      <div className="font-semibold text-neutral-900">{brDate(payDateFor(today.slice(0, 7), payroll.pay_day_rule, payroll.pay_day))}</div>
+                    </div>
+                    <div className="rounded-lg bg-neutral-50 px-2.5 py-2">
+                      <div className="text-neutral-500">PIX</div>
+                      <div className="truncate font-semibold text-neutral-900">{payroll.pix_key || "não informado"}</div>
+                    </div>
                   </div>
+                  {!payroll.employment_type && (
+                    <button type="button" onClick={() => setPayrollOpen(true)} className="text-xs font-semibold text-amber-700 hover:underline">
+                      Defina o tipo de vínculo para calcular INSS, IRRF e FGTS
+                    </button>
+                  )}
                 </div>
               ) : (
                 <EmptyState
@@ -826,6 +841,9 @@ function TeamMemberDetail() {
                 <Info label="Tempo de casa" value={since ? durationLabel(sinceDays) : null} />
                 <Info label="Desligamento" value={m.termination_date ? brDate(m.termination_date) : null} />
                 <Info label="CREF / registro" value={m.professional_registry} />
+                <Info label="PIS/PASEP" value={m.pis_pasep} />
+                <Info label="CBO" value={m.cbo} />
+                <Info label="CTPS" value={[m.ctps_number, m.ctps_series].filter(Boolean).join(" / ")} />
               </InfoGrid>
             </Panel>
             <Panel title="Modalidades e graduação" icon={Award} action={<EditBtn onClick={() => setEditPart("profissional")} />}>
@@ -890,7 +908,9 @@ function TeamMemberDetail() {
                 action={<EditBtn onClick={() => setPayrollOpen(true)} />}
               >
                 <InfoGrid>
-                  <Info label="Tipo" value={paymentTypeLabel(payroll.payment_type)} wide />
+                  <Info label="Vínculo" value={employmentLabel(payroll.employment_type)} />
+                  <Info label="Tipo" value={paymentTypeLabel(payroll.payment_type)} />
+                  <Info label="Data de pagamento" value={`${payDayRuleLabel(payroll.pay_day_rule, payroll.pay_day)} · próximo em ${brDate(payDateFor(today.slice(0, 7), payroll.pay_day_rule, payroll.pay_day))}`} wide />
                   {payrollInfo?.base_salary && <Info label="Salário mensal" value={payroll.base_salary != null ? brl(payroll.base_salary) : null} />}
                   {payrollInfo?.hourly_rate && <Info label="Valor por hora" value={payroll.hourly_rate != null ? brl(payroll.hourly_rate) : null} />}
                   {payrollInfo?.per_class_rate && <Info label="Valor por aula" value={payroll.per_class_rate != null ? brl(payroll.per_class_rate) : null} />}
@@ -901,6 +921,26 @@ function TeamMemberDetail() {
                       <Info label="Por renovação" value={payroll.commission_on_renewal != null ? brl(payroll.commission_on_renewal) : null} />
                       <Info label="Por venda" value={payroll.commission_on_sale != null ? brl(payroll.commission_on_sale) : null} />
                     </>
+                  )}
+                  {["clt", "apprentice", "intern", "autonomous"].includes(payroll.employment_type) && (
+                    <>
+                      <Info label="Jornada" value={payroll.weekly_hours ? `${String(payroll.weekly_hours).replace(".", ",")} h/semana` : null} />
+                      <Info label="Dependentes (IR)" value={String(payroll.ir_dependents ?? 0)} />
+                    </>
+                  )}
+                  {["clt", "apprentice"].includes(payroll.employment_type) && (
+                    <>
+                      <Info label="Salário-família" value={payroll.family_allowance_children ? `${payroll.family_allowance_children} filho(s)` : "Não"} />
+                      <Info label="Vale-transporte" value={payroll.transport_voucher ? `Sim${payroll.transport_voucher_cost != null ? ` · custo ${brl(payroll.transport_voucher_cost)}` : ""}` : "Não"} />
+                    </>
+                  )}
+                  {payroll.employment_type === "autonomous" && <Info label="ISS retido" value={payroll.iss_rate != null ? `${String(payroll.iss_rate).replace(".", ",")}%` : "Não"} />}
+                  {Array.isArray(payroll.recurring_items) && payroll.recurring_items.length > 0 && (
+                    <Info
+                      label="Itens fixos"
+                      value={payroll.recurring_items.map((x: any) => `${x.type === "deduction" ? "−" : "+"} ${x.label} ${brl(x.amount)}`).join(" · ")}
+                      wide
+                    />
                   )}
                 </InfoGrid>
               </Panel>
@@ -932,6 +972,7 @@ function TeamMemberDetail() {
         {section === "financeiro" && sub === "lancamentos" && (
           <MemberPayments payments={payRows} loading={payments.isLoading} onNew={() => setPaymentOpen(true)} onChanged={invalidatePayments} />
         )}
+        {section === "financeiro" && sub === "holerites" && <MemberPayslips memberId={id} hasConfig={!!payroll} />}
 
         {/* ================= DOCUMENTOS ================= */}
         {section === "documentos" && sub === "arquivos" && (
@@ -980,7 +1021,7 @@ function TeamMemberDetail() {
         memberId={id}
         memberName={m.full_name}
         config={payroll}
-        onSaved={() => { qc.invalidateQueries({ queryKey: ["team-member", id] }); qc.invalidateQueries({ queryKey: ["payroll-preview"] }); qc.invalidateQueries({ queryKey: ["team-member-history", id] }); }}
+        onSaved={() => { qc.invalidateQueries({ queryKey: ["team-member", id] }); qc.invalidateQueries({ queryKey: ["payroll-month"] }); qc.invalidateQueries({ queryKey: ["team-member-history", id] }); }}
       />
 
       <PaymentDialog

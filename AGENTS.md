@@ -44,6 +44,13 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   do colaborador. Leituras e escritas da equipe ficam em `staff-data.functions.ts`, sempre com
   `requireStaff` + nível exigido + filtro por `owner_id`. Ao criar um recurso no portal, atualize o texto
   `read`/`write` do módulo.
+- Folha e holerite (Equipe › Folha de Pagamento): o cálculo (INSS, IRRF, FGTS, DSR, faltas, horas extras,
+  salário-família, vale-transporte, RPA) é uma função pura, `src/lib/dojo/hr/payroll-calc.ts`, usada pela prévia, pelo
+  fechamento e pela ficha; não recalcule em outro lugar. As tabelas oficiais ficam por ano em
+  `src/lib/dojo/hr/tax-tables.ts`: todo janeiro inclua o ano novo (portaria do INSS e do salário-família, tabela do
+  IRRF) e atualize o Assistente. A academia pode ajustar em `dojo_hr_settings.tax_tables`. O holerite fechado
+  (`dojo_team_payslips`) guarda cálculo e cópia dos dados; o salário dele só sai reabrindo o holerite. O sistema não
+  transmite eSocial, FGTS Digital nem DCTFWeb: isso é do contador da academia.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

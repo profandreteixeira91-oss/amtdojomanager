@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { addMonthsISO, calendarISO, dayISO, monthEndISO, todayISO, utcCalendarISO } from "@/lib/dates";
+import { addMonthsISO, calendarISO, dayISO, monthEndISO, todayISO } from "@/lib/dates";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 
 const uuid = z.string().uuid();
@@ -79,6 +79,10 @@ const memberSchema = z.object({
   biography: z.string().nullable().optional(),
   mini_resume: z.string().nullable().optional(),
   professional_photo_url: z.string().url().nullable().optional().or(z.literal("")),
+  pis_pasep: z.string().max(20).nullable().optional(),
+  ctps_number: z.string().max(20).nullable().optional(),
+  ctps_series: z.string().max(10).nullable().optional(),
+  cbo: z.string().max(10).nullable().optional(),
   status: z.enum(["active", "inactive", "leave", "vacation", "terminated"]).optional(),
 });
 
@@ -553,6 +557,23 @@ const payrollSchema = z.object({
   pix_key_type: z.string().nullable().optional(),
   tax_id: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
+  // Folha conforme a CLT (holerite)
+  employment_type: z.enum(["clt", "intern", "apprentice", "autonomous", "mei", "pj", "other"]).nullable().optional(),
+  pay_day_rule: z.enum(["business_day", "fixed_day", "fixed_day_same"]).optional(),
+  pay_day: z.number().int().min(1).max(31).optional(),
+  weekly_hours: z.number().positive().max(60).optional(),
+  ir_dependents: z.number().int().min(0).max(30).optional(),
+  family_allowance_children: z.number().int().min(0).max(30).optional(),
+  transport_voucher: z.boolean().optional(),
+  transport_voucher_cost: z.number().min(0).nullable().optional(),
+  iss_rate: z.number().min(0).max(5).nullable().optional(),
+  recurring_items: z.array(z.object({
+    label: z.string().trim().min(1).max(60),
+    amount: z.number().min(0).max(1_000_000),
+    type: z.enum(["earning", "deduction"]),
+    taxable: z.boolean().optional(),
+    ir_deductible: z.boolean().optional(),
+  })).max(20).optional(),
 });
 
 export const upsertPayrollConfig = createServerFn({ method: "POST" })
@@ -611,13 +632,16 @@ const paymentSchema = z.object({
  * for pago (com o vencimento da folha) e pago no dia do pagamento.
  * Desconto não é saída de caixa (só reduz o líquido) e cancelado sai da lista.
  */
-async function ensureExpenseForPayment(supabase: any, ownerId: string, paymentId: string) {
-  const { data: pay } = await supabase
+export async function ensureExpenseForPayment(supabase: any, ownerId: string, paymentId: string) {
+  const { data: pay, error: payErr } = await supabase
     .from("dojo_team_payments")
-    .select("id, owner_id, member_id, amount, description, kind, reference_month, due_date, paid_at, status, dojo_team_members(full_name, role, unit_id)")
+    .select("id, owner_id, member_id, amount, description, kind, reference_month, due_date, paid_at, status, dojo_team_members(full_name, role)")
     .eq("id", paymentId)
     .maybeSingle();
-  if (!pay) return;
+  if (!pay) {
+    if (payErr) console.error("[team] pagamento sem despesa:", payErr.message);
+    return;
+  }
   if (pay.status === "canceled" || pay.kind === "discount" || !(Number(pay.amount) > 0)) {
     await supabase.from("dojo_expenses").delete().eq("team_payment_id", paymentId);
     return;
@@ -647,7 +671,9 @@ async function ensureExpenseForPayment(supabase: any, ownerId: string, paymentId
 
   const payload: any = {
     owner_id: ownerId,
-    unit_id: pay.dojo_team_members?.unit_id ?? null,
+    // O colaborador não tem unidade (a antiga coluna unit_id virou legacy_unit_id): pedir unit_id fazia a consulta
+    // falhar em silêncio e nenhum pagamento da equipe chegava a Contas a pagar.
+    unit_id: null,
     category: "Folha de pagamento",
     description,
     amount: pay.amount,
@@ -713,6 +739,11 @@ export const deletePayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
+    // O salário de um holerite fechado só sai junto com o holerite (reabrir na Folha): senão o holerite ficaria
+    // dizendo que foi pago um valor que não está mais em Contas a pagar.
+    const { data: slip } = await context.supabase
+      .from("dojo_team_payslips").select("id").eq("team_payment_id", data.id).eq("status", "closed").maybeSingle();
+    if (slip) throw new Error("Este pagamento é o salário de um holerite fechado. Para cancelar, reabra o holerite na Folha de Pagamento.");
     const { error } = await context.supabase.from("dojo_team_payments")
       .update({ status: "canceled" }).eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -806,169 +837,6 @@ export const computeMemberEarnings = createServerFn({ method: "POST" })
       hours: Number(hours.toFixed(2)),
       suggested_amount: e.total,
     };
-  });
-
-// ============ PAYROLL CLOSING ============
-
-function monthBounds(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  const start = utcCalendarISO(new Date(Date.UTC(y, m - 1, 1)));
-  const end = utcCalendarISO(new Date(Date.UTC(y, m, 1)));
-  return { start, end };
-}
-
-export const computePayrollPreview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }).parse(i))
-  .handler(async ({ data, context }) => {
-    const { start, end } = monthBounds(data.month);
-    // As aulas do mês precisam existir para contar hora/aula e por aula.
-    const { materializeOccurrences } = await import("@/lib/dojo/class-occurrences.server");
-    await materializeOccurrences(context.supabase, context.userId, start, monthEndISO(start)).catch(() => 0);
-    const [{ data: members }, { data: configs }, { data: occs }, { data: att }, { data: existing }] =
-      await Promise.all([
-        context.supabase
-          .from("dojo_team_members")
-          .select("id, full_name, role, status")
-          .in("status", ["active", "leave", "vacation"]),
-        context.supabase.from("dojo_team_payroll_config").select("*"),
-        context.supabase
-          .from("dojo_class_occurrences")
-          .select("id, start_time, end_time, original_teacher_id, substitute_teacher_id, status, dojo_classes(teacher_id)")
-          .gte("occurrence_date", start)
-          .lt("occurrence_date", end)
-          .neq("status", "canceled")
-          .limit(10000),
-        context.supabase
-          .from("dojo_team_attendance")
-          .select("member_id, hours_worked")
-          .gte("work_date", start)
-          .lt("work_date", end),
-        context.supabase
-          .from("dojo_team_payments")
-          .select("member_id, kind, amount, status")
-          .eq("reference_month", start),
-      ]);
-
-    const configByMember = new Map((configs ?? []).map((c: any) => [c.member_id, c]));
-    const rows = (members ?? []).map((m: any) => {
-      const cfg: any = configByMember.get(m.id) ?? {};
-      const myOccs = (occs ?? []).filter((o: any) => isMyOccurrence(o, m.id));
-      const classes = myOccs.length;
-      const scheduleHours = myOccs.reduce((s: number, o: any) => {
-        if (!o.start_time || !o.end_time) return s;
-        return s + hoursBetween(o.start_time, o.end_time);
-      }, 0);
-      const attHours = (att ?? [])
-        .filter((a: any) => a.member_id === m.id)
-        .reduce((s: number, a: any) => s + Number(a.hours_worked || 0), 0);
-      const hours = attHours > 0 ? attHours : scheduleHours;
-
-      const e = earningsFor(cfg, hours, classes);
-      const proposed = e.total;
-
-      const rowsForMember = (existing ?? []).filter((e: any) => e.member_id === m.id);
-      const advances = rowsForMember
-        .filter((e: any) => e.kind === "advance" && e.status !== "canceled")
-        .reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-      const discounts = rowsForMember
-        .filter((e: any) => e.kind === "discount" && e.status !== "canceled")
-        .reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-      const bonuses = rowsForMember
-        .filter(
-          (e: any) =>
-            ["bonus", "commission", "overtime", "reimbursement"].includes(e.kind) &&
-            e.status !== "canceled",
-        )
-        .reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
-      const alreadyClosed = rowsForMember.some(
-        (e: any) => e.kind === "salary" && e.status !== "canceled",
-      );
-
-      // Bônus, comissão, hora extra e reembolso já são lançamentos próprios (cada um vira uma conta a pagar):
-      // somá-los ao salário pagava duas vezes. O salário líquido desconta só adiantamentos e descontos.
-      const net = Math.max(0, Math.round((proposed - advances - discounts) * 100) / 100);
-
-      return {
-        member_id: m.id,
-        full_name: m.full_name,
-        role: m.role,
-        status: m.status,
-        payment_type: cfg.payment_type ?? null,
-        base: e.base,
-        hourly_rate: e.hourlyRate,
-        per_class_rate: e.perClassRate,
-        hours: Number(hours.toFixed(2)),
-        classes,
-        earnings: proposed,
-        bonuses,
-        advances,
-        discounts,
-        net,
-        month_total: Math.round((net + bonuses) * 100) / 100,
-        already_closed: alreadyClosed,
-        has_config: Object.keys(cfg).length > 0,
-      };
-    });
-
-    return rows;
-  });
-
-export const closePayrollMonth = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((i: unknown) =>
-    z
-      .object({
-        month: z.string().regex(/^\d{4}-\d{2}$/),
-        entries: z
-          .array(
-            z.object({
-              member_id: uuid,
-              amount: z.number().nonnegative(),
-              description: z.string().optional(),
-              hours_worked: z.number().nullable().optional(),
-              classes_count: z.number().int().nullable().optional(),
-              due_date: z.string().nullable().optional(),
-            }),
-          )
-          .min(1),
-      })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
-    const { start } = monthBounds(data.month);
-    const { data: existing } = await context.supabase
-      .from("dojo_team_payments")
-      .select("member_id")
-      .eq("reference_month", start)
-      .eq("kind", "salary")
-      .neq("status", "canceled");
-    const closedSet = new Set((existing ?? []).map((r: any) => r.member_id));
-
-    const rows = data.entries
-      .filter((e) => !closedSet.has(e.member_id) && e.amount > 0)
-      .map((e) => ({
-        owner_id: context.userId,
-        member_id: e.member_id,
-        kind: "salary" as const,
-        reference_month: start,
-        description: e.description ?? `Folha ${data.month}`,
-        amount: e.amount,
-        hours_worked: e.hours_worked ?? null,
-        classes_count: e.classes_count ?? null,
-        due_date: e.due_date ?? null,
-        status: "pending" as const,
-      }));
-
-    if (rows.length === 0) return { created: 0, skipped: data.entries.length };
-
-    const { data: inserted, error } = await context.supabase.from("dojo_team_payments").insert(rows).select("id");
-    if (error) throw new Error(error.message);
-    // Folha fechada já entra em Contas a pagar (pendente).
-    for (const r of (inserted ?? []) as Array<{ id: string }>) {
-      await ensureExpenseForPayment(context.supabase, context.userId, r.id);
-    }
-    return { created: rows.length, skipped: data.entries.length - rows.length };
   });
 
 // ============ ATTENDANCE ============
