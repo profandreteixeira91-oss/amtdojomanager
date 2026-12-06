@@ -32,7 +32,7 @@ export const DOJO_PUBLIC_PAGES: Array<{
     summary: "Apresentação do sistema, módulos, planos e perguntas frequentes.",
     priority: "1.0",
     changefreq: "weekly",
-    lastmod: "2026-11-17",
+    lastmod: "2026-12-06",
   },
   {
     path: "/dojo/planos",
@@ -49,6 +49,14 @@ export const DOJO_PUBLIC_PAGES: Array<{
     priority: "0.7",
     changefreq: "monthly",
     lastmod: "2026-11-19",
+  },
+  {
+    path: "/ferramentas/cronometro-de-rounds",
+    title: "Cronômetro de Rounds",
+    summary: "Ferramenta gratuita: timer de rounds com descanso, aviso, gongo e tela cheia para jiu-jitsu, muay thai, boxe, MMA, judô e tabata.",
+    priority: "0.7",
+    changefreq: "monthly",
+    lastmod: "2026-12-06",
   },
   {
     path: "/dojo/termos",

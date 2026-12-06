@@ -35,6 +35,7 @@ import { Route as DojoPlanosRouteImport } from './routes/dojo.planos'
 import { Route as DojoPrivacidadeRouteImport } from './routes/dojo.privacidade'
 import { Route as DojoTermosRouteImport } from './routes/dojo.termos'
 import { Route as FerramentasCalculadoraTicketMedioRouteImport } from './routes/ferramentas.calculadora-ticket-medio'
+import { Route as FerramentasCronometroDeRoundsRouteImport } from './routes/ferramentas.cronometro-de-rounds'
 import { Route as MatriculaSlugRouteImport } from './routes/matricula.$slug'
 import { Route as PayInvoiceIdRouteImport } from './routes/pay.$invoiceId'
 import { Route as ApiDojoApkUploadRouteImport } from './routes/api/dojo/apk-upload'
@@ -308,6 +309,12 @@ const FerramentasCalculadoraTicketMedioRoute =
   FerramentasCalculadoraTicketMedioRouteImport.update({
     id: '/ferramentas/calculadora-ticket-medio',
     path: '/ferramentas/calculadora-ticket-medio',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FerramentasCronometroDeRoundsRoute =
+  FerramentasCronometroDeRoundsRouteImport.update({
+    id: '/ferramentas/cronometro-de-rounds',
+    path: '/ferramentas/cronometro-de-rounds',
     getParentRoute: () => rootRouteImport,
   } as any)
 const MatriculaSlugRoute = MatriculaSlugRouteImport.update({
@@ -1102,6 +1109,7 @@ export interface FileRoutesByFullPath {
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
+  '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/app/': typeof AppIndexRoute
@@ -1271,6 +1279,7 @@ export interface FileRoutesByTo {
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
+  '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/dojo': typeof DojoIndexRoute
@@ -1432,6 +1441,7 @@ export interface FileRoutesById {
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
+  '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/app/': typeof AppIndexRoute
@@ -1605,6 +1615,7 @@ export interface FileRouteTypes {
     | '/dojo/privacidade'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
+    | '/ferramentas/cronometro-de-rounds'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/app/'
@@ -1774,6 +1785,7 @@ export interface FileRouteTypes {
     | '/dojo/privacidade'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
+    | '/ferramentas/cronometro-de-rounds'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/dojo'
@@ -1934,6 +1946,7 @@ export interface FileRouteTypes {
     | '/dojo/privacidade'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
+    | '/ferramentas/cronometro-de-rounds'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/app/'
@@ -2095,6 +2108,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   CertificateHashRoute: typeof CertificateHashRoute
   FerramentasCalculadoraTicketMedioRoute: typeof FerramentasCalculadoraTicketMedioRoute
+  FerramentasCronometroDeRoundsRoute: typeof FerramentasCronometroDeRoundsRoute
   MatriculaSlugRoute: typeof MatriculaSlugRoute
   PayInvoiceIdRoute: typeof PayInvoiceIdRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
@@ -2299,6 +2313,13 @@ declare module '@tanstack/react-router' {
       path: '/ferramentas/calculadora-ticket-medio'
       fullPath: '/ferramentas/calculadora-ticket-medio'
       preLoaderRoute: typeof FerramentasCalculadoraTicketMedioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ferramentas/cronometro-de-rounds': {
+      id: '/ferramentas/cronometro-de-rounds'
+      path: '/ferramentas/cronometro-de-rounds'
+      fullPath: '/ferramentas/cronometro-de-rounds'
+      preLoaderRoute: typeof FerramentasCronometroDeRoundsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matricula/$slug': {
@@ -3802,6 +3823,7 @@ const rootRouteChildren: RootRouteChildren = {
   CertificateHashRoute: CertificateHashRoute,
   FerramentasCalculadoraTicketMedioRoute:
     FerramentasCalculadoraTicketMedioRoute,
+  FerramentasCronometroDeRoundsRoute: FerramentasCronometroDeRoundsRoute,
   MatriculaSlugRoute: MatriculaSlugRoute,
   PayInvoiceIdRoute: PayInvoiceIdRoute,
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,
