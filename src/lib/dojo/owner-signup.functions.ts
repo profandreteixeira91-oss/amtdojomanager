@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { isPasswordStrong } from "@/components/auth/PasswordStrength";
+import { signupOriginSchema } from "@/lib/dojo/funnel";
 
 /**
  * Cadastro de dono do Dojo Manager com código de confirmação por WhatsApp.
@@ -203,6 +204,7 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
         code: z.string().trim().regex(/^\d{6}$/, "O código tem 6 números."),
         password: z.string().min(8).max(72),
         planCode: z.enum(["essencial", "profissional", "premium"]),
+        origin: signupOriginSchema,
       })
       .parse(i),
   )
@@ -265,6 +267,19 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
       current_period_end: null,
     });
     if (subErr) console.error("[dojo-signup] assinatura de teste não criada:", subErr.message);
+
+    // De onde veio a conta (funil no Control Center). Sem origem guardada = acesso direto ou navegador sem armazenamento.
+    const origin = data.origin ?? null;
+    const { error: originErr } = await db.from("dojo_signup_attribution").insert({
+      owner_id: created.user.id,
+      utm_source: origin?.utm_source ?? null,
+      utm_medium: origin?.utm_medium ?? null,
+      utm_campaign: origin?.utm_campaign ?? null,
+      referrer_host: origin?.referrer_host ?? null,
+      landing_path: origin?.landing_path ?? null,
+      first_seen_at: origin?.first_seen_at ?? null,
+    });
+    if (originErr) console.error("[dojo-signup] origem do cadastro não gravada:", originErr.message);
     return { ok: true as const };
   });
 

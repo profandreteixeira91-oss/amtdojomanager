@@ -45,6 +45,7 @@ import {
   requestDojoSignupCode,
   verifyDojoSignupCode,
 } from "@/lib/dojo/owner-signup.functions";
+import { readSignupOrigin } from "@/lib/dojo/funnel-origin";
 
 const searchSchema = z.object({
   redirect: z.string().optional(),
@@ -198,6 +199,7 @@ function DojoAuthPage() {
                   (userData.user?.user_metadata?.full_name as string | undefined) ||
                   name ||
                   undefined,
+                origin: readSignupOrigin(),
               },
             });
           } catch {
@@ -394,6 +396,7 @@ function DojoAuthPage() {
           phone: whatsapp,
           password,
           planCode,
+          origin: readSignupOrigin(),
         },
       });
     } catch (err) {
@@ -417,7 +420,7 @@ function DojoAuthPage() {
       return;
     }
     try {
-      await registerDojoOwner({ data: { name } });
+      await registerDojoOwner({ data: { name, origin: readSignupOrigin() } });
     } catch {
       // O registro também acontece no primeiro login válido.
     }

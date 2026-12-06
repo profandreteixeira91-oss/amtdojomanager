@@ -11,12 +11,20 @@ import { adminClient, assertControlCenterAdmin, corsHeaders, errorResponse, Http
 //
 // Deploy: npx supabase functions deploy platform-overview --project-ref gudjmkiyprgwgxmzbgji --no-verify-jwt
 //
-// GET/POST -> { customers, plans, apk, support, amt_fees } com as academias, assinaturas, downloads do app e chamados.
+// GET/POST -> { customers, plans, apk, support, amt_fees, funnel } com as academias, assinaturas, downloads do app,
+//             chamados e o funil dos últimos 90 dias (visitas do site -> início do cadastro -> contas -> pagantes;
+//             agregados por public.platform_dojo_funnel, sem dados de quem visitou).
 // POST { action: "delete_preview", owner_id }          -> prévia da exclusão (registros, logins, arquivos)
 // POST { action: "delete_account", owner_id, confirm } -> exclui a conta; confirm = nome ou e-mail da academia
 // A exclusão é feita por public.platform_dojo_account_deletion (regras e travas descritas na migration).
 
 const CLOSED_TICKET_STATUSES = ["resolvido", "fechado", "concluido", "closed", "resolved"];
+const FUNNEL_DAYS = 90;
+
+type FunnelAccount = {
+  owner_id: string; created_at: string; source: string | null; medium: string | null; campaign: string | null; landing_path: string | null;
+};
+type FunnelReport = { accounts?: FunnelAccount[] } & Record<string, unknown>;
 
 // Planos do Dojo Manager. Manter igual a SAAS_PLANS em src/lib/dojo/saas-plans.ts e a dojo_plan_price() no banco.
 const PLANS = [
@@ -116,6 +124,9 @@ Deno.serve(async (req: Request) => {
         .order("last_message_at", { ascending: false, nullsFirst: false }).limit(200),
       admin.from("dojo_split_transactions").select("amt_fee_amount, status, paid_at").gte("paid_at", since30),
     ]);
+    // O funil é complementar: se falhar, o relatório sai sem ele em vez de quebrar a tela inteira.
+    const funnelResult = await admin.rpc("platform_dojo_funnel", { p_days: FUNNEL_DAYS });
+    if (funnelResult.error) console.error("platform-overview: funil indisponível", funnelResult.error.code);
     const failed = [subscriptions, profiles, users, students, apkVersions, apkDownloads, tickets, fees].find((result) => result.error);
     if (failed?.error) throw new Error(failed.error.code);
 
@@ -189,6 +200,22 @@ Deno.serve(async (req: Request) => {
       };
     });
     const openTickets = (tickets.data ?? []).filter((ticket) => !CLOSED_TICKET_STATUSES.includes(ticket.status));
+
+    // Funil: cada conta nova com o nome, a situação da assinatura e os alunos de hoje (para "ativadas" e "pagantes").
+    const customerById = new Map(customers.map((customer) => [customer.id, customer]));
+    const funnelData = funnelResult.error ? null : funnelResult.data as FunnelReport | null;
+    const funnel = funnelData ? {
+      ...funnelData,
+      accounts: (funnelData.accounts ?? []).map((account) => {
+        const customer = customerById.get(account.owner_id);
+        return {
+          ...account,
+          name: customer?.name ?? "Conta sem academia",
+          group: customer?.group ?? "sem_assinatura",
+          students: customer?.students ?? 0,
+        };
+      }),
+    } : null;
     return withCors(req, json({
       system: "amt-dojo-manager",
       generated_at: new Date(now).toISOString(),
@@ -216,6 +243,7 @@ Deno.serve(async (req: Request) => {
         last_30d: (fees.data ?? []).reduce((sum, fee) => sum + Number(fee.amt_fee_amount ?? 0), 0),
         transactions_last_30d: (fees.data ?? []).length,
       },
+      funnel,
     }));
   } catch (error) {
     return withCors(req, errorResponse("platform-overview", error));

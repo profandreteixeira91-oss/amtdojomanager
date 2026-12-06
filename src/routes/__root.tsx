@@ -17,6 +17,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { DOJO_HOST, DOJO_HOSTS, DOJO_SHARED_PATH_PREFIXES, isDojoHostname, isDojoSharedPath } from "@/lib/dojo-hosts";
 import { DOJO_OG_IMAGE, DOJO_SITE_DESCRIPTION, DOJO_SITE_NAME } from "@/lib/dojo/seo";
 import { ScreenRouteError } from "@/components/common/route-error";
+import { DojoVisitTracker } from "@/components/dojo/DojoVisitTracker";
 
 function NotFoundComponent() {
   return (
@@ -196,6 +197,7 @@ function RootComponent() {
         <AuthProvider>
           <TooltipProvider delayDuration={200}>
             <Outlet />
+            <DojoVisitTracker />
             <Toaster richColors position="top-right" />
           </TooltipProvider>
         </AuthProvider>

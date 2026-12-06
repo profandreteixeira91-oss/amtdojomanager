@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { signupOriginSchema } from "@/lib/dojo/funnel";
 
 /**
  * Registra o usuário autenticado como DONO de dojo em `dojo_users`.
@@ -14,7 +15,7 @@ import { z } from "zod";
 export const registerDojoOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data) =>
-    z.object({ name: z.string().trim().max(200).optional() }).parse(data ?? {}),
+    z.object({ name: z.string().trim().max(200).optional(), origin: signupOriginSchema }).parse(data ?? {}),
   )
   .handler(async ({ context, data }) => {
     const userId = context.userId;
@@ -35,6 +36,13 @@ export const registerDojoOwner = createServerFn({ method: "POST" })
       return { registered: false, reason: "staff" as const };
     }
 
+    const { data: existing } = await supabaseAdmin
+      .from("dojo_users")
+      .select("id")
+      .eq("auth_user_id", userId)
+      .eq("owner_id", userId)
+      .limit(1);
+
     const { error } = await supabaseAdmin.from("dojo_users").upsert(
       {
         auth_user_id: userId,
@@ -47,6 +55,25 @@ export const registerDojoOwner = createServerFn({ method: "POST" })
       { onConflict: "auth_user_id, owner_id" },
     );
     if (error) throw new Error(`Não foi possível registrar a conta: ${error.message}`);
+
+    // Conta que acabou de virar dono (ex.: cliente da loja): grava de onde veio, para o funil no Control Center.
+    // Donos que já existiam não ganham origem nova a cada login; quem veio pelo cadastro com código já tem a sua.
+    if ((existing ?? []).length === 0) {
+      const origin = data.origin ?? null;
+      const { error: originErr } = await supabaseAdmin.from("dojo_signup_attribution").upsert(
+        {
+          owner_id: userId,
+          utm_source: origin?.utm_source ?? null,
+          utm_medium: origin?.utm_medium ?? null,
+          utm_campaign: origin?.utm_campaign ?? null,
+          referrer_host: origin?.referrer_host ?? null,
+          landing_path: origin?.landing_path ?? null,
+          first_seen_at: origin?.first_seen_at ?? null,
+        },
+        { onConflict: "owner_id", ignoreDuplicates: true },
+      );
+      if (originErr) console.error("[dojo-owner] origem do cadastro não gravada:", originErr.message);
+    }
 
     return { registered: true as const };
   });

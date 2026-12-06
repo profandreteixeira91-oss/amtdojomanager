@@ -56,6 +56,11 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `labor-dates.ts`); o pagamento de cada um sai reabrindo o documento. As guias por competência são somadas em
   `refreshGuides` (`hr/payroll.functions.ts`). O ponto (`timesheet-calc.ts`) é lançado pela academia, por exceção;
   marcação pelo próprio colaborador exigiria REP homologado (Portaria 671/2021) e não deve ser criada sem isso.
+- Funil de vendas (relatório no Control Center › Sistemas › Dojo Manager): `DojoVisitTracker` conta as páginas públicas
+  (`isFunnelPath` em `src/lib/dojo/funnel.ts`: sitemap + `/dojo/auth`) em `/api/public/dojo/visita` →
+  `dojo_funnel_visits`, sem IP, cookie nem quem tem sessão aberta; a primeira origem (UTM/site) fica no navegador
+  (`funnel-origin.ts`) e vai no cadastro do dono para `dojo_signup_attribution`. Todo caminho novo que cria dono
+  precisa mandar `origin`. Os agregados saem de `platform_dojo_funnel` pela Edge Function `platform-overview`.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

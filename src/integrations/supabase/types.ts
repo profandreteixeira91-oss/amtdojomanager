@@ -5687,6 +5687,49 @@ export type Database = {
           },
         ]
       }
+      dojo_funnel_visits: {
+        Row: {
+          created_at: string
+          device: string | null
+          entry: boolean
+          host: string
+          id: number
+          path: string
+          referrer_host: string | null
+          session_id: string
+          utm_campaign: string | null
+          utm_medium: string | null
+          utm_source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          device?: string | null
+          entry?: boolean
+          host: string
+          id?: never
+          path: string
+          referrer_host?: string | null
+          session_id: string
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+        }
+        Update: {
+          created_at?: string
+          device?: string | null
+          entry?: boolean
+          host?: string
+          id?: never
+          path?: string
+          referrer_host?: string | null
+          session_id?: string
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+        }
+        Relationships: []
+      }
       dojo_gateway_history: {
         Row: {
           action: string
@@ -7164,6 +7207,40 @@ export type Database = {
           status?: string
           step?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      dojo_signup_attribution: {
+        Row: {
+          created_at: string
+          first_seen_at: string | null
+          landing_path: string | null
+          owner_id: string
+          referrer_host: string | null
+          utm_campaign: string | null
+          utm_medium: string | null
+          utm_source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          first_seen_at?: string | null
+          landing_path?: string | null
+          owner_id: string
+          referrer_host?: string | null
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+        }
+        Update: {
+          created_at?: string
+          first_seen_at?: string | null
+          landing_path?: string | null
+          owner_id?: string
+          referrer_host?: string | null
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
         }
         Relationships: []
       }
@@ -15187,6 +15264,10 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: Json
       }
+      dojo_funnel_source: {
+        Args: { p_referrer_host: string; p_utm_source: string }
+        Returns: string
+      }
       dojo_hook_post: { Args: { _body?: Json; _hook: string }; Returns: number }
       dojo_is_account_owner: { Args: { p_uid: string }; Returns: boolean }
       dojo_link_team_member_by_email: {
@@ -15419,6 +15500,7 @@ export type Database = {
         Args: { p_execute?: boolean; p_owner: string }
         Returns: Json
       }
+      platform_dojo_funnel: { Args: { p_days?: number }; Returns: Json }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       store_match_customer: {
