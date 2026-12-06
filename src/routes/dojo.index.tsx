@@ -10,6 +10,7 @@ import { Benefits } from "@/components/dojo/landing/Benefits";
 import { ModulesShowcase } from "@/components/dojo/landing/ModulesShowcase";
 import { RealScreenshots } from "@/components/dojo/landing/RealScreenshots";
 import { Differentiators } from "@/components/dojo/landing/Differentiators";
+import { Comparison } from "@/components/dojo/landing/Comparison";
 import { Integrations } from "@/components/dojo/landing/Integrations";
 import { Plans } from "@/components/dojo/landing/Plans";
 import { FAQ } from "@/components/dojo/landing/FAQ";
@@ -70,6 +71,7 @@ function DojoLanding() {
         <ModulesShowcase />
         <RealScreenshots />
         <Differentiators />
+        <Comparison />
         <Integrations />
         <Plans />
         <FAQ />

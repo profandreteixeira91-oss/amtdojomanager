@@ -7,6 +7,7 @@ import { DojoLogo } from "@/components/dojo/DojoLogo";
 const links = [
   { href: "#recursos", label: "Recursos" },
   { href: "#modulos", label: "Módulos" },
+  { href: "#comparativo", label: "Comparativo" },
   { href: "#integracoes", label: "Integrações" },
   { href: "#ferramentas", label: "Ferramentas" },
   { href: "#planos", label: "Planos" },

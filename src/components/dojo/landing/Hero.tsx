@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SHOT } from "./shots";
 
@@ -30,6 +30,13 @@ export function Hero() {
             </a>
           </div>
           <p className="mt-4 text-center text-sm font-medium text-[#111111]/60 sm:text-left">14 dias grátis • Sem cartão • Sem compromisso</p>
+          <a
+            href="#quem-criou"
+            className="mt-3 flex items-center justify-center gap-2 text-sm text-[#111111]/60 hover:text-[#111111] sm:justify-start"
+          >
+            <Award className="h-4 w-4 shrink-0 text-[#C1121F]" aria-hidden="true" />
+            Desenvolvido por um professor faixa preta com mais de 30 anos de artes marciais
+          </a>
         </motion.div>
 
         <motion.figure
