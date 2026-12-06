@@ -37,6 +37,7 @@ import { Route as DojoTermosRouteImport } from './routes/dojo.termos'
 import { Route as FerramentasCalculadoraTicketMedioRouteImport } from './routes/ferramentas.calculadora-ticket-medio'
 import { Route as FerramentasCronometroDeRoundsRouteImport } from './routes/ferramentas.cronometro-de-rounds'
 import { Route as FerramentasGeradorDeChavesRouteImport } from './routes/ferramentas.gerador-de-chaves'
+import { Route as FerramentasGradeDeHorariosRouteImport } from './routes/ferramentas.grade-de-horarios'
 import { Route as MatriculaSlugRouteImport } from './routes/matricula.$slug'
 import { Route as PayInvoiceIdRouteImport } from './routes/pay.$invoiceId'
 import { Route as ApiDojoApkUploadRouteImport } from './routes/api/dojo/apk-upload'
@@ -322,6 +323,12 @@ const FerramentasGeradorDeChavesRoute =
   FerramentasGeradorDeChavesRouteImport.update({
     id: '/ferramentas/gerador-de-chaves',
     path: '/ferramentas/gerador-de-chaves',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FerramentasGradeDeHorariosRoute =
+  FerramentasGradeDeHorariosRouteImport.update({
+    id: '/ferramentas/grade-de-horarios',
+    path: '/ferramentas/grade-de-horarios',
     getParentRoute: () => rootRouteImport,
   } as any)
 const MatriculaSlugRoute = MatriculaSlugRouteImport.update({
@@ -1118,6 +1125,7 @@ export interface FileRoutesByFullPath {
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
+  '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/app/': typeof AppIndexRoute
@@ -1289,6 +1297,7 @@ export interface FileRoutesByTo {
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
+  '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/dojo': typeof DojoIndexRoute
@@ -1452,6 +1461,7 @@ export interface FileRoutesById {
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
+  '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/app/': typeof AppIndexRoute
@@ -1627,6 +1637,7 @@ export interface FileRouteTypes {
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
     | '/ferramentas/gerador-de-chaves'
+    | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/app/'
@@ -1798,6 +1809,7 @@ export interface FileRouteTypes {
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
     | '/ferramentas/gerador-de-chaves'
+    | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/dojo'
@@ -1960,6 +1972,7 @@ export interface FileRouteTypes {
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
     | '/ferramentas/gerador-de-chaves'
+    | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/app/'
@@ -2123,6 +2136,7 @@ export interface RootRouteChildren {
   FerramentasCalculadoraTicketMedioRoute: typeof FerramentasCalculadoraTicketMedioRoute
   FerramentasCronometroDeRoundsRoute: typeof FerramentasCronometroDeRoundsRoute
   FerramentasGeradorDeChavesRoute: typeof FerramentasGeradorDeChavesRoute
+  FerramentasGradeDeHorariosRoute: typeof FerramentasGradeDeHorariosRoute
   MatriculaSlugRoute: typeof MatriculaSlugRoute
   PayInvoiceIdRoute: typeof PayInvoiceIdRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
@@ -2341,6 +2355,13 @@ declare module '@tanstack/react-router' {
       path: '/ferramentas/gerador-de-chaves'
       fullPath: '/ferramentas/gerador-de-chaves'
       preLoaderRoute: typeof FerramentasGeradorDeChavesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ferramentas/grade-de-horarios': {
+      id: '/ferramentas/grade-de-horarios'
+      path: '/ferramentas/grade-de-horarios'
+      fullPath: '/ferramentas/grade-de-horarios'
+      preLoaderRoute: typeof FerramentasGradeDeHorariosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matricula/$slug': {
@@ -3846,6 +3867,7 @@ const rootRouteChildren: RootRouteChildren = {
     FerramentasCalculadoraTicketMedioRoute,
   FerramentasCronometroDeRoundsRoute: FerramentasCronometroDeRoundsRoute,
   FerramentasGeradorDeChavesRoute: FerramentasGeradorDeChavesRoute,
+  FerramentasGradeDeHorariosRoute: FerramentasGradeDeHorariosRoute,
   MatriculaSlugRoute: MatriculaSlugRoute,
   PayInvoiceIdRoute: PayInvoiceIdRoute,
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,

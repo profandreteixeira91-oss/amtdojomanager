@@ -67,6 +67,14 @@ export const DOJO_PUBLIC_PAGES: Array<{
     lastmod: "2026-12-06",
   },
   {
+    path: "/ferramentas/grade-de-horarios",
+    title: "Gerador de Grade de Horários para Academia",
+    summary: "Ferramenta gratuita: grade de horários da academia em imagem para story, feed e WhatsApp, com logo e cores próprias.",
+    priority: "0.7",
+    changefreq: "monthly",
+    lastmod: "2026-12-06",
+  },
+  {
     path: "/dojo/termos",
     title: "Termos de Uso",
     summary: "Conta, teste grátis, cobrança, cancelamento e responsabilidades.",

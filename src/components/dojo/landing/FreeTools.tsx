@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Calculator, Swords, Timer, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, Calculator, Swords, Timer, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Section, FadeIn } from "./Section";
 
@@ -7,7 +7,8 @@ type FreeTool = {
   to:
     | "/ferramentas/calculadora-ticket-medio"
     | "/ferramentas/cronometro-de-rounds"
-    | "/ferramentas/gerador-de-chaves";
+    | "/ferramentas/gerador-de-chaves"
+    | "/ferramentas/grade-de-horarios";
   title: string;
   description: string;
   cta: string;
@@ -34,6 +35,14 @@ const TOOLS: FreeTool[] = [
     Icon: Swords,
   },
   {
+    to: "/ferramentas/grade-de-horarios",
+    title: "Grade de Horários em Imagem",
+    description:
+      "Monte a grade da semana e baixe uma arte pronta para o story, o feed e o WhatsApp, com a sua logo e as suas cores.",
+    cta: "Montar minha grade",
+    Icon: CalendarDays,
+  },
+  {
     to: "/ferramentas/calculadora-ticket-medio",
     title: "Calculadora de Ticket Médio",
     description:
@@ -53,7 +62,7 @@ export function FreeTools() {
       description="Use à vontade, sem cadastro: ferramentas práticas para o treino e para entender os números da sua academia."
       className="bg-[#FAFAFA]"
     >
-      <div className="mx-auto grid max-w-6xl gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-7xl gap-5 md:grid-cols-2 xl:grid-cols-4">
         {TOOLS.map(({ to, title, description, cta, Icon }, index) => (
           <FadeIn key={to} delay={index * 0.08} className="h-full">
             <article className="flex h-full flex-col gap-5 rounded-3xl border border-black/10 bg-white p-7 shadow-sm md:p-8">

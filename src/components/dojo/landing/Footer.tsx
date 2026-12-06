@@ -9,7 +9,7 @@ const socials = [
 
 const groups = [
   // Endereços completos: o rodapé também aparece em /dojo/planos, onde as âncoras da landing não existem.
-  { title: "Produto", links: [{ label: "Recursos", href: "/dojo#recursos" }, { label: "Módulos", href: "/dojo#modulos" }, { label: "Planos e preços", href: "/dojo/planos" }, { label: "Calculadora de ticket médio", href: "/ferramentas/calculadora-ticket-medio" }, { label: "Cronômetro de rounds", href: "/ferramentas/cronometro-de-rounds" }, { label: "Gerador de chaves", href: "/ferramentas/gerador-de-chaves" }] },
+  { title: "Produto", links: [{ label: "Recursos", href: "/dojo#recursos" }, { label: "Módulos", href: "/dojo#modulos" }, { label: "Planos e preços", href: "/dojo/planos" }, { label: "Calculadora de ticket médio", href: "/ferramentas/calculadora-ticket-medio" }, { label: "Cronômetro de rounds", href: "/ferramentas/cronometro-de-rounds" }, { label: "Gerador de chaves", href: "/ferramentas/gerador-de-chaves" }, { label: "Grade de horários", href: "/ferramentas/grade-de-horarios" }] },
   { title: "Empresa", links: [{ label: "AMT Fight Wear", href: "https://amtfightwear.com.br" }, { label: "Contato", href: "mailto:contato@amtfightwear.com.br" }] },
   { title: "Legal", links: [{ label: "Política de Privacidade", href: "/dojo/privacidade" }, { label: "Termos de Uso", href: "/dojo/termos" }] },
 ];
