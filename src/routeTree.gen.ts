@@ -36,6 +36,7 @@ import { Route as DojoPrivacidadeRouteImport } from './routes/dojo.privacidade'
 import { Route as DojoTermosRouteImport } from './routes/dojo.termos'
 import { Route as FerramentasCalculadoraTicketMedioRouteImport } from './routes/ferramentas.calculadora-ticket-medio'
 import { Route as FerramentasCronometroDeRoundsRouteImport } from './routes/ferramentas.cronometro-de-rounds'
+import { Route as FerramentasGeradorDeChavesRouteImport } from './routes/ferramentas.gerador-de-chaves'
 import { Route as MatriculaSlugRouteImport } from './routes/matricula.$slug'
 import { Route as PayInvoiceIdRouteImport } from './routes/pay.$invoiceId'
 import { Route as ApiDojoApkUploadRouteImport } from './routes/api/dojo/apk-upload'
@@ -315,6 +316,12 @@ const FerramentasCronometroDeRoundsRoute =
   FerramentasCronometroDeRoundsRouteImport.update({
     id: '/ferramentas/cronometro-de-rounds',
     path: '/ferramentas/cronometro-de-rounds',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FerramentasGeradorDeChavesRoute =
+  FerramentasGeradorDeChavesRouteImport.update({
+    id: '/ferramentas/gerador-de-chaves',
+    path: '/ferramentas/gerador-de-chaves',
     getParentRoute: () => rootRouteImport,
   } as any)
 const MatriculaSlugRoute = MatriculaSlugRouteImport.update({
@@ -1110,6 +1117,7 @@ export interface FileRoutesByFullPath {
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
+  '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/app/': typeof AppIndexRoute
@@ -1280,6 +1288,7 @@ export interface FileRoutesByTo {
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
+  '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/dojo': typeof DojoIndexRoute
@@ -1442,6 +1451,7 @@ export interface FileRoutesById {
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
+  '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/app/': typeof AppIndexRoute
@@ -1616,6 +1626,7 @@ export interface FileRouteTypes {
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
+    | '/ferramentas/gerador-de-chaves'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/app/'
@@ -1786,6 +1797,7 @@ export interface FileRouteTypes {
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
+    | '/ferramentas/gerador-de-chaves'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/dojo'
@@ -1947,6 +1959,7 @@ export interface FileRouteTypes {
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
+    | '/ferramentas/gerador-de-chaves'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
     | '/app/'
@@ -2109,6 +2122,7 @@ export interface RootRouteChildren {
   CertificateHashRoute: typeof CertificateHashRoute
   FerramentasCalculadoraTicketMedioRoute: typeof FerramentasCalculadoraTicketMedioRoute
   FerramentasCronometroDeRoundsRoute: typeof FerramentasCronometroDeRoundsRoute
+  FerramentasGeradorDeChavesRoute: typeof FerramentasGeradorDeChavesRoute
   MatriculaSlugRoute: typeof MatriculaSlugRoute
   PayInvoiceIdRoute: typeof PayInvoiceIdRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
@@ -2320,6 +2334,13 @@ declare module '@tanstack/react-router' {
       path: '/ferramentas/cronometro-de-rounds'
       fullPath: '/ferramentas/cronometro-de-rounds'
       preLoaderRoute: typeof FerramentasCronometroDeRoundsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ferramentas/gerador-de-chaves': {
+      id: '/ferramentas/gerador-de-chaves'
+      path: '/ferramentas/gerador-de-chaves'
+      fullPath: '/ferramentas/gerador-de-chaves'
+      preLoaderRoute: typeof FerramentasGeradorDeChavesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matricula/$slug': {
@@ -3824,6 +3845,7 @@ const rootRouteChildren: RootRouteChildren = {
   FerramentasCalculadoraTicketMedioRoute:
     FerramentasCalculadoraTicketMedioRoute,
   FerramentasCronometroDeRoundsRoute: FerramentasCronometroDeRoundsRoute,
+  FerramentasGeradorDeChavesRoute: FerramentasGeradorDeChavesRoute,
   MatriculaSlugRoute: MatriculaSlugRoute,
   PayInvoiceIdRoute: PayInvoiceIdRoute,
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,

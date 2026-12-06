@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Calculator, Timer, type LucideIcon } from "lucide-react";
+import { ArrowRight, Calculator, Swords, Timer, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Section, FadeIn } from "./Section";
 
 type FreeTool = {
-  to: "/ferramentas/calculadora-ticket-medio" | "/ferramentas/cronometro-de-rounds";
+  to:
+    | "/ferramentas/calculadora-ticket-medio"
+    | "/ferramentas/cronometro-de-rounds"
+    | "/ferramentas/gerador-de-chaves";
   title: string;
   description: string;
   cta: string;
@@ -21,6 +24,14 @@ const TOOLS: FreeTool[] = [
       "Rounds, descanso e aviso de fim de round com gongo e tela cheia para a TV do tatame. Modelos prontos para jiu-jitsu, muay thai, boxe, MMA, judô e tabata.",
     cta: "Abrir o cronômetro",
     Icon: Timer,
+  },
+  {
+    to: "/ferramentas/gerador-de-chaves",
+    title: "Gerador de Chaves",
+    description:
+      "Chave do campeonato interno ou da seletiva em segundos: sorteio, colegas de equipe separados, byes automáticos, resultados, pódio e impressão.",
+    cta: "Montar uma chave",
+    Icon: Swords,
   },
   {
     to: "/ferramentas/calculadora-ticket-medio",
@@ -42,7 +53,7 @@ export function FreeTools() {
       description="Use à vontade, sem cadastro: ferramentas práticas para o treino e para entender os números da sua academia."
       className="bg-[#FAFAFA]"
     >
-      <div className="mx-auto grid max-w-5xl gap-5 md:grid-cols-2">
+      <div className="mx-auto grid max-w-6xl gap-5 md:grid-cols-2 lg:grid-cols-3">
         {TOOLS.map(({ to, title, description, cta, Icon }, index) => (
           <FadeIn key={to} delay={index * 0.08} className="h-full">
             <article className="flex h-full flex-col gap-5 rounded-3xl border border-black/10 bg-white p-7 shadow-sm md:p-8">

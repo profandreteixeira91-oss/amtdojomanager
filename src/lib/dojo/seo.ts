@@ -59,6 +59,14 @@ export const DOJO_PUBLIC_PAGES: Array<{
     lastmod: "2026-12-06",
   },
   {
+    path: "/ferramentas/gerador-de-chaves",
+    title: "Gerador de Chaves de Luta",
+    summary: "Ferramenta gratuita: chave de eliminatória para campeonato interno ou seletiva, com sorteio, separação por equipe, byes, resultados, pódio e impressão.",
+    priority: "0.7",
+    changefreq: "monthly",
+    lastmod: "2026-12-06",
+  },
+  {
     path: "/dojo/termos",
     title: "Termos de Uso",
     summary: "Conta, teste grátis, cobrança, cancelamento e responsabilidades.",
