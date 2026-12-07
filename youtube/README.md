@@ -6,6 +6,7 @@ Pasta de produção do canal: guia, calendário, roteiros e os arquivos de cada 
 youtube/
 ├── README.md        este guia (objetivo, formatos, regras, checklist de publicação)
 ├── calendario.md    o que sai em cada dia, 12 semanas
+├── producao.md      como gravar: tutoriais gerados com narração do André, dicas na câmera
 ├── roteiros/        um arquivo por vídeo (_modelo.md é o ponto de partida)
 └── videos/          brutos, edição, thumbnail e Shorts de cada vídeo (fora do Git, ver videos/README.md)
 ```
