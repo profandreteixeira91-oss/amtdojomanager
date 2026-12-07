@@ -61,6 +61,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `dojo_funnel_visits`, sem IP, cookie nem quem tem sessão aberta; a primeira origem (UTM/site) fica no navegador
   (`funnel-origin.ts`) e vai no cadastro do dono para `dojo_signup_attribution`. Todo caminho novo que cria dono
   precisa mandar `origin`. Os agregados saem de `platform_dojo_funnel` pela Edge Function `platform-overview`.
+- WhatsApp automático do teste grátis (número do suporte, Edge Function `support-inbox`): as boas-vindas durante o
+  teste (`onboarding.ts`, 5 mensagens assinadas pelo professor que criou o sistema, sobre a implantação assistida e os
+  primeiros passos) e o follow-up depois do teste (`followup.ts`) usam `trial_followups`/`trial_followup_state`,
+  separados por `system`, e ligam/desligam no Control Center (WhatsApp › Follow-up do teste). Os textos citam telas e
+  menus do painel (Implantação assistida, Tutorial guiado, Assistente virtual, QR do App, Assinatura AMT): ao renomear
+  ou mudar o endereço de uma delas, atualize as mensagens e faça o deploy de `support-inbox`.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

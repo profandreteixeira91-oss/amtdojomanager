@@ -17,7 +17,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 // academia). Chamado de hora em hora pelo pg_cron (support-inbox?cron=followup).
 
 export const FOLLOWUP_SETTINGS_KEY = "trial_followup";
-const SYSTEM = "dojo";
+export const SYSTEM = "dojo";
 const SUBSCRIBE_URL = "https://amtdojomanager.com.br/dojo/app/subscription";
 /** Dias depois do fim do teste em que cada mensagem pode sair. */
 const STEP_DAYS = [1, 3, 7];
@@ -50,9 +50,9 @@ type Sent = { owner_id: string; cycle: number; step: number; status: string; sen
 /* --------------------------------- Datas --------------------------------- */
 
 const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-const brDay = (d: Date | string) => dayFmt.format(typeof d === "string" ? new Date(d) : d);
-const brDate = (day: string) => day.split("-").reverse().join("/");
-const daysBetween = (a: string, b: string) =>
+export const brDay = (d: Date | string) => dayFmt.format(typeof d === "string" ? new Date(d) : d);
+export const brDate = (day: string) => day.split("-").reverse().join("/");
+export const daysBetween = (a: string, b: string) =>
   Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86_400_000);
 
 /** Seg–sáb, 9h às 19h em Brasília. */
@@ -98,9 +98,9 @@ export async function saveFollowupSettings(sb: SupabaseClient, patch: Partial<Fo
   return next;
 }
 
-type Contact = { phone: string | null; firstName: string | null; academy: string | null };
+export type Contact = { phone: string | null; firstName: string | null; academy: string | null };
 
-async function contactOf(sb: SupabaseClient, ownerId: string, deps: FollowupDeps): Promise<Contact> {
+export async function contactOf(sb: SupabaseClient, ownerId: string, deps: FollowupDeps): Promise<Contact> {
   const { data: profile } = await sb.from("dojo_academy_profile").select("trade_name, legal_name, whatsapp, phone").eq("owner_id", ownerId).maybeSingle();
   let meta: Record<string, any> = {};
   let authPhone: string | null = null;
@@ -144,6 +144,8 @@ async function saveState(sb: SupabaseClient, state: Partial<State> & { owner_id:
 export function currentState(sub: Sub, state: State | undefined): State {
   const base: State = state ?? { system: SYSTEM, owner_id: sub.owner_id, cycle: 1, trial_ends_at: sub.trial_ends_at, stopped_at: null, stop_reason: null, chat_id: null, phone: null };
   if (state && sub.trial_ends_at && state.trial_ends_at && new Date(sub.trial_ends_at).getTime() > new Date(state.trial_ends_at).getTime() + 3600_000) {
+    // Quem pediu para sair continua fora, mesmo com o teste prorrogado.
+    if (state.stop_reason === "optout") return { ...base, trial_ends_at: sub.trial_ends_at };
     return { ...base, cycle: state.cycle + 1, trial_ends_at: sub.trial_ends_at, stopped_at: null, stop_reason: null };
   }
   return { ...base, trial_ends_at: base.trial_ends_at ?? sub.trial_ends_at };
@@ -173,7 +175,7 @@ export function planFor(sub: Sub, state: State, sent: Sent[], today: string): Pl
   return due <= today ? { kind: "send", step: next + 1 } : { kind: "wait", step: next + 1, day: due };
 }
 
-function addDays(day: string, n: number): string {
+export function addDays(day: string, n: number): string {
   const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + n));
   return d.toISOString().slice(0, 10);
 }
@@ -211,6 +213,9 @@ export async function runFollowups(sb: SupabaseClient, deps: FollowupDeps, opts:
       continue;
     }
     if (plan.kind !== "send") {
+      // Teste ainda em andamento e nunca acompanhado: não grava o prazo agora. Ele ainda pode mudar (implantação
+      // com o teste guardado) e, gravado cedo, abriria um 2º ciclo sem a oferta de +7 dias.
+      if (!prev && plan.kind === "done") continue;
       if (!prev || prev.cycle !== state.cycle) await saveState(sb, state);
       continue;
     }
@@ -265,7 +270,7 @@ export function isAutoReply(text: string, followupSentAt: string, now = Date.now
   return AUTO_REPLY_TEXT.test(text);
 }
 
-const OPT_OUT = /^\s*(sair|parar|pare|stop|cancelar|descadastrar)\b/i;
+export const OPT_OUT = /^\s*(sair|parar|pare|stop|cancelar|descadastrar)\b/i;
 const WANTS_EXTENSION = /mais\s*(7|sete)\s*dias|\+\s*7|prorroga|estender|mais\s+(um\s+)?prazo|mais\s+tempo/i;
 
 /**
@@ -273,7 +278,8 @@ const WANTS_EXTENSION = /mais\s*(7|sete)\s*dias|\+\s*7|prorroga|estender|mais\s+
  * Devolve true quando o follow-up cuidou da resposta (o assistente virtual não entra).
  */
 export async function followupOnInbound(sb: SupabaseClient, chatId: string, text: string | null, deps: FollowupDeps): Promise<boolean> {
-  const { data: last } = await sb.from("trial_followups").select("owner_id, sent_at").eq("chat_id", chatId).eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle();
+  // Só o follow-up depois do teste: resposta às boas-vindas (onboarding.ts) não para esta sequência.
+  const { data: last } = await sb.from("trial_followups").select("owner_id, sent_at").eq("system", SYSTEM).eq("chat_id", chatId).eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle();
   if (!last) return false;
   const { data: state } = await sb.from("trial_followup_state").select("*").eq("system", SYSTEM).eq("owner_id", last.owner_id).maybeSingle();
   if (!state || (state as State).stopped_at) return false;
@@ -364,11 +370,11 @@ export async function followupOverview(sb: SupabaseClient, deps: FollowupDeps) {
   };
 }
 
-export async function followupStop(sb: SupabaseClient, ownerId: string) {
+export async function followupStop(sb: SupabaseClient, ownerId: string, reason = "manual") {
   const [sub] = await subscriptions(sb, ownerId);
   if (!sub) throw new Error("Academia não encontrada.");
   const { data: prev } = await sb.from("trial_followup_state").select("*").eq("system", SYSTEM).eq("owner_id", ownerId).maybeSingle();
-  await saveState(sb, { ...currentState(sub, (prev ?? undefined) as State | undefined), stopped_at: new Date().toISOString(), stop_reason: "manual" });
+  await saveState(sb, { ...currentState(sub, (prev ?? undefined) as State | undefined), stopped_at: new Date().toISOString(), stop_reason: reason });
 }
 
 export async function followupResume(sb: SupabaseClient, ownerId: string) {

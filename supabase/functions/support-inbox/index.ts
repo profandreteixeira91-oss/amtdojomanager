@@ -6,6 +6,9 @@ import {
   type FollowupDeps, followupExtend, followupOnInbound, followupOverview, followupResume, followupStop,
   runFollowups, saveFollowupSettings,
 } from "./followup.ts";
+import {
+  onboardingOnInbound, onboardingOverview, onboardingResume, onboardingStop, runOnboarding, saveOnboardingSettings,
+} from "./onboarding.ts";
 
 // Atendimento da AMT pelo Control Center (amtsistemas.com.br/admin): WhatsApp do suporte (Evolution API,
 // instância amt-suporte, o número 551151040791 conectado), chamados do Dojo Manager e o chat do site.
@@ -31,8 +34,10 @@ import {
 // e passa a conversa para um atendente. Liga/desliga em app_settings 'support_whatsapp_bot' (ações bot_settings*).
 //
 // Follow-up do teste grátis (followup.ts): mensagens nos dias 1, 3 e 7 depois do fim do teste para quem não
-// assinou o Dojo Manager. pg_cron chama POST ?cron=followup de hora em hora com x-cron-secret (o mesmo segredo
-// 'cron_secret' do Vault usado pelos crons do Dojo, conferido pela função support_cron_secret_ok).
+// assinou o Dojo Manager. Boas-vindas do teste (onboarding.ts): 5 mensagens durante o teste, assinadas pelo
+// professor que criou o sistema, sobre a implantação assistida e os primeiros passos. pg_cron chama
+// POST ?cron=followup de hora em hora com x-cron-secret (o mesmo segredo 'cron_secret' do Vault usado pelos crons do
+// Dojo, conferido pela função support_cron_secret_ok) e as duas sequências rodam.
 //
 // Deploy: npx supabase functions deploy support-inbox --project-ref gudjmkiyprgwgxmzbgji --use-api --no-verify-jwt
 
@@ -438,7 +443,8 @@ async function handleEvent(sb: SupabaseClient, payload: any) {
       if (inserted && !p.from_me) {
         let handled = false;
         try {
-          handled = await followupOnInbound(sb, chatId, p.body, followupDeps(sb));
+          const deps = followupDeps(sb);
+          handled = (await onboardingOnInbound(sb, chatId, p.body, deps)) || (await followupOnInbound(sb, chatId, p.body, deps));
         } catch (err) {
           console.error("support-inbox: follow-up na resposta", err instanceof Error ? err.message : err);
         }
@@ -787,6 +793,20 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
     case "followup_run":
       // "Verificar agora" no /admin: mesmas regras do cron, inclusive o horário comercial.
       return await runFollowups(sb, followupDeps(sb));
+    case "onboarding_overview":
+      return await onboardingOverview(sb, followupDeps(sb));
+    case "onboarding_settings_save":
+      return await saveOnboardingSettings(sb, typeof body.enabled === "boolean" ? { enabled: body.enabled } : {});
+    case "onboarding_stop":
+    case "onboarding_resume": {
+      const ownerId = String(body.owner_id ?? "");
+      if (!UUID_RE.test(ownerId)) throw new HttpError(400, "Academia inválida.");
+      if (action === "onboarding_stop") await onboardingStop(sb, ownerId);
+      else await onboardingResume(sb, ownerId);
+      return { ok: true };
+    }
+    case "onboarding_run":
+      return await runOnboarding(sb, followupDeps(sb));
     case "counters": {
       // Contadores do menu do /admin: conversas com mensagem não lida e chamados com mensagem nova.
       const [chats, tickets] = await Promise.all([
@@ -1051,7 +1071,15 @@ async function cron(req: Request): Promise<Response> {
   const { data: ok, error } = await sb.rpc("support_cron_secret_ok", { p_secret: provided });
   if (error || ok !== true) return json({ ok: false }, 401);
   try {
-    return json({ ok: true, ...(await runFollowups(sb, followupDeps(sb))) });
+    const followup = await runFollowups(sb, followupDeps(sb));
+    let onboarding: unknown;
+    try {
+      onboarding = await runOnboarding(sb, followupDeps(sb));
+    } catch (err) {
+      console.error("support-inbox: cron das boas-vindas", err instanceof Error ? err.message : err);
+      onboarding = { error: true };
+    }
+    return json({ ok: true, ...followup, onboarding });
   } catch (err) {
     console.error("support-inbox: cron do follow-up", err instanceof Error ? err.message : err);
     return json({ ok: false }, 500);
