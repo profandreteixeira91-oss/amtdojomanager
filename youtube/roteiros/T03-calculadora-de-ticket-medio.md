@@ -1,5 +1,7 @@
 # T03 · Calculadora de ticket médio grátis: quanto cada aluno precisa pagar
 
+> Gerado pelo robô: os passos e as falas da narração estão em `gerador/videos/T03.mjs`. Mudou o roteiro, mude lá também.
+
 - **Formato:** Por dentro do sistema (tela; a ferramenta é pública, funciona sem login)
 - **Publicação:** terça 29/12, 12h · **Duração-alvo:** 5 a 6 min
 - **Busca que o vídeo responde:** "ticket médio academia", "quanto cobrar de mensalidade academia", "ponto de equilíbrio academia"
@@ -28,12 +30,13 @@ Use números de exemplo e diga em voz alta que são de exemplo.
 - Fala: "Repara: com 80 alunos a academia parece cheia, mas cada aluno paga R$ 10 a menos do que custa."
 
 **2:10 · Parte B: meu ticket médio ideal (2 min)**
-- "Despesas fixas mensais", "Despesas variáveis mensais", "Meta de lucro operacional mensal" (o que você quer que
-  sobre, incluindo o seu pró-labore se ele não estiver nas despesas).
-- "Taxas sobre o faturamento": impostos e taxas de pagamento que ainda não estão nas despesas (0 se já estão).
-- Grade: "Aulas por semana", "Vagas médias por aula", "Aulas frequentadas por aluno/semana", "Alunos pagantes atuais".
-- Ler: "Capacidade teórica" (quantos alunos a grade comporta), "Ticket de equilíbrio", "Ticket médio ideal" e
-  "Diferença vs. ticket atual (Parte A)".
+- "Despesas fixas mensais" (ex.: R$ 9.000), "Despesas variáveis mensais" (ex.: R$ 3.000), "Meta de lucro operacional
+  mensal" (o que você quer que sobre, incluindo o seu pró-labore se ele não estiver nas despesas; ex.: R$ 3.000).
+- "Taxas sobre o faturamento": impostos e taxas de pagamento que ainda não estão nas despesas (0 se já estão; ex.: 4%).
+- Grade: "Aulas por semana" (20), "Vagas médias por aula" (20), "Aulas frequentadas por aluno/semana" (3),
+  "Alunos pagantes atuais" (80).
+- Ler: "Capacidade teórica" (133 alunos), "Ticket de equilíbrio" (R$ 156,25), "Ticket médio ideal" (R$ 195,31) e
+  "Diferença vs. ticket atual (Parte A)" (+R$ 55,31).
 - Fala: "Se a capacidade teórica está muito acima dos seus alunos, o problema pode ser encher a grade, e não só o preço."
 
 **4:10 · O que fazer com o resultado (40 s)**

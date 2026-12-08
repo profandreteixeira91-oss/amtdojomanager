@@ -1,3 +1,6 @@
 # Arquivos de vídeo, áudio e imagem ficam só no disco (pesados demais para o Git).
 videos/**
 !videos/README.md
+
+# Sessão de login salva pelo gerador (nunca versionar)
+gerador/.sessao/

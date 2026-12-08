@@ -29,7 +29,7 @@ robô quebra quando um botão muda de nome, o que avisa que o roteiro está desa
   em arquivo.
 - Instalar no PC: ffmpeg e o Chromium do Playwright, numa pasta própria do gerador, sem mexer no projeto do site.
 
-**Piloto sugerido:** T03 (calculadora de ticket médio). É uma página pública: sem login e sem gravar nada no banco.
+**Piloto pronto:** T03 (calculadora de ticket médio), em `gerador/` (como usar: `gerador/README.md`).
 
 ## Dicas de gestão (G): André na câmera, com apoio
 

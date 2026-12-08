@@ -1,0 +1,13 @@
+{
+  "name": "amt-youtube-gerador",
+  "private": true,
+  "type": "module",
+  "description": "Gera os tutoriais do canal: grava a tela com o Playwright e junta com a narração do André (ffmpeg).",
+  "scripts": {
+    "estudio": "node estudio.mjs",
+    "gerar": "node gerar.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}
