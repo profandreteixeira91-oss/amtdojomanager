@@ -15,7 +15,8 @@ import {
   addDojoGraduation,
 } from "@/lib/dojo/dojo.functions";
 import { addClassStudent, listClasses, syncStudentClasses } from "@/lib/dojo/schedule.functions";
-import { paymentMethodLabel, normalizePlanPaymentMethods } from "@/lib/dojo/payment-methods";
+import { paymentMethodLabel } from "@/lib/dojo/payment-methods";
+import { getChargeMethodsConfig } from "@/lib/dojo/charge-methods.functions";
 import { getMyAsaasConfig } from "@/lib/asaas/asaas.functions";
 import { isAsaasReady } from "@/lib/dojo/amt-pay-status";
 import { getMyAcademySlug } from "@/lib/dojo/academy-public.functions";
@@ -299,6 +300,9 @@ function StudentsPage() {
   const amtPayFn = useServerFn(getMyAsaasConfig);
   const amtPayCfg = useQuery({ queryKey: ["dojo-amtpay-status"], queryFn: () => amtPayFn(), staleTime: 60_000 });
   const amtPayActive = isAsaasReady((amtPayCfg.data as any)?.onboardingStatus);
+  // Formas aceitas nas mensalidades (Financeiro › Formas de pagamento): valem para todos os planos.
+  const chargeCfgFn = useServerFn(getChargeMethodsConfig);
+  const chargeCfg = useQuery({ queryKey: ["dojo", "charge-methods"], queryFn: () => chargeCfgFn(), staleTime: 60_000 });
 
   const slugFn = useServerFn(getMyAcademySlug);
   const slugQ = useQuery({ queryKey: ["dojo-my-slug"], queryFn: () => slugFn(), staleTime: 300_000 });
@@ -1574,12 +1578,7 @@ function StudentsPage() {
                       </div>
                       <Field label="Forma de pagamento da matrícula" className="md:col-span-2">
                         {(() => {
-                          const selectedPlan = (plans.data as any[] | undefined)?.find(
-                            (p) => p.id === enrollment.plan_id,
-                          );
-                          const planMethods = selectedPlan
-                            ? normalizePlanPaymentMethods(selectedPlan.payment_methods).filter((m) => m.enabled)
-                            : [];
+                          const planMethods = (chargeCfg.data?.tuition ?? []).map((code) => ({ code }));
                           const gatewayCodes = new Set(["pix", "boleto", "credit_card", "debit_card", "payment_link", "recurring"]);
 
                           // AMT Pay desativado → tudo é manual, esconde os demais métodos.

@@ -60,7 +60,9 @@ function InvoicePage() {
 
   const hasNativePix = Boolean(nb?.pix_enabled && nb?.pix_key);
   const hasPaymentLink = Boolean(nb?.payment_link_enabled && nb?.payment_link_url);
-  const hasAmtPay = Boolean((invoice as any)?.payment_id) || (!hasNativePix && !hasPaymentLink && nb?.pix_enabled);
+  // PIX aceito para o tipo desta cobrança (Financeiro › Formas de pagamento).
+  const pixAccepted = !(nb as any)?.accepted || (nb as any).accepted.includes("pix");
+  const hasAmtPay = pixAccepted && (Boolean((invoice as any)?.payment_id) || (!hasNativePix && !hasPaymentLink && nb?.pix_enabled));
 
   // Gera QR PIX no padrão BR Code (EMV) para leitura por apps bancários
   useEffect(() => {
@@ -272,8 +274,9 @@ function InvoicePage() {
           {!hasNativePix && !hasPaymentLink && !nb?.pix_enabled && !paid && (
             <div className="rounded-2xl bg-amber-50 p-4 text-xs text-amber-800 ring-1 ring-amber-100">
               <Info className="mr-1 inline h-4 w-4 -translate-y-0.5" />
-              O pagamento para este dojo deve ser combinado diretamente com o professor. 
-              Nenhum método de pagamento online foi configurado pelo administrador.
+              {(nb as any)?.accepted?.some((m: string) => m === "cash" || m === "card_machine")
+                ? `Pague na academia: ${[(nb as any).accepted.includes("cash") && "dinheiro", (nb as any).accepted.includes("card_machine") && "cartão na maquininha"].filter(Boolean).join(" ou ")}.`
+                : "Combine o pagamento direto com a academia: não há pagamento online para esta cobrança."}
             </div>
           )}
 

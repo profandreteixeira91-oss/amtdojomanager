@@ -38,12 +38,20 @@ export const payMyInvoicePix = createServerFn({ method: "POST" })
     // Carrega a fatura via RLS (aluno só vê as próprias)
     const { data: invoice, error } = await context.supabase
       .from("dojo_invoices")
-      .select("id, student_id, owner_id, amount, description, status, payment_id, payment_link")
+      .select("id, student_id, owner_id, amount, description, status, payment_id, payment_link, charge_kind")
       .eq("id", data.invoice_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!invoice) throw new Error("Cobrança não encontrada");
     if (invoice.status === "paid") throw new Error("Esta cobrança já foi paga");
+    {
+      // Só gera Pix se a academia aceita PIX para este tipo de cobrança (Financeiro › Formas de pagamento).
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+      const { methodsForKind } = await import("@/lib/dojo/charge-methods");
+      const accepted = methodsForKind(await loadChargeMethods(supabaseAdmin, (invoice as any).owner_id), (invoice as any).charge_kind);
+      if (!accepted.includes("pix")) throw new Error("A academia não recebe esta cobrança por PIX. Veja as formas aceitas na fatura.");
+    }
     if (!invoice.student_id) throw new Error("Cobrança sem aluno vinculado");
 
     // Token do MP do dono do dojo (não o da AMT).

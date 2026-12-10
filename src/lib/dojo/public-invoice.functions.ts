@@ -4,7 +4,7 @@ import { z } from "zod";
 /**
  * Endpoint público (sem auth) para renderizar a página branded /pay/:id.
  * Retorna apenas dados seguros da fatura + identidade visual do dojo +
- * configuração de métodos de pagamento aceitos (plano + status AMT Pay).
+ * formas de pagamento aceitas para o tipo da cobrança (Financeiro › Formas de pagamento) + status AMT Pay.
  */
 export const getPublicInvoice = createServerFn({ method: "GET" })
   .validator((i) => z.object({ invoiceId: z.string().uuid() }).parse(i))
@@ -13,7 +13,7 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
     const { data: inv, error } = await supabaseAdmin
       .from("dojo_invoices")
       .select(
-        "id, description, amount, due_date, status, paid_at, asaas_invoice_url, asaas_pix_qrcode, asaas_pix_copypaste, asaas_charge_id, owner_id, enrollment_id",
+        "id, description, amount, due_date, status, paid_at, asaas_invoice_url, asaas_pix_qrcode, asaas_pix_copypaste, asaas_charge_id, owner_id, enrollment_id, charge_kind",
       )
       .eq("id", data.invoiceId)
       .maybeSingle();
@@ -23,18 +23,11 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
     const { loadInvoiceIdentity } = await import("@/lib/dojo/invoice-branding.functions");
     const identity = await loadInvoiceIdentity(supabaseAdmin, (inv as any).owner_id);
 
-    // Carrega o plano vinculado à matrícula desta fatura (se houver) para
-    // descobrir quais métodos o dono do dojo habilitou.
-    let planMethods: any[] = [];
-    if ((inv as any).enrollment_id) {
-      const { data: enr } = await supabaseAdmin
-        .from("dojo_enrollments")
-        .select("plan:dojo_plans(payment_methods)")
-        .eq("id", (inv as any).enrollment_id)
-        .maybeSingle();
-      const raw = (enr as any)?.plan?.payment_methods;
-      if (Array.isArray(raw)) planMethods = raw;
-    }
+    // Formas aceitas para o tipo desta cobrança (mensalidade, taxa, venda...), definidas no Financeiro.
+    const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+    const { methodsForKind } = await import("@/lib/dojo/charge-methods");
+    const chargeCfg = await loadChargeMethods(supabaseAdmin, (inv as any).owner_id);
+    const codes = new Set<string>(methodsForKind(chargeCfg, (inv as any).charge_kind));
 
     // Descobre se o AMT Pay está ativo no dojo (subconta aprovada).
     const { getDojoAsaasCredentials } = await import("@/lib/asaas/dojo-credentials.server");
@@ -45,24 +38,9 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
     // AMT Pay ativado (para gerar um novo charge on-demand).
     const amtPayActive = hasCharge || amtPayLinked;
 
-    // Interpreta o array de métodos aceitando os dois formatos usados no app:
-    //   canônico  → { code: "pix"|"card_machine"|"payment_link"|"cash", enabled }
-    //   legado    → { method: "pix"|"credit_card"|"boleto"|..., enabled }
-    const codes = new Set<string>();
-    for (const m of planMethods) {
-      if (!m || m.enabled === false) continue;
-      const c = String(m.code ?? m.method ?? "").toLowerCase();
-      if (c) codes.add(c);
-    }
-    // Se o plano não tem nenhum método configurado, assume o padrão histórico
-    // (para não travar cobranças criadas antes da feature de métodos).
-    const planHasConfig = codes.size > 0;
-
-    const planAllowsPix = !planHasConfig || codes.has("pix");
-    const planAllowsCard =
-      !planHasConfig || codes.has("payment_link") || codes.has("credit_card");
-    const planAllowsBoleto =
-      !planHasConfig || codes.has("payment_link") || codes.has("boleto");
+    const planAllowsPix = codes.has("pix");
+    const planAllowsCard = codes.has("payment_link");
+    const planAllowsBoleto = codes.has("payment_link");
 
     const allowPix = amtPayActive && planAllowsPix;
     const allowCard = amtPayActive && planAllowsCard;
@@ -77,7 +55,7 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
       payment_link: "Link de pagamento enviado pelo dojo",
     };
     const offlineMethods: Array<{ code: string; label: string }> = [];
-    if (planHasConfig) {
+    {
       for (const code of codes) {
         // Se o online está desativado ou o método é sempre offline, listamos.
         const isOffline = code === "cash" || code === "card_machine";

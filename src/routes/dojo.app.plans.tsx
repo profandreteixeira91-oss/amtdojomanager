@@ -1,5 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PixKeyCheck } from "@/components/dojo/finance/PixKeyCheck";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -11,13 +10,6 @@ import {
   listDojoUnits,
 } from "@/lib/dojo/dojo.functions";
 import {
-  getNativeBillingConfig,
-  saveNativeBillingConfig,
-  DEFAULT_NATIVE_BILLING,
-  type NativeBillingConfig,
-} from "@/lib/dojo/native-billing.functions";
-import {
-  PAYMENT_METHODS,
   defaultPlanPaymentMethods,
   defaultPlanRules,
   normalizePlanPaymentMethods,
@@ -39,7 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import {
@@ -47,8 +39,6 @@ import {
   Trash2,
   Save,
   Copy,
-  QrCode,
-  Link as LinkIcon,
   ScrollText,
   ArrowUp,
   ArrowDown,
@@ -57,8 +47,6 @@ import {
   CalendarClock,
   ShieldAlert,
   FileText,
-  CheckCircle2,
-  AlertTriangle,
   Undo2,
   Search,
 } from "lucide-react";
@@ -71,14 +59,6 @@ export const Route = createFileRoute("/dojo/app/plans")({
 
 const brl = (n: number) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const months = (n: number) => `${n} ${n === 1 ? "mês" : "meses"}`;
-
-/** Como cada forma aparece para o dono (o que ela faz de fato no sistema). */
-const METHOD_HINT: Record<string, string> = {
-  cash: "Pago na academia. Você dá a baixa em Financeiro.",
-  pix: "Pelo AMT Pay, se estiver ativo, ou pela chave PIX da academia.",
-  card_machine: "Débito ou crédito na maquininha da academia.",
-  payment_link: "Cartão e boleto pelo AMT Pay, ou pelo link fixo da academia.",
-};
 
 /** Divisores do ciclo: parcelas que fecham o ciclo certinho (ex.: anual em 1, 2, 3, 4, 6 ou 12). */
 function installmentOptions(cycle: number, current: number): number[] {
@@ -166,43 +146,6 @@ function PlansPage() {
 
   const [tab, setTab] = useState<"plans" | "receive">("plans");
 
-  // ---- Cobrança nativa (PIX / link fixo): vale para a academia toda ----
-  const getNbFn = useServerFn(getNativeBillingConfig);
-  const saveNbFn = useServerFn(saveNativeBillingConfig);
-  const nativeCfg = useQuery({ queryKey: ["dojo", "native-billing"], queryFn: () => getNbFn() });
-  const [nb, setNb] = useState<NativeBillingConfig>(DEFAULT_NATIVE_BILLING);
-  const [nbDirty, setNbDirty] = useState(false);
-  const [nbSaving, setNbSaving] = useState(false);
-  // Só recarrega do servidor quando não há edição em andamento (ex.: ao voltar para a aba).
-  useEffect(() => {
-    if (nativeCfg.data && !nbDirty) setNb(nativeCfg.data as NativeBillingConfig);
-  }, [nativeCfg.data, nbDirty]);
-  const patchNb = (partial: Partial<NativeBillingConfig>) => {
-    setNb((s) => ({ ...s, ...partial }));
-    setNbDirty(true);
-  };
-  const saveNb = async () => {
-    if (nb.pix_enabled && (!nb.pix_key.trim() || !nb.pix_holder_name.trim()))
-      return toast.error("Informe a chave PIX e o nome do titular.");
-    if (nb.payment_link_enabled && !/^https:\/\/\S+$/i.test(nb.payment_link_url.trim()))
-      return toast.error("Informe o endereço completo do link, começando com https://");
-    try {
-      setNbSaving(true);
-      await saveNbFn({ data: { ...nb, payment_link_url: nb.payment_link_url.trim() } });
-      // Recarrega antes de limpar o "não salvo", para a tela não piscar com o valor antigo.
-      await qc.invalidateQueries({ queryKey: ["dojo", "native-billing"] });
-      setNbDirty(false);
-      toast.success("PIX e link de pagamento salvos");
-    } catch (e: any) {
-      toast.error(e?.message ?? "Erro ao salvar");
-    } finally {
-      setNbSaving(false);
-    }
-  };
-  const nbSaved = (nativeCfg.data ?? DEFAULT_NATIVE_BILLING) as NativeBillingConfig;
-  const pixReady = Boolean(nbSaved.pix_enabled && nbSaved.pix_key);
-  const linkReady = Boolean(nbSaved.payment_link_enabled && nbSaved.payment_link_url);
-
   // ---- Plano em edição ----
   const [selectedId, setSelectedId] = useState<string | "new" | null>(null);
   const [form, setForm] = useState<PlanForm>(() => emptyForm());
@@ -228,14 +171,14 @@ function PlansPage() {
 
   // Aviso do navegador ao sair com alterações não salvas.
   useEffect(() => {
-    if (!dirty && !nbDirty) return;
+    if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
-  }, [dirty, nbDirty]);
+  }, [dirty]);
 
   const canLeave = () =>
     !dirty || confirm("Há alterações não salvas neste plano. Descartar e continuar?");
@@ -274,13 +217,6 @@ function PlansPage() {
     setForm((f) => ({ ...f, ...partial }));
     setDirty(true);
   };
-  const toggleMethod = (code: string, enabled: boolean) => {
-    setForm((f) => ({
-      ...f,
-      payment_methods: f.payment_methods.map((m) => (m.code === code ? { ...m, enabled } : m)),
-    }));
-    setDirty(true);
-  };
   const patchRule = (partial: Partial<PlanRules>) => {
     setForm((f) => ({ ...f, rules: { ...f.rules, ...partial } }));
     setDirty(true);
@@ -288,8 +224,6 @@ function PlansPage() {
 
   const current = selectedId && selectedId !== "new" ? planList.find((p) => p.id === selectedId) : null;
   const studentsCount = Number(current?.students_count ?? 0);
-  const enabledCount = form.payment_methods.filter((m) => m.enabled).length;
-  const methodOn = (code: string) => Boolean(form.payment_methods.find((m) => m.code === code)?.enabled);
 
   const cycleMonths = planCycleMonths(form.frequency, Number(form.custom_months) || 1);
   const installments = planInstallments(Number(form.installments) || 1, cycleMonths);
@@ -317,7 +251,6 @@ function PlansPage() {
     if (!Number.isFinite(amountNum) || amountNum < 0) return toast.error("Informe o valor do plano (use 0 para bolsista).");
     if (form.frequency === "custom" && !(Number(form.custom_months) >= 1 && Number(form.custom_months) <= 60))
       return toast.error("No ciclo personalizado, informe de 1 a 60 meses.");
-    if (enabledCount === 0) return toast.error("Ative ao menos uma forma de pagamento.");
     if (form.rules.suspend_checkin && !(Number(form.rules.suspend_checkin_days) >= 0))
       return toast.error("Informe a partir de quantos dias de atraso o check-in é suspenso.");
 
@@ -448,16 +381,6 @@ function PlansPage() {
         onValueChange={(v) => setTab(v as any)}
         className="w-full"
       >
-        <TabsList className="mb-4 flex w-full flex-wrap gap-0.5 rounded-lg border bg-card p-1 sm:w-max">
-          <TabsTrigger value="plans" className="gap-1.5">
-            <ScrollText className="h-3.5 w-3.5" /> Planos
-            <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">{planList.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="receive" className="gap-1.5">
-            <QrCode className="h-3.5 w-3.5" /> PIX e link de pagamento
-            {nbDirty && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-amber-500" />}
-          </TabsTrigger>
-        </TabsList>
 
         {/* ================= PLANOS ================= */}
         <TabsContent value="plans" className="mt-0">
@@ -798,66 +721,16 @@ function PlansPage() {
                     </div>
                   </SectionCard>
 
-                  {/* 3. Formas de pagamento */}
-                  <SectionCard
-                    title="Formas de pagamento aceitas"
-                    icon={Wallet}
-                    right={
-                      enabledCount === 0 ? (
-                        <Badge variant="destructive">Nenhuma ativa</Badge>
-                      ) : (
-                        <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-emerald-700">
-                          {enabledCount} {enabledCount === 1 ? "ativa" : "ativas"}
-                        </Badge>
-                      )
-                    }
-                  >
-                    <p className="mb-3 text-xs text-muted-foreground">
-                      São as opções oferecidas na matrícula dos alunos deste plano e na página de pagamento da cobrança.
-                    </p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {PAYMENT_METHODS.map((def) => {
-                        const on = methodOn(def.code);
-                        const Icon = def.icon;
-                        return (
-                          <label
-                            key={def.code}
-                            className={
-                              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors " +
-                              (on ? "border-primary/40 bg-primary/[0.04]" : "hover:bg-muted/40")
-                            }
-                          >
-                            <div
-                              className={
-                                "grid h-8 w-8 shrink-0 place-items-center rounded-md " +
-                                (on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")
-                              }
-                            >
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-semibold">{def.label}</div>
-                              <p className="text-[11px] leading-snug text-muted-foreground">{METHOD_HINT[def.code]}</p>
-                            </div>
-                            <Switch checked={on} onCheckedChange={(v) => toggleMethod(def.code, v)} />
-                          </label>
-                        );
-                      })}
-                    </div>
-                    {(methodOn("pix") && !pixReady) || (methodOn("payment_link") && !linkReady) ? (
-                      <div className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-                        <span className="flex items-start gap-1.5">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          {methodOn("pix") && !pixReady
-                            ? "Sem AMT Pay, o aluno só vê o PIX na cobrança se a chave PIX da academia estiver cadastrada."
-                            : "Sem AMT Pay, o aluno só vê o link se o link fixo da academia estiver cadastrado."}
-                        </span>
-                        <Button size="sm" variant="outline" className="h-8 shrink-0 bg-white" onClick={() => setTab("receive")}>
-                          Configurar PIX e link
-                        </Button>
-                      </div>
-                    ) : null}
-                  </SectionCard>
+                  {/* Formas de pagamento: ficam no Financeiro e valem para todos os planos */}
+                  <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:text-sm">
+                    <span className="flex items-start gap-1.5">
+                      <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      As formas de pagamento das mensalidades (e das taxas, vendas e cobranças avulsas), a chave PIX e o link da academia ficam em Financeiro › Formas de pagamento e valem para todos os planos.
+                    </span>
+                    <Button asChild size="sm" variant="outline" className="h-8 shrink-0 bg-white">
+                      <Link to="/dojo/app/finance" search={{ secao: "formas-de-pagamento" }}>Abrir formas de pagamento</Link>
+                    </Button>
+                  </div>
 
                   {/* 4. Atraso */}
                   <SectionCard title="Atraso e bloqueio" icon={ShieldAlert}>
@@ -914,133 +787,6 @@ function PlansPage() {
 
         </TabsContent>
 
-        {/* ================= PIX E LINK ================= */}
-        <TabsContent value="receive" className="mt-0">
-          <div className="max-w-3xl space-y-4">
-            <div className="rounded-xl border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              Vale para <b className="text-foreground">todas as cobranças da academia</b>, de qualquer plano. Na cobrança, o aluno vê a
-              chave PIX (com QR Code) e/ou o link abaixo, paga por fora, e você marca como recebido em Financeiro. Com o AMT Pay ativo, o
-              pagamento online dá baixa sozinho.
-            </div>
-
-            <SectionCard
-              title="Chave PIX da academia"
-              icon={QrCode}
-              right={<Switch checked={nb.pix_enabled} onCheckedChange={(v) => patchNb({ pix_enabled: v })} />}
-            >
-              {nb.pix_enabled ? (
-                <div className="grid gap-3 md:grid-cols-2">
-                  <Field label="Tipo da chave">
-                    <Select value={nb.pix_key_type} onValueChange={(v) => patchNb({ pix_key_type: v as any })}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="cpf">CPF</SelectItem>
-                        <SelectItem value="cnpj">CNPJ</SelectItem>
-                        <SelectItem value="email">E-mail</SelectItem>
-                        <SelectItem value="phone">Telefone</SelectItem>
-                        <SelectItem value="random">Aleatória</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field label="Chave PIX" required>
-                    <Input
-                      value={nb.pix_key}
-                      onChange={(e) => patchNb({ pix_key: e.target.value })}
-                      placeholder="Ex.: 123.456.789-00 ou financeiro@academia.com"
-                    />
-                  </Field>
-                  <Field label="Nome do titular" className="md:col-span-2" required>
-                    <Input
-                      value={nb.pix_holder_name}
-                      onChange={(e) => patchNb({ pix_holder_name: e.target.value })}
-                      placeholder="Nome que aparece no comprovante"
-                    />
-                  </Field>
-                  <div className="md:col-span-2">
-                    <PixKeyCheck pixKey={nb.pix_key} keyType={nb.pix_key_type} holder={nb.pix_holder_name} />
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">Desligado: o aluno não vê chave PIX da academia nas cobranças.</p>
-              )}
-            </SectionCard>
-
-            <SectionCard
-              title="Link fixo de pagamento"
-              icon={LinkIcon}
-              right={<Switch checked={nb.payment_link_enabled} onCheckedChange={(v) => patchNb({ payment_link_enabled: v })} />}
-            >
-              {nb.payment_link_enabled ? (
-                <div className="grid gap-3">
-                  <Field label="Endereço do link" required>
-                    <Input
-                      type="url"
-                      value={nb.payment_link_url}
-                      onChange={(e) => patchNb({ payment_link_url: e.target.value })}
-                      placeholder="https://link.mercadopago.com.br/... ou https://pag.ae/..."
-                    />
-                  </Field>
-                  <Field label="Texto do botão" hint="O que o aluno lê no botão. Ex.: Pagar com cartão">
-                    <Input
-                      value={nb.payment_link_label}
-                      onChange={(e) => patchNb({ payment_link_label: e.target.value })}
-                      placeholder="Pagar agora"
-                      maxLength={120}
-                    />
-                  </Field>
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Desligado. Use para um link de cobrança fixo da sua maquininha ou banco (Mercado Pago, PagSeguro, InfinitePay…).
-                </p>
-              )}
-            </SectionCard>
-
-            <SectionCard title="Instruções para o aluno" icon={FileText}>
-              <Textarea
-                value={nb.instructions}
-                onChange={(e) => patchNb({ instructions: e.target.value })}
-                placeholder="Ex.: Depois de pagar, envie o comprovante pelo WhatsApp da academia."
-                rows={3}
-                maxLength={1000}
-              />
-              <p className="mt-1.5 text-[11px] text-muted-foreground">Opcional. Aparece na cobrança, junto da chave e do link.</p>
-            </SectionCard>
-
-            <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3">
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {nbDirty ? (
-                  <>
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" /> Alterações não salvas
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Tudo salvo
-                  </>
-                )}
-              </p>
-              <div className="flex gap-2">
-                {nbDirty && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setNb(nbSaved);
-                      setNbDirty(false);
-                    }}
-                  >
-                    Descartar
-                  </Button>
-                )}
-                <Button size="sm" onClick={saveNb} disabled={nbSaving || !nbDirty} className="gap-1.5 rounded-full px-5">
-                  <Save className="h-3.5 w-3.5" /> {nbSaving ? "Salvando…" : "Salvar"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </TabsContent>
       </Tabs>
     </DojoPageShell>
   );

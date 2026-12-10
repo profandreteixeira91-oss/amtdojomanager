@@ -51,7 +51,7 @@ export function AMTPayInfoPanel() {
               concilia.
             </InfoItem>
             <InfoItem icon={QrCode} title="PIX, boleto e cartão">
-              Ofereça as formas de pagamento permitidas pelo plano do aluno.
+              Ofereça as formas de pagamento escolhidas em Financeiro › Formas de pagamento.
             </InfoItem>
             <InfoItem icon={Building2} title="Subconta em seu nome">
               O dinheiro entra em uma subconta bancária no CNPJ/CPF do dojo,

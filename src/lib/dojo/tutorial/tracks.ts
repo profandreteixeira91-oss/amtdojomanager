@@ -266,12 +266,6 @@ const BASE_TRACKS: TutorialTrack[] = [
         seconds: 40,
       },
       {
-        title: "Formas de pagamento",
-        text: "Em “Formas de pagamento aceitas”, deixe pelo menos uma forma ativa.",
-        hint: "Sem nenhuma forma ativa o plano não é salvo.",
-        seconds: 30,
-      },
-      {
         title: "Regras",
         text: "Se quiser, ajuste “Atraso e bloqueio”: suspender check-in, bloquear o app e pagamento antecipado.",
         hint: "O dia de vencimento é escolhido em cada aluno, na matrícula.",

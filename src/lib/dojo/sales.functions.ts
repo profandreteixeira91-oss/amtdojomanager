@@ -147,6 +147,15 @@ export const createSale = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
+    // Forma aceita para vendas avulsas (Financeiro › Formas de pagamento).
+    {
+      const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+      const { isMethodAllowed, paymentMethodLabelFor } = await import("@/lib/dojo/charge-methods");
+      const cfg = await loadChargeMethods(context.supabase, context.userId);
+      if (!isMethodAllowed(cfg, "sale", data.payment_method)) {
+        throw new Error(`${paymentMethodLabelFor(data.payment_method)} está desligado para vendas avulsas em Financeiro › Formas de pagamento.`);
+      }
+    }
     const subtotal = data.items.reduce((acc, it) => acc + it.quantity * it.unit_price, 0);
     const total = Math.max(0, subtotal - (data.discount ?? 0));
     if (total <= 0 && GATEWAY_METHODS.has(data.payment_method)) {

@@ -29,6 +29,8 @@ import { getMyAsaasConfig } from "@/lib/asaas/asaas.functions";
 import { isAsaasReady } from "@/lib/dojo/amt-pay-status";
 import { Link } from "@tanstack/react-router";
 import { todayISO } from "@/lib/dates";
+import { getChargeMethodsConfig } from "@/lib/dojo/charge-methods.functions";
+import { isMethodAllowed, type ChargeMethodsConfig } from "@/lib/dojo/charge-methods";
 import { CurrencyInput, currencyText } from "@/components/ui/currency-input";
 
 export const Route = createFileRoute("/dojo/app/sales")({
@@ -352,12 +354,23 @@ function NewSaleDialog({
   const [amtPayReady, setAmtPayReady] = useState<boolean | null>(null);
   const save = useServerFn(createSale);
   const fetchAsaas = useServerFn(getMyAsaasConfig);
+  // Formas aceitas em vendas avulsas (Financeiro › Formas de pagamento).
+  const fetchCharge = useServerFn(getChargeMethodsConfig);
+  const [chargeCfg, setChargeCfg] = useState<ChargeMethodsConfig | null>(null);
+  const saleAllows = (m: string) => !chargeCfg || isMethodAllowed(chargeCfg, "sale", m);
 
   useEffect(() => {
     fetchAsaas()
       .then((cfg) => setAmtPayReady(isAsaasReady(cfg?.onboardingStatus)))
       .catch(() => setAmtPayReady(false));
-  }, [fetchAsaas]);
+    fetchCharge()
+      .then((cfg) => {
+        setChargeCfg(cfg);
+        const first = PAYMENT_METHOD_GROUPS[1].options.find((m) => isMethodAllowed(cfg, "sale", m));
+        setMethod((cur) => (isMethodAllowed(cfg, "sale", cur) ? cur : first ?? "manual"));
+      })
+      .catch(() => setChargeCfg(null));
+  }, [fetchAsaas, fetchCharge]);
 
   const subtotal = lines.reduce((a, l) => a + l.quantity * l.unit_price, 0);
   const total = Math.max(0, subtotal - (discount || 0));
@@ -558,8 +571,9 @@ function NewSaleDialog({
                         ) : null}
                       </div>
                       {g.options.map((k) => (
-                        <SelectItem key={k} value={k} disabled={disableGroup}>
+                        <SelectItem key={k} value={k} disabled={disableGroup || !saleAllows(k)}>
                           {PAYMENT_METHOD_LABELS[k] ?? k}
+                          {!saleAllows(k) ? " (desligada em Formas de pagamento)" : ""}
                         </SelectItem>
                       ))}
                     </div>

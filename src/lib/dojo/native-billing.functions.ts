@@ -120,7 +120,7 @@ export const getNativeBillingForInvoice = createServerFn({ method: "POST" })
     // RLS garante que o aluno só enxerga suas próprias faturas.
     const { data: inv, error } = await context.supabase
       .from("dojo_invoices")
-      .select("id, owner_id")
+      .select("id, owner_id, charge_kind")
       .eq("id", data.invoice_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -134,5 +134,15 @@ export const getNativeBillingForInvoice = createServerFn({ method: "POST" })
       .select("extras")
       .eq("owner_id", (inv as any).owner_id)
       .maybeSingle();
-    return normalize((row as any)?.extras?.native_billing);
+    // PIX e link só aparecem se o tipo desta cobrança aceita essas formas (Financeiro › Formas de pagamento).
+    const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+    const { methodsForKind } = await import("@/lib/dojo/charge-methods");
+    const accepted = methodsForKind(await loadChargeMethods(supabaseAdmin, (inv as any).owner_id), (inv as any).charge_kind);
+    const cfg = normalize((row as any)?.extras?.native_billing);
+    return {
+      ...cfg,
+      pix_enabled: cfg.pix_enabled && accepted.includes("pix"),
+      payment_link_enabled: cfg.payment_link_enabled && accepted.includes("payment_link"),
+      accepted,
+    };
   });

@@ -902,10 +902,8 @@ export const reorderDojoPlans = createServerFn({ method: "POST" })
   });
 
 /**
- * Retorna as formas de pagamento habilitadas para o aluno,
- * lidas a partir do plano da matrícula ativa. Se não houver
- * plano ativo, devolve lista vazia. Fonte única de verdade
- * usada pelo Financeiro, Cobranças e Renovações.
+ * Plano da matrícula ativa do aluno e as formas aceitas nas mensalidades
+ * (Financeiro › Formas de pagamento). Sem matrícula ativa, devolve lista vazia.
  */
 export const getStudentAllowedPaymentMethods = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -923,9 +921,10 @@ export const getStudentAllowedPaymentMethods = createServerFn({ method: "POST" }
       .maybeSingle();
     const plan: any = (enroll as any)?.plan ?? null;
     if (!plan) return { plan: null, methods: [] };
-    const methods = Array.isArray(plan.payment_methods)
-      ? plan.payment_methods.filter((m: any) => m?.enabled)
-      : [];
+    // Formas aceitas nas mensalidades (Financeiro › Formas de pagamento), iguais para todos os planos.
+    const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+    const cfg = await loadChargeMethods(context.supabase, await resolveDojoOwnerId(context));
+    const methods = cfg.tuition.map((code) => ({ code, enabled: true }));
     return { plan, methods };
   });
 
@@ -1279,13 +1278,11 @@ export const enrollStudentWithPlan = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!student) throw new Error("Aluno não encontrado");
 
-    // Valida método vs plano
+    // Valida a forma escolhida contra a regra de mensalidades (Financeiro › Formas de pagamento).
     let methodCode = data.payment_method;
-    const enabledMethods = Array.isArray((plan as any).payment_methods)
-      ? ((plan as any).payment_methods as any[])
-          .filter((m) => m && (m.enabled === true || m.enabled === undefined))
-          .map((m) => String(m.code))
-      : [];
+    const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+    const { isMethodAllowed, paymentMethodLabelFor } = await import("@/lib/dojo/charge-methods");
+    const chargeCfg = await loadChargeMethods(context.supabase, planOwnerId);
 
     // Import lazy dos helpers server-only
     const {
@@ -1306,8 +1303,8 @@ export const enrollStudentWithPlan = createServerFn({ method: "POST" })
     const amtPayMode = amtPay.mode;
     if (amtPayMode === "manual") {
       methodCode = "manual";
-    } else if (enabledMethods.length > 0 && !enabledMethods.includes(methodCode)) {
-      throw new Error(`Método "${methodCode}" não está habilitado no plano.`);
+    } else if (!isMethodAllowed(chargeCfg, "tuition", methodCode)) {
+      throw new Error(`${paymentMethodLabelFor(methodCode)} não está entre as formas aceitas para mensalidades (Financeiro › Formas de pagamento).`);
     }
 
     // 3) Cria matrícula (base)

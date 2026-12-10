@@ -1041,6 +1041,17 @@ export const listStaffCertificates = createServerFn({ method: "GET" })
 /** Formas de pagamento que a equipe registra: pagas na hora, direto com a academia. */
 export const STAFF_SALE_METHODS = ["cash", "pix_direct", "debit_direct", "credit_direct"] as const;
 
+/** Formas de venda que a academia aceita (Financeiro › Formas de pagamento › Vendas avulsas). */
+export const listStaffSaleMethods = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { staff, admin } = await scope(context.supabase, "sales", "read");
+    const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+    const { isMethodAllowed } = await import("@/lib/dojo/charge-methods");
+    const cfg = await loadChargeMethods(admin, staff.owner_id);
+    return STAFF_SALE_METHODS.filter((m) => isMethodAllowed(cfg, "sale", m));
+  });
+
 export const listStaffSales = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -1100,6 +1111,13 @@ export const staffCreateSale = createServerFn({ method: "POST" })
     const { staff, admin } = await scope(context.supabase, "sales", "write");
     const owner = staff.owner_id;
     if (data.student_id) await assertOwned(admin, "dojo_students", data.student_id, owner);
+    {
+      const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+      const { isMethodAllowed } = await import("@/lib/dojo/charge-methods");
+      if (!isMethodAllowed(await loadChargeMethods(admin, owner), "sale", data.payment_method)) {
+        throw new Error("A academia não aceita esta forma de pagamento em vendas.");
+      }
+    }
 
     // Preço e nome vêm do catálogo do dojo, nunca do cliente.
     const ids = [...new Set(data.items.map((i) => i.product_id))];

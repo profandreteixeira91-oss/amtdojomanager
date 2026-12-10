@@ -1241,14 +1241,31 @@ A venda entra em Financeiro › Contas a receber. Mensalidades continuam vindo d
     resposta: `1. Em [Planos](/dojo/app/plans), clique em “Novo plano”.
 2. Dê um nome, escolha o ciclo (mensal, trimestral, anual…) e informe o valor. Nos ciclos maiores que um mês, o valor é o total do ciclo e dá para dividir em cobranças (ex.: anual em 12 de R$ 150). Taxa de matrícula é opcional; valor 0 é plano de bolsista, sem cobrança.
 3. Confira o quadro “Como o aluno é cobrado”.
-4. Em “Formas de pagamento aceitas”, deixe ativa pelo menos uma.
-5. Se quiser, ajuste “Atraso e bloqueio” (suspender check-in, bloquear o app, pagamento antecipado).
-6. Clique em “Salvar”.
+4. Se quiser, ajuste “Atraso e bloqueio” (suspender check-in, bloquear o app, pagamento antecipado).
+5. Clique em “Salvar”.
 
-O dia de vencimento é escolhido em cada aluno, na matrícula. A ordem da lista (setas ao passar o mouse) é a ordem em que os planos aparecem na matrícula.`,
+As formas de pagamento não ficam no plano: elas valem para todos os planos e são escolhidas em [Financeiro › Formas de pagamento](/dojo/app/finance?secao=formas-de-pagamento). O dia de vencimento é escolhido em cada aluno, na matrícula. A ordem da lista (setas ao passar o mouse) é a ordem em que os planos aparecem na matrícula.`,
     tela: "/dojo/app/plans",
     tutorial: "criar-planos",
-    relacionadas: ["pix-sem-amtpay", "matricular-plano"],
+    relacionadas: ["formas-pagamento", "pix-sem-amtpay", "matricular-plano"],
+  },
+  {
+    id: "formas-pagamento",
+    tema: "Financeiro",
+    perguntas: [
+      "Onde escolho as formas de pagamento?",
+      "formas de pagamento aceitas",
+      "aceitar cartão na mensalidade",
+      "não aceitar dinheiro",
+      "forma de pagamento da taxa de graduação",
+      "forma de pagamento das vendas",
+      "pagamento por tipo de cobrança",
+    ],
+    resposta: `Em [Financeiro › Formas de pagamento](/dojo/app/finance?secao=formas-de-pagamento), no quadro “Formas aceitas por tipo de cobrança”, ligue ou desligue Dinheiro, PIX, Maquininha e Link (cartão e boleto) para cada tipo: Mensalidades, Taxa de matrícula, Taxa de graduação, Vendas avulsas e Outras cobranças. Clique em “Salvar”.
+
+Vale para a página da cobrança, a fatura no app do aluno, a matrícula (mensalidades) e a tela de Vendas. Cada tipo precisa de pelo menos uma forma ligada. Dar baixa manual em Financeiro continua aceitando qualquer forma. As mensalidades seguem a mesma regra em todos os planos.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["pix-sem-amtpay", "criar-plano", "amt-pay"],
   },
   {
     id: "pix-sem-amtpay",
@@ -1260,8 +1277,8 @@ O dia de vencimento é escolhido em cada aluno, na matrícula. A ordem da lista 
       "receber na minha conta direto",
       "link de pagamento próprio",
     ],
-    resposta: `Sim. Em [Planos](/dojo/app/plans), abra a aba **“PIX e link de pagamento”**: ligue a chave PIX (tipo, chave e titular) e/ou um link fixo de pagamento, escreva as instruções para o aluno e clique em “Salvar”. Vale para todas as cobranças da academia. Nesse caso a baixa é manual: veja “Como marco uma mensalidade como paga?”.`,
-    tela: "/dojo/app/plans",
+    resposta: `Sim. Em [Financeiro › Formas de pagamento](/dojo/app/finance?secao=formas-de-pagamento), ligue a **“Chave PIX da academia”** (tipo, chave e titular) e/ou o **“Link fixo de pagamento”**, escreva as instruções para o aluno e clique em “Salvar”. Aparece nas cobranças cujo tipo aceita PIX ou link (quadro “Formas aceitas por tipo de cobrança”, na mesma tela). Nesse caso a baixa é manual: veja “Como marco uma mensalidade como paga?”.`,
+    tela: "/dojo/app/finance",
     relacionadas: ["dar-baixa", "amt-pay"],
   },
   {

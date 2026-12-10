@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Settings2,
   Landmark,
+  CreditCard,
 } from "lucide-react";
 import { FinanceDashboard } from "@/components/dojo/finance/Dashboard";
 import { FinanceReceivables } from "@/components/dojo/finance/Receivables";
@@ -24,6 +25,7 @@ import {
   FinanceSettings,
 } from "@/components/dojo/finance/Config";
 import { FinanceReports } from "@/components/dojo/finance/Reports";
+import { FinancePaymentMethods } from "@/components/dojo/finance/PaymentMethods";
 import { PinGate } from "@/components/dojo/PinGate";
 import {
   FinanceMonthPicker,
@@ -34,6 +36,8 @@ import { DojoPageHero, subnavButtonClass } from "@/components/dojo/DojoPageHero"
 
 export const Route = createFileRoute("/dojo/app/finance")({
   head: () => ({ meta: [{ title: "Financeiro — AMT Dojo Manager" }] }),
+  // ?secao=formas-de-pagamento abre direto a seção (links de Planos, Vendas e do Assistente).
+  validateSearch: (s: Record<string, unknown>): { secao?: string } => (typeof s.secao === "string" ? { secao: s.secao } : {}),
   component: () => (
     <PinGate moduleName="Financeiro">
       <FinanceMonthProvider>
@@ -53,6 +57,7 @@ type SectionId =
   | "categories"
   | "reports"
   | "reconciliation"
+  | "payment-methods"
   | "settings";
 
 type Section = {
@@ -75,13 +80,17 @@ const sections: Section[] = [
   { id: "categories", label: "Categorias e centros", icon: Tags, group: "Cadastros" },
   { id: "reports", label: "Relatórios", icon: FileBarChart, group: "Cadastros" },
   { id: "reconciliation", label: "Conciliação", icon: RefreshCw, group: "Cadastros" },
+  { id: "payment-methods", label: "Formas de pagamento", icon: CreditCard, group: "Cadastros" },
   { id: "settings", label: "Configurações", icon: Settings2, group: "Cadastros" },
 ];
 
 const groupOrder = ["Visão geral", "Movimentações", "Consolidados", "Cadastros"];
 
 function FinancePage() {
-  const [active, setActive] = useState<SectionId>("dashboard");
+  const { secao } = Route.useSearch();
+  const [active, setActive] = useState<SectionId>(() =>
+    secao === "formas-de-pagamento" ? "payment-methods" : sections.some((s) => s.id === secao) ? (secao as SectionId) : "dashboard",
+  );
 
   const renderSection = () => {
     switch (active) {
@@ -103,6 +112,8 @@ function FinancePage() {
         return <FinanceReports />;
       case "reconciliation":
         return <FinanceReconciliation />;
+      case "payment-methods":
+        return <FinancePaymentMethods />;
       case "settings":
         return <FinanceSettings />;
     }

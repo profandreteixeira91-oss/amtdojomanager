@@ -6103,6 +6103,7 @@ export type Database = {
           asaas_pix_copypaste: string | null
           asaas_pix_qrcode: string | null
           asaas_subscription_id: string | null
+          charge_kind: string | null
           created_at: string
           description: string | null
           due_date: string
@@ -6136,6 +6137,7 @@ export type Database = {
           asaas_pix_copypaste?: string | null
           asaas_pix_qrcode?: string | null
           asaas_subscription_id?: string | null
+          charge_kind?: string | null
           created_at?: string
           description?: string | null
           due_date: string
@@ -6168,6 +6170,7 @@ export type Database = {
           asaas_pix_copypaste?: string | null
           asaas_pix_qrcode?: string | null
           asaas_subscription_id?: string | null
+          charge_kind?: string | null
           created_at?: string
           description?: string | null
           due_date?: string
@@ -15269,6 +15272,15 @@ export type Database = {
         Returns: string
       }
       dojo_hook_post: { Args: { _body?: Json; _hook: string }; Returns: number }
+      dojo_infer_charge_kind: {
+        Args: {
+          _affiliate_id: string
+          _description: string
+          _enrollment_id: string
+          _source: string
+        }
+        Returns: string
+      }
       dojo_is_account_owner: { Args: { p_uid: string }; Returns: boolean }
       dojo_link_team_member_by_email: {
         Args: { _email: string; _member_id: string }

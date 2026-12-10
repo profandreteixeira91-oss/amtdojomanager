@@ -7,6 +7,7 @@ import { Loader2, Minus, Plus, Search, ShoppingCart, Tag, Trash2, X } from "luci
 
 import {
   STAFF_SALE_METHODS,
+  listStaffSaleMethods,
   listStaffSaleProducts,
   listStaffSales,
   lookupStaffStudents,
@@ -205,6 +206,12 @@ function NewSaleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
   const [discount, setDiscount] = useState(0);
 
   const products = useQuery({ queryKey: ["staff-sale-products"], queryFn: () => productsFn(), enabled: open });
+  const methodsFn = useServerFn(listStaffSaleMethods);
+  const allowedMethods = useQuery({ queryKey: ["staff-sale-methods"], queryFn: () => methodsFn(), enabled: open });
+  const methodOptions = allowedMethods.data ?? [...STAFF_SALE_METHODS];
+  useEffect(() => {
+    if (methodOptions.length && !methodOptions.includes(method)) setMethod(methodOptions[0]);
+  }, [methodOptions, method]);
   const found = useQuery({
     queryKey: ["staff-lookup", "sales", dsq],
     queryFn: () => lookupFn({ data: { q: dsq, purpose: "sales" } }),
@@ -376,7 +383,7 @@ function NewSaleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {STAFF_SALE_METHODS.map((m) => (
+                  {methodOptions.map((m) => (
                     <SelectItem key={m} value={m}>
                       {METHOD_LABEL[m]}
                     </SelectItem>
