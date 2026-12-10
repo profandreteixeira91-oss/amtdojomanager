@@ -6,6 +6,7 @@ import { ArrowLeft, CalendarClock, ChevronRight, ClipboardCheck, Sparkles, Targe
 import { getMyEvaluations } from "@/lib/student/student.functions";
 import { methodOptions, sessionTemplate, summarize, type Criterion, type TemplateSnapshot } from "@/lib/dojo/evaluation-scoring";
 import { CategoryBars, ResultChip, ScoreRing } from "@/components/dojo/evaluations/EvalUi";
+import { EmptyState, ListSkeleton, PageHeader, SectionTitle } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/evaluations")({
   head: () => ({ meta: [{ title: "Minhas avaliações — Portal do Aluno" }] }),
@@ -35,11 +36,8 @@ function EvaluationsPage() {
   if (selected) return <EvaluationDetail session={selected} onBack={() => setSelected(null)} />;
 
   return (
-    <div className="space-y-4">
-      <header>
-        <h1 className="text-lg font-bold" style={{ color: "var(--sa-title)" }}>Minhas avaliações</h1>
-        <p className="text-xs text-neutral-500">Suas avaliações técnicas, notas e o retorno do professor.</p>
-      </header>
+    <div className="mx-auto w-full max-w-2xl space-y-5">
+      <PageHeader title="Avaliações" icon={ClipboardCheck} subtitle="Suas avaliações técnicas, notas e o retorno do professor." />
 
       {done.length > 0 && (
         <div className="grid grid-cols-3 gap-2">
@@ -50,22 +48,18 @@ function EvaluationsPage() {
       )}
 
       {isLoading ? (
-        <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-neutral-100" />)}</div>
+        <ListSkeleton rows={3} height={80} />
       ) : list.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-neutral-100">
-          <ClipboardCheck className="mx-auto h-8 w-8 text-neutral-300" />
-          <p className="mt-2 text-sm font-medium text-neutral-600">Nenhuma avaliação ainda</p>
-          <p className="mt-1 text-xs text-neutral-400">Quando seu professor agendar ou concluir uma avaliação, ela aparece aqui.</p>
-        </div>
+        <EmptyState icon={ClipboardCheck} title="Nenhuma avaliação ainda" description="Quando seu professor agendar ou concluir uma avaliação, ela aparece aqui." />
       ) : (
         <>
           {upcoming.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Próximas</h2>
+              <SectionTitle>Próximas</SectionTitle>
               {upcoming.map((s) => {
                 const tpl = sessionTemplate(s as any);
                 return (
-                  <div key={s.id} className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+                  <div key={s.id} className="flex items-center gap-3 rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-sky-100">
                     <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><CalendarClock className="h-5 w-5" /></div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold" style={{ color: "var(--sa-title)" }}>{tpl?.title ?? "Avaliação"}</div>
@@ -78,12 +72,12 @@ function EvaluationsPage() {
           )}
           {done.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Concluídas</h2>
+              <SectionTitle>Concluídas</SectionTitle>
               {done.map((s) => {
                 const tpl = sessionTemplate(s as any);
                 return (
                   <button key={s.id} type="button" onClick={() => setSelected(s)}
-                    className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-neutral-100 transition active:scale-[0.99]">
+                    className="flex w-full items-center gap-3 rounded-[22px] bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05] transition active:scale-[0.99]">
                     <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-sm font-black text-white" style={{ background: "var(--sa-primary, #dc2626)" }}>
                       {Math.round(Number(s.percentage ?? 0))}%
                     </div>
@@ -108,7 +102,7 @@ function EvaluationsPage() {
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-neutral-100">
+    <div className="rounded-[22px] bg-white p-3 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
       <div className="text-lg font-black" style={{ color: "var(--sa-title)" }}>{value}</div>
       <div className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{label}</div>
     </div>
@@ -128,9 +122,9 @@ function EvaluationDetail({ session, onBack }: { session: Session; onBack: () =>
   };
 
   return (
-    <div className="space-y-4">
-      <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-neutral-500"><ArrowLeft className="h-4 w-4" /> Voltar</button>
-      <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <button type="button" onClick={onBack} className="inline-flex h-9 items-center gap-1.5 pr-3 text-[13px] font-semibold text-neutral-500"><ArrowLeft className="h-4 w-4" /> Avaliações</button>
+      <div className="rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
         <div className="flex items-center gap-4">
           <ScoreRing value={Number(session.percentage ?? sum?.percentage ?? 0)} passing={sum?.passingPct} label="nota" />
           <div className="min-w-0">
@@ -142,7 +136,7 @@ function EvaluationDetail({ session, onBack }: { session: Session; onBack: () =>
       </div>
 
       {(plan?.strong_points || plan?.improvement_points || plan?.next_evaluation_at) && (
-        <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+        <div className="space-y-3 rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
           <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: "var(--sa-title)" }}><Sparkles className="h-4 w-4 text-amber-500" /> Retorno do professor</div>
           {plan.strong_points && <div><div className="text-xs font-semibold text-emerald-700">Pontos fortes</div><p className="whitespace-pre-wrap text-sm text-neutral-700">{plan.strong_points}</p></div>}
           {plan.improvement_points && <div><div className="text-xs font-semibold text-amber-700">O que melhorar</div><p className="whitespace-pre-wrap text-sm text-neutral-700">{plan.improvement_points}</p></div>}
@@ -151,14 +145,14 @@ function EvaluationDetail({ session, onBack }: { session: Session; onBack: () =>
       )}
 
       {sum && sum.categories.length > 0 && (
-        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+        <div className="rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
           <div className="mb-3 text-sm font-bold" style={{ color: "var(--sa-title)" }}>Desempenho por categoria</div>
           <CategoryBars categories={sum.categories} passing={sum.passingPct} />
         </div>
       )}
 
       {tpl?.structure.categories.map((cat) => (
-        <div key={cat.id} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-neutral-100">
+        <div key={cat.id} className="overflow-hidden rounded-[22px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
           <div className="border-b px-4 py-2.5 text-sm font-semibold" style={{ color: "var(--sa-title)" }}>{cat.name}</div>
           <ul className="divide-y">
             {cat.criteria.map((cr) => {

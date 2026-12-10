@@ -44,7 +44,8 @@ export async function resolveStudentContract(supabase: SupabaseClient, id: strin
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!row) throw new Error("Contrato não encontrado");
+  // Rascunho ainda é trabalho da academia: o aluno só vê depois de emitido.
+  if (!row || row.status === "draft") throw new Error("Contrato não encontrado");
 
   // Aluno vinculado ao contrato (fallback: aluno logado)
   let student: any = null;
@@ -153,8 +154,10 @@ export async function resolveStudentContract(supabase: SupabaseClient, id: strin
   };
 
 
+  // `notes` são observações internas da academia sobre o contrato: não vão para o app.
+  const { notes: _notes, ...publicRow } = row;
   return {
-    ...row,
+    ...publicRow,
     content: resolveTokens(row.content ?? "", values),
     header_html: resolveTokens(row.header_html ?? "", values),
     footer_html: resolveTokens(row.footer_html ?? "", values),

@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { useEffect, useRef, useState } from "react";
 import { Camera, User, MapPin, HeartPulse, ShieldAlert, ChevronDown, ShieldCheck } from "lucide-react";
+import { Card, PageHeader, brand, brandTint } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/profile")({
   head: () => ({ meta: [{ title: "Meu perfil — Portal do Aluno" }] }),
@@ -224,17 +225,17 @@ function ProfilePage() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-lg font-bold" style={{ color: "var(--sa-title)" }}>Meu perfil</h1>
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <PageHeader title="Meu perfil" icon={User} subtitle="Seus contatos, endereço, saúde e autorizações." />
 
       {/* Card cabeçalho com foto */}
-      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-        <div className="flex items-center gap-3">
+      <Card as="section" className="p-4">
+        <div className="flex items-center gap-3.5">
           <div className="relative">
             {me?.photo_url ? (
-              <img src={me.photo_url} alt="" className="h-16 w-16 rounded-full object-cover ring-2 ring-neutral-100" />
+              <img src={me.photo_url} alt="" className="h-[72px] w-[72px] rounded-full object-cover ring-2 ring-neutral-100" />
             ) : (
-              <div className="grid h-16 w-16 place-items-center rounded-full bg-neutral-100 text-neutral-400">
+              <div className="grid h-[72px] w-[72px] place-items-center rounded-full bg-neutral-100 text-neutral-400">
                 <User className="h-7 w-7" />
               </div>
             )}
@@ -242,7 +243,8 @@ function ProfilePage() {
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={uploading}
-              className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-red-600 text-white shadow-md ring-2 ring-white disabled:opacity-60"
+              className="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full text-white shadow-md ring-2 ring-white disabled:opacity-60"
+              style={{ background: brand }}
               aria-label="Alterar foto"
             >
               <Camera className="h-3.5 w-3.5" />
@@ -257,17 +259,17 @@ function ProfilePage() {
             />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold" style={{ color: "var(--sa-title)" }}>
+            <div className="truncate text-[16px] font-bold" style={{ color: "var(--sa-title)" }}>
               {me?.full_name ?? "—"}
             </div>
             <div className="truncate text-xs text-neutral-500">{me?.email}</div>
-            {uploading && <div className="mt-1 text-[10px] text-red-600">Enviando foto…</div>}
+            {uploading && <div className="mt-1 text-[11px] font-semibold" style={{ color: brand }}>Enviando foto…</div>}
           </div>
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-neutral-400">
           Nome, e-mail, CPF, faixa e professor são gerenciados pela sua academia.
         </p>
-      </section>
+      </Card>
 
       {/* Contato */}
       <Section
@@ -283,7 +285,7 @@ function ProfilePage() {
                 type={("type" in f && f.type) || "text"}
                 value={form[f.name] ?? ""}
                 onChange={(e) => setForm((s) => ({ ...s, [f.name]: e.target.value }))}
-                className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-100"
               />
             </Field>
           ))}
@@ -305,7 +307,7 @@ function ProfilePage() {
                 type="text"
                 value={form[f.name] ?? ""}
                 onChange={(e) => setForm((s) => ({ ...s, [f.name]: e.target.value }))}
-                className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-100"
               />
             </Field>
           ))}
@@ -331,14 +333,14 @@ function ProfilePage() {
             <input
               value={healthInsurance}
               onChange={(e) => setHealthInsurance(e.target.value)}
-              className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+              className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-100"
             />
           </Field>
           <Field label="Nº da carteirinha">
             <input
               value={anamn.health_card_number}
               onChange={(e) => setAnamn((a) => ({ ...a, health_card_number: e.target.value }))}
-              className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+              className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-100"
             />
           </Field>
 
@@ -361,7 +363,7 @@ function ProfilePage() {
                     type="checkbox"
                     checked={Boolean(anamn[key])}
                     onChange={(e) => setAnamn((a) => ({ ...a, [key]: e.target.checked }))}
-                    className="h-4 w-4 accent-red-600"
+                    className="h-4 w-4 accent-[var(--sa-primary,#dc2626)]"
                   />
                   <span className="text-neutral-700">{label}</span>
                 </label>
@@ -388,7 +390,7 @@ function ProfilePage() {
             <select
               value={anamn.physical_activity_level}
               onChange={(e) => setAnamn((a) => ({ ...a, physical_activity_level: e.target.value }))}
-              className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+              className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-100"
             >
               <option value="">Selecione…</option>
               <option value="sedentario">Sedentário</option>
@@ -426,7 +428,7 @@ function ProfilePage() {
                 type="checkbox"
                 checked={consents[key]}
                 onChange={(e) => setConsents((c) => ({ ...c, [key]: e.target.checked }))}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-red-600"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--sa-primary,#dc2626)]"
               />
               <span>{label}</span>
             </label>
@@ -455,27 +457,30 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-neutral-100">
+    <Card as="section" className="overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center justify-between px-4 py-3 text-left"
+        aria-expanded={open}
+        className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-3 text-left"
       >
-        <span className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--sa-title)" }}>
-          <Icon className="h-4 w-4 text-neutral-400" />
+        <span className="inline-flex items-center gap-3 text-[15px] font-bold" style={{ color: "var(--sa-title)" }}>
+          <span className="grid h-9 w-9 place-items-center rounded-xl" style={{ background: brandTint(10), color: brand }}>
+            <Icon className="h-4 w-4" />
+          </span>
           {title}
         </span>
-        <ChevronDown className={`h-4 w-4 text-neutral-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-5 w-5 text-neutral-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <div className="border-t border-neutral-100 p-4">{children}</div>}
-    </section>
+    </Card>
   );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-xs font-medium text-neutral-600">{label}</label>
+      <label className="mb-1 block text-[12px] font-semibold text-neutral-500">{label}</label>
       {children}
     </div>
   );
@@ -488,7 +493,7 @@ function TArea({ value, onChange, placeholder }: { value: string; onChange: (v: 
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       rows={2}
-      className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+      className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-base outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-100"
     />
   );
 }
@@ -498,8 +503,8 @@ function SaveButton({ loading, label }: { loading: boolean; label: string }) {
     <button
       type="submit"
       disabled={loading}
-      className="w-full rounded-xl py-3 text-sm font-semibold text-white shadow-md disabled:opacity-60"
-      style={{ background: "var(--sa-primary, #dc2626)" }}
+      className="h-12 w-full rounded-2xl text-[14px] font-bold text-white disabled:opacity-60"
+      style={{ background: "var(--sa-button, var(--sa-primary, #dc2626))" }}
     >
       {loading ? "Salvando…" : label}
     </button>

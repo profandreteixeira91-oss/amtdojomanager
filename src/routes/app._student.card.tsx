@@ -8,6 +8,7 @@ import { QrCode, Hash, Award, Calendar, IdCard, MapPin } from "lucide-react";
 import { getMyCheckinOptions, getMyDigitalCard } from "@/lib/student/student.functions";
 import { getStudentAppConfig } from "@/lib/student-app/config.functions";
 import { DEFAULT_CONFIG } from "@/lib/student-app/schema";
+import { Card, PageHeader } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/card")({
   head: () => ({ meta: [{ title: "Carteirinha Digital — Portal do Aluno" }] }),
@@ -49,7 +50,12 @@ function DigitalCardPage() {
   }, [data?.student?.qr_token]);
 
   if (isLoading || !data) {
-    return <div className="p-6 text-sm text-neutral-500">Carregando carteirinha…</div>;
+    return (
+      <div className="mx-auto w-full max-w-md space-y-4">
+        <PageHeader title="Carteirinha" icon={IdCard} />
+        <div className="aspect-[1.586] w-full animate-pulse rounded-2xl bg-neutral-200/60" />
+      </div>
+    );
   }
 
   const s = data.student;
@@ -67,10 +73,8 @@ function DigitalCardPage() {
         : { background: `linear-gradient(135deg, ${dc.background_color}, ${dc.accent_color})` };
 
   return (
-    <div className="space-y-4">
-      <h1 className="flex items-center gap-2 text-xl font-bold">
-        <IdCard className="h-5 w-5" /> Carteirinha Digital
-      </h1>
+    <div className="mx-auto w-full max-w-md space-y-4">
+      <PageHeader title="Carteirinha" icon={IdCard} subtitle="Sua identificação digital na academia." />
 
       <div
         ref={flipRef}
@@ -170,17 +174,17 @@ function DigitalCardPage() {
 
       <p className="text-center text-[11px] text-neutral-500">Toque na carteirinha para virar</p>
 
-      <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+      <Card className="p-4">
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-400">
           <QrCode className="h-3.5 w-3.5" /> Como usar
         </div>
-        <ul className="space-y-1.5 text-sm text-neutral-700">
+        <ul className="space-y-1.5 text-[13.5px] text-neutral-700">
           {showQr && <li>• Apresente o QR Code no kiosk da academia para registrar sua presença.</li>}
           {showPin && <li>• {showQr ? "Use o PIN se não puder mostrar o QR Code." : "Digite o PIN no kiosk da academia para registrar sua presença."}</li>}
           {!showQr && !showPin && <li>• Apresente a carteirinha quando a academia pedir sua identificação.</li>}
           <li>• Sua carteirinha é pessoal e intransferível.</li>
         </ul>
-      </div>
+      </Card>
     </div>
   );
 }

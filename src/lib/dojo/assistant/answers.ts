@@ -1144,7 +1144,9 @@ Os vídeos publicados aparecem no app do aluno, que assiste dentro do próprio a
 3. Aba “Atletas” › “Novo atleta” para inscrever os alunos.
 4. Depois do evento, aba “Resultados” › “Registrar resultado”.
 
-Também há abas para comissão técnica, financeiro, hospedagem, transporte e documentos.`,
+Também há abas para comissão técnica, financeiro, hospedagem, transporte e documentos.
+
+No app, o aluno vê o calendário, a hospedagem e o transporte, e marca “Tenho interesse” ou “Vou competir”. Depois que a academia o inscreve, ele não muda mais pelo app. As observações da academia e o pagamento do atleta não aparecem para ele.`,
     tela: "/dojo/app/competitions",
     tutorial: "gerenciar-competicoes",
     relacionadas: ["analise-atleta"],

@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Download, FileText, ExternalLink } from "lucide-react";
 import { getMyContract } from "@/lib/student/student.functions";
 import { CONTRACT_STATUS_LABELS } from "@/lib/dojo/contracts.functions";
+import { Card, EmptyState, ListSkeleton, Pill, brand, brandTint } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/documents/$id")({
   head: () => ({ meta: [{ title: "Contrato — Portal do Aluno" }] }),
@@ -49,93 +50,65 @@ function ContractDetailPage() {
     : "";
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-2xl space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <Link
-          to="/app/documents"
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Voltar
+        <Link to="/app/documents" className="inline-flex h-9 items-center gap-1.5 rounded-xl pr-3 text-[13px] font-semibold text-neutral-500">
+          <ArrowLeft className="h-4 w-4" /> Contratos
         </Link>
         {data?.pdf_url ? (
-          <a
-            href={data.pdf_url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-800"
-          >
-            <Download className="h-4 w-4" />
-            PDF
+          <a href={data.pdf_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-neutral-900 px-3 text-[12.5px] font-semibold text-white">
+            <Download className="h-4 w-4" /> Baixar PDF
           </a>
         ) : null}
       </div>
 
       {isLoading ? (
-        <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-neutral-100 text-sm text-neutral-500">Carregando…</div>
+        <ListSkeleton rows={2} height={140} />
       ) : error || !data ? (
-        <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700 ring-1 ring-rose-200">
-          Contrato indisponível.
-        </div>
+        <EmptyState icon={FileText} title="Contrato indisponível" description="Ele pode ter sido cancelado ou removido pela academia." />
       ) : (
         <>
-          <div className="rounded-2xl bg-white p-4 ring-1 ring-neutral-100">
+          <Card className="p-4">
             <div className="flex items-start gap-3">
-              <div
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-                style={{ background: "color-mix(in oklab, var(--sa-primary, #dc2626) 12%, white)" }}
-              >
-                <FileText className="h-5 w-5" style={{ color: "var(--sa-primary, #dc2626)" }} />
-              </div>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl" style={{ background: brandTint(12), color: brand }}>
+                <FileText className="h-5 w-5" />
+              </span>
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-base font-bold text-neutral-900">{data.title}</h1>
-                <p className="text-xs text-neutral-500">
-                  {data.contract_number ? `Nº ${data.contract_number} • ` : ""}
-                  Status: <span className="font-medium">{CONTRACT_STATUS_LABELS[data.status] ?? data.status}</span>
-                </p>
+                <h1 className="text-[16px] font-extrabold leading-snug text-neutral-900">{data.title}</h1>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-neutral-500">
+                  <Pill tone={data.status === "signed" || data.status === "active" ? "success" : "neutral"}>{CONTRACT_STATUS_LABELS[data.status] ?? data.status}</Pill>
+                  {data.contract_number && <span>Nº {data.contract_number}</span>}
+                </div>
               </div>
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-              <div>
-                <dt className="text-neutral-500">Plano</dt>
-                <dd className="font-medium text-neutral-900">{data.plan_name || "—"}</dd>
-              </div>
-              <div>
-                <dt className="text-neutral-500">Mensalidade</dt>
-                <dd className="font-medium text-neutral-900">{fmtMoney(data.monthly_value)}</dd>
-              </div>
-              <div>
-                <dt className="text-neutral-500">Início</dt>
-                <dd className="font-medium text-neutral-900">{fmtDate(data.start_date)}</dd>
-              </div>
-              <div>
-                <dt className="text-neutral-500">Assinado em</dt>
-                <dd className="font-medium text-neutral-900">{fmtDate(data.signed_at)}</dd>
-              </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-neutral-100 pt-3 text-[12px]">
+              <Info label="Plano" value={data.plan_name || "—"} />
+              <Info label="Mensalidade" value={fmtMoney(data.monthly_value)} />
+              <Info label="Início" value={fmtDate(data.start_date)} />
+              <Info label="Assinado em" value={fmtDate(data.signed_at)} />
             </dl>
-          </div>
+          </Card>
 
-          <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-neutral-100">
-            <iframe
-              title={data.title}
-              srcDoc={html}
-              sandbox=""
-              className="h-[70vh] w-full"
-            />
-          </div>
+          <Card className="overflow-hidden">
+            <iframe title={data.title} srcDoc={html} sandbox="" className="h-[70vh] w-full" />
+          </Card>
 
           {data.pdf_url ? (
-            <a
-              href={data.pdf_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-700 hover:underline"
-            >
+            <a href={data.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-1 text-[13px] font-semibold text-neutral-600">
               Abrir PDF em nova aba <ExternalLink className="h-3.5 w-3.5" />
             </a>
           ) : null}
         </>
       )}
+    </div>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-neutral-400">{label}</dt>
+      <dd className="truncate font-semibold text-neutral-900">{value}</dd>
     </div>
   );
 }

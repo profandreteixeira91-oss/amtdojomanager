@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { getActiveAppNews } from "@/lib/student-app/config.functions";
-import { Newspaper, Megaphone, CalendarDays, Sparkles, Gift } from "lucide-react";
+import { Newspaper, Megaphone, CalendarDays, Sparkles, Gift, ExternalLink } from "lucide-react";
+import { Card, EmptyState, ListSkeleton, PageHeader } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/news")({
   head: () => ({ meta: [{ title: "Notícias — Portal do Aluno" }] }),
@@ -39,87 +40,67 @@ function NewsFeedPage() {
   const items = (data ?? []).filter((n) => filter === "all" || n.kind === filter);
 
   return (
-    <div className="space-y-4">
-      <header>
-        <h1 className="text-lg font-bold" style={{ color: "var(--sa-title)" }}>Notícias & Comunicados</h1>
-        <p className="text-xs text-neutral-500">Fique por dentro das novidades da academia.</p>
-      </header>
+    <div className="mx-auto w-full max-w-2xl space-y-5">
+      <PageHeader title="Notícias" icon={Newspaper} subtitle="Novidades, eventos e comunicados da academia." />
 
-      <div className="-mx-4 overflow-x-auto px-4">
+      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]">
         <div className="flex gap-2 whitespace-nowrap">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${
-                filter === f.key
-                  ? "bg-neutral-900 text-white ring-neutral-900"
-                  : "bg-white text-neutral-600 ring-neutral-200 hover:bg-neutral-50"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
+          {FILTERS.map((f) => {
+            const active = filter === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setFilter(f.key)}
+                className={`h-9 rounded-full px-4 text-[12.5px] font-semibold transition ${active ? "text-white" : "bg-white text-neutral-600 ring-1 ring-black/[0.06]"}`}
+                style={active ? { background: "#0a0a0a" } : undefined}
+              >
+                {f.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl bg-neutral-100" />
-          ))}
-        </div>
+        <ListSkeleton rows={3} height={120} />
       ) : items.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-neutral-100">
-          <Newspaper className="mx-auto h-8 w-8 text-neutral-300" />
-          <p className="mt-2 text-sm font-medium text-neutral-600">Nenhuma novidade por aqui</p>
-          <p className="mt-1 text-xs text-neutral-400">Quando sua academia publicar algo, você verá aqui.</p>
-        </div>
+        <EmptyState icon={Newspaper} title="Nenhuma novidade por aqui" description="Quando sua academia publicar algo, aparece aqui." />
       ) : (
-        <ul className="space-y-3">
+        <div className="space-y-3">
           {items.map((n) => {
             const meta = KIND_META[n.kind] ?? KIND_META.news;
             const Icon = meta.icon;
             return (
-              <li
-                key={n.id}
-                className="overflow-hidden rounded-2xl shadow-sm ring-1 ring-neutral-100"
-                style={{ background: "var(--sa-card)" }}
-              >
-                {n.image_url && (
-                  <img src={n.image_url} alt="" className="h-40 w-full object-cover" />
-                )}
+              <Card as="article" key={n.id} className="overflow-hidden">
+                {n.image_url && <img src={n.image_url} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />}
                 <div className="p-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${meta.tone}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ${meta.tone}`}>
                       <Icon className="h-3 w-3" /> {meta.label}
                     </span>
-                    {n.created_at && (
-                      <span className="text-[10px] text-neutral-400">{fmtDate(n.created_at)}</span>
-                    )}
+                    {n.created_at && <span className="text-[11px] text-neutral-400">{fmtDate(n.created_at)}</span>}
                   </div>
-                  <h2 className="mt-2 text-sm font-semibold leading-snug" style={{ color: "var(--sa-title)" }}>
+                  <h2 className="mt-2 text-[15.5px] font-bold leading-snug" style={{ color: "var(--sa-title, #0a0a0a)" }}>
                     {n.title}
                   </h2>
-                  {n.body && (
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-neutral-600">{n.body}</p>
-                  )}
+                  {n.body && <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-neutral-600">{n.body}</p>}
                   {n.cta_link && (
                     <a
                       href={n.cta_link}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition"
-                      style={{ background: "var(--sa-primary)" }}
+                      className="mt-3.5 inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-[13px] font-bold text-white"
+                      style={{ background: "var(--sa-button, var(--sa-primary, #dc2626))" }}
                     >
-                      {n.cta_label ?? "Saiba mais"}
+                      {n.cta_label ?? "Saiba mais"} <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   )}
                 </div>
-              </li>
+              </Card>
             );
           })}
-        </ul>
+        </div>
       )}
     </div>
   );

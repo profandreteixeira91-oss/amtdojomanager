@@ -12,6 +12,7 @@ import {
   type CertificateTemplate,
 } from "@/components/dojo/CertificatePreview";
 import { dojoCanonical } from "@/lib/dojo-hosts";
+import { Card, EmptyState, ListSkeleton, PageHeader } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/certificates")({
   head: () => ({ meta: [{ title: "Certificados — Portal do Aluno" }] }),
@@ -98,51 +99,53 @@ function CertificatesPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Certificados</h1>
-      {isLoading && <p className="text-sm text-neutral-500">Carregando…</p>}
-      {!isLoading && items.length === 0 && (
-        <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-neutral-100">
-          <FileBadge className="mx-auto h-10 w-10 text-neutral-300" />
-          <p className="mt-3 text-sm text-neutral-500">Nenhum certificado emitido ainda.</p>
-        </div>
-      )}
-      <ul className="space-y-2">
-        {items.map((item) => (
-          <li key={item.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-2 rounded-full" style={{ background: item.color }} />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold">{item.label}</div>
-                <div className="text-xs text-neutral-500">
-                  Emitido em {new Date(item.issuedAt).toLocaleDateString("pt-BR")}
+    <div className="mx-auto w-full max-w-2xl space-y-5">
+      <PageHeader title="Certificados" icon={FileBadge} subtitle="Veja e baixe os certificados das suas graduações." />
+      {isLoading ? (
+        <ListSkeleton rows={2} height={124} />
+      ) : items.length === 0 ? (
+        <EmptyState icon={FileBadge} title="Nenhum certificado ainda" description="Quando sua academia emitir o certificado de uma graduação, ele aparece aqui." />
+      ) : (
+        <div className="space-y-2.5">
+          {items.map((item) => (
+            <Card key={item.id} className="p-4">
+              <div className="flex items-center gap-3.5">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-black/10" style={{ background: item.color }}>
+                  <FileBadge className="h-5 w-5 text-white mix-blend-difference" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-bold text-neutral-900">{item.label}</div>
+                  <div className="text-[12.5px] text-neutral-500">
+                    Emitido em {new Date(item.issuedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}
+                  </div>
                 </div>
               </div>
-            </div>
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setViewing(item)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white py-2.5 text-xs font-semibold text-neutral-700"
-              >
-                <Eye className="h-3.5 w-3.5" /> Visualizar
-              </button>
-              <button
-                type="button"
-                onClick={() => download(item)}
-                disabled={downloading === item.id}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-neutral-900 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
-              >
-                {downloading === item.id ? (
-                  <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Gerando…</>
-                ) : (
-                  <><Download className="h-3.5 w-3.5" /> Baixar PDF</>
-                )}
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <div className="mt-3.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewing(item)}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-neutral-100 text-[13px] font-semibold text-neutral-800 active:scale-[0.98]"
+                >
+                  <Eye className="h-4 w-4" /> Visualizar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => download(item)}
+                  disabled={downloading === item.id}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl text-[13px] font-bold text-white active:scale-[0.98] disabled:opacity-60"
+                  style={{ background: "var(--sa-button, var(--sa-primary, #dc2626))" }}
+                >
+                  {downloading === item.id ? (
+                    <><Loader2 className="h-4 w-4 animate-spin" /> Gerando…</>
+                  ) : (
+                    <><Download className="h-4 w-4" /> Baixar PDF</>
+                  )}
+                </button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
 
       <CertificateViewer
         item={viewing}
@@ -206,7 +209,7 @@ function CertificateViewer({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex flex-1 items-center justify-center rounded-lg border border-neutral-200 bg-white py-2.5 text-xs font-semibold text-neutral-700"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl bg-neutral-100 text-[13px] font-semibold text-neutral-800"
           >
             Fechar
           </button>
@@ -214,7 +217,7 @@ function CertificateViewer({
             type="button"
             onClick={() => item && onDownload(item)}
             disabled={downloading || !data || (!data.template && !data.pdf_url)}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-neutral-900 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-neutral-900 text-[13px] font-bold text-white disabled:opacity-60"
           >
             {downloading ? (
               <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Gerando…</>

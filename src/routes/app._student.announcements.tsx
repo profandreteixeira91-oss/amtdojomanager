@@ -6,6 +6,7 @@ import {
   Megaphone, Search, Pin, Star, Heart, MessageCircle, Check, ChevronLeft, Share2,
   Bell, AlertTriangle,
 } from "lucide-react";
+import { EmptyState, ListSkeleton, PageHeader } from "@/components/student/ui";
 import {
   listMyAnnouncements, getMyAnnouncement, confirmRead, toggleLike, addComment, deleteMyComment,
 } from "@/lib/student/announcements.functions";
@@ -60,20 +61,12 @@ function MyAnnouncements() {
   const unread = items.filter((i: any) => !i.is_read).length;
 
   return (
-    <div className="space-y-4">
-      <header className="flex items-start justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-bold" style={{ color: "var(--sa-title)" }}>
-            <Megaphone className="h-5 w-5" /> Quadro de Avisos
-          </h1>
-          <p className="text-xs text-neutral-500">
-            {unread > 0 ? `${unread} aviso${unread > 1 ? "s" : ""} não lido${unread > 1 ? "s" : ""}` : "Você está em dia"}
-          </p>
-        </div>
-        {unread > 0 && (
-          <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">{unread}</span>
-        )}
-      </header>
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <PageHeader
+        title="Avisos"
+        icon={Megaphone}
+        subtitle={unread > 0 ? `${unread} aviso${unread > 1 ? "s" : ""} não lido${unread > 1 ? "s" : ""}` : "Você está em dia."}
+      />
 
       {featured.length > 0 && (
         <div className="-mx-4 overflow-x-auto px-4 pb-1">
@@ -82,7 +75,7 @@ function MyAnnouncements() {
               <button
                 key={f.id}
                 onClick={() => setDetailId(f.id)}
-                className="relative w-64 shrink-0 overflow-hidden rounded-2xl text-left ring-1 ring-black/5 shadow-sm"
+                className="relative w-64 shrink-0 overflow-hidden rounded-[22px] text-left shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]"
                 style={{ background: "var(--sa-card, #fff)" }}
               >
                 {f.cover_image ? (
@@ -114,7 +107,7 @@ function MyAnnouncements() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Buscar avisos..."
-          className="w-full rounded-full border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm outline-none focus:border-neutral-400"
+          className="h-11 w-full rounded-2xl bg-white pl-9 pr-4 text-base shadow-sm outline-none ring-1 ring-black/[0.06] focus:ring-neutral-300"
         />
       </div>
 
@@ -124,8 +117,8 @@ function MyAnnouncements() {
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${
-                filter === f.key ? "bg-neutral-900 text-white ring-neutral-900" : "bg-white text-neutral-600 ring-neutral-200"
+              className={`h-9 rounded-full px-4 text-[12.5px] font-semibold ring-1 transition ${
+                filter === f.key ? "bg-neutral-900 text-white ring-neutral-900" : "bg-white text-neutral-600 ring-black/[0.06]"
               }`}
             >
               {f.label}
@@ -134,7 +127,7 @@ function MyAnnouncements() {
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value)}
-            className="rounded-full border border-neutral-200 bg-white px-3 text-xs text-neutral-700"
+            className="h-9 rounded-full bg-white px-3 text-[12.5px] font-semibold text-neutral-700 ring-1 ring-black/[0.06]"
           >
             <option value="all">Prioridade</option>
             <option value="urgent">Urgente</option>
@@ -146,22 +139,16 @@ function MyAnnouncements() {
       </div>
 
       {isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-neutral-100" />)}
-        </div>
+        <ListSkeleton rows={3} height={96} />
       ) : items.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-neutral-100">
-          <Megaphone className="mx-auto h-8 w-8 text-neutral-300" />
-          <p className="mt-2 text-sm font-medium text-neutral-600">Nenhum aviso por aqui</p>
-          <p className="mt-1 text-xs text-neutral-400">Quando sua academia publicar algo, você verá aqui.</p>
-        </div>
+        <EmptyState icon={Megaphone} title="Nenhum aviso por aqui" description="Quando sua academia publicar algo, você verá aqui." />
       ) : (
         <ul className="space-y-3">
           {items.map((a: any) => (
             <li key={a.id}>
               <button
                 onClick={() => setDetailId(a.id)}
-                className="flex w-full items-start gap-3 rounded-2xl p-3 text-left shadow-sm ring-1 ring-neutral-100 transition hover:ring-neutral-200"
+                className="flex w-full items-start gap-3 rounded-[22px] p-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05] transition active:scale-[0.99]"
                 style={{ background: "var(--sa-card, #fff)" }}
               >
                 {a.cover_image ? (

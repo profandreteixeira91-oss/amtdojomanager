@@ -13,6 +13,7 @@ import {
 } from "@/lib/student/payments.functions";
 import { getNativeBillingForInvoice } from "@/lib/dojo/native-billing.functions";
 import { buildPixBrCode, normalizePixKey } from "@/lib/pix/brcode";
+import { ListSkeleton, brl } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/invoice/$id")({
   head: () => ({ meta: [{ title: "Pagamento — Portal do Aluno" }] }),
@@ -123,27 +124,29 @@ function InvoicePage() {
   }, [pix, paid, id, sync, refetch, qc]);
 
   if (!invoice) {
-    return <p className="text-sm text-neutral-500">Carregando…</p>;
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-4">
+        <ListSkeleton rows={2} height={140} />
+      </div>
+    );
   }
+  const overdue = !paid && invoice.status !== "canceled" && invoice.due_date < new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Link
-          to="/app/finance"
-          className="grid h-9 w-9 place-items-center rounded-full text-neutral-600 hover:bg-neutral-100"
-          aria-label="Voltar"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-        <h1 className="text-xl font-bold">Pagamento</h1>
-      </div>
+    <div className="mx-auto w-full max-w-2xl space-y-4">
+      <Link to="/app/finance" className="inline-flex h-9 items-center gap-1.5 rounded-xl pr-3 text-[13px] font-semibold text-neutral-500">
+        <ArrowLeft className="h-4 w-4" /> Financeiro
+      </Link>
 
-      <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-        <div className="text-xs text-neutral-500">{invoice.description ?? "Mensalidade"}</div>
-        <div className="mt-1 text-2xl font-black">R$ {Number(invoice.amount).toFixed(2)}</div>
-        <div className="mt-1 text-xs text-neutral-500">
-          Vencimento: {brDate(invoice.due_date)}
+      <div
+        className="rounded-[22px] p-5 text-white shadow-[0_10px_30px_-18px_rgba(0,0,0,0.5)]"
+        style={{ background: paid ? "linear-gradient(135deg,#047857,#059669)" : overdue ? "linear-gradient(135deg,#991b1b,#dc2626)" : "linear-gradient(135deg,#111,#262626)" }}
+      >
+        <div className="text-[12.5px] font-medium text-white/70">{invoice.description ?? "Mensalidade"}</div>
+        <div className="mt-1 text-[34px] font-extrabold leading-none tracking-tight">{brl(invoice.amount)}</div>
+        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11.5px] font-semibold">
+          {paid ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
+          {paid ? "Paga" : overdue ? `Venceu em ${brDate(invoice.due_date)}` : `Vence em ${brDate(invoice.due_date)}`}
         </div>
       </div>
 
@@ -158,7 +161,7 @@ function InvoicePage() {
         <>
           {/* Cobrança nativa — PIX */}
           {hasNativePix && (
-            <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+            <div className="space-y-3 rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
               <div className="flex items-center gap-2">
                 <QrIcon className="h-5 w-5 text-emerald-600" />
                 <h2 className="text-sm font-bold">Pagar com PIX</h2>
@@ -167,7 +170,7 @@ function InvoicePage() {
                 <img
                   src={nativeQr}
                   alt="QR Code PIX"
-                  className="mx-auto h-56 w-56 rounded-lg ring-1 ring-neutral-200"
+                  className="mx-auto h-60 w-60 rounded-2xl ring-1 ring-neutral-200"
                 />
               )}
               <div className="space-y-2">
@@ -179,14 +182,14 @@ function InvoicePage() {
                     <input
                       readOnly
                       value={normalizePixKey(nb!.pix_key, nb!.pix_key_type)}
-                      className="flex-1 rounded-lg bg-neutral-50 px-3 py-2 text-xs ring-1 ring-neutral-200"
+                      className="flex-1 rounded-xl bg-neutral-50 px-3 py-2 text-[13px] ring-1 ring-neutral-200"
                     />
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(normalizePixKey(nb!.pix_key, nb!.pix_key_type));
                         toast.success("Chave copiada");
                       }}
-                      className="grid h-9 w-9 place-items-center rounded-lg bg-neutral-900 text-white"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-neutral-900 text-white active:scale-95"
                       aria-label="Copiar"
                     >
                       <Copy className="h-4 w-4" />
@@ -207,14 +210,14 @@ function InvoicePage() {
                       <input
                         readOnly
                         value={nativeCopyPaste}
-                        className="flex-1 truncate rounded-lg bg-neutral-50 px-3 py-2 text-xs ring-1 ring-neutral-200"
+                        className="flex-1 truncate rounded-xl bg-neutral-50 px-3 py-2 text-[13px] ring-1 ring-neutral-200"
                       />
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(nativeCopyPaste);
                           toast.success("Código copiado");
                         }}
-                        className="grid h-9 w-9 place-items-center rounded-lg bg-neutral-900 text-white"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-neutral-900 text-white active:scale-95"
                         aria-label="Copiar código"
                       >
                         <Copy className="h-4 w-4" />
@@ -236,8 +239,8 @@ function InvoicePage() {
               href={nb!.payment_link_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold text-white"
-              style={{ background: "var(--sa-primary, #dc2626)" }}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-bold text-white"
+              style={{ background: "var(--sa-button, var(--sa-primary, #dc2626))" }}
             >
               <LinkIcon className="h-4 w-4" />
               {nb!.payment_link_label || "Pagar agora"}
@@ -246,7 +249,7 @@ function InvoicePage() {
 
           {/* Instruções extras */}
           {nb?.instructions && (
-            <div className="rounded-2xl bg-white p-4 text-xs text-neutral-700 shadow-sm ring-1 ring-neutral-100">
+            <div className="rounded-[22px] bg-white p-4 text-[13px] text-neutral-700 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
                 Instruções do dojo
               </div>
@@ -259,8 +262,8 @@ function InvoicePage() {
             <button
               onClick={generateAmtPay}
               disabled={loading}
-              className="w-full rounded-xl py-3 text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: "var(--sa-primary, #dc2626)" }}
+              className="h-12 w-full rounded-2xl text-[14px] font-bold text-white disabled:opacity-60"
+              style={{ background: "var(--sa-button, var(--sa-primary, #dc2626))" }}
             >
               {loading ? "Gerando Pix…" : "Gerar Pix via AMT Pay"}
             </button>
@@ -275,12 +278,12 @@ function InvoicePage() {
           )}
 
           {hasAmtPay && pix && (
-            <div className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
+            <div className="space-y-3 rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_10px_30px_-18px_rgba(0,0,0,0.18)] ring-1 ring-black/[0.05]">
               {pix.qr_code_base64 && (
                 <img
                   src={pix.qr_code_base64}
                   alt="QR Code Pix"
-                  className="mx-auto h-56 w-56 rounded-lg ring-1 ring-neutral-200"
+                  className="mx-auto h-60 w-60 rounded-2xl ring-1 ring-neutral-200"
                 />
               )}
               {pix.copy_paste && (
@@ -292,14 +295,14 @@ function InvoicePage() {
                     <input
                       readOnly
                       value={pix.copy_paste}
-                      className="flex-1 rounded-lg bg-neutral-50 px-3 py-2 text-xs ring-1 ring-neutral-200"
+                      className="flex-1 rounded-xl bg-neutral-50 px-3 py-2 text-[13px] ring-1 ring-neutral-200"
                     />
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(pix.copy_paste ?? "");
                         toast.success("Código copiado");
                       }}
-                      className="grid h-9 w-9 place-items-center rounded-lg bg-neutral-900 text-white"
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-neutral-900 text-white active:scale-95"
                       aria-label="Copiar"
                     >
                       <Copy className="h-4 w-4" />
@@ -324,7 +327,7 @@ function InvoicePage() {
                     toast.info("Ainda não recebemos. Estamos verificando automaticamente.");
                   }
                 }}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 py-2.5 text-xs font-semibold"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-neutral-100 text-[13px] font-semibold text-neutral-800"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Já paguei — verificar

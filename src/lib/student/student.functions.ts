@@ -866,6 +866,7 @@ export const listMyContracts = createServerFn({ method: "GET" })
       .select(
         "id, title, contract_number, status, plan_name, monthly_value, start_date, end_date, expires_at, signed_at, sent_at, created_at, pdf_url",
       )
+      .neq("status", "draft")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
