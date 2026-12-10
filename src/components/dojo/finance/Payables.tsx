@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { saveDojoExpense, deleteDojoExpense } from "@/lib/dojo/dojo.functions";
+import { saveDojoExpense, deleteDojoExpense, payDojoExpense } from "@/lib/dojo/dojo.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Search, Plus, CheckCircle2, Trash2, Eye, Building2 } from "lucide-react";
 import { brl, brDate, daysBetween, isoDate, useExpenses, useFinanceSettings, type ExpenseRow } from "./shared";
@@ -18,12 +19,20 @@ import { EntryDrawer } from "./EntryDrawer";
 import { inFinanceMonth, useFinanceMonth } from "./month";
 import { entryMonth, monthLongLabel, shiftMonth } from "@/lib/dojo/finance-dates";
 import { CurrencyInput, currencyText } from "@/components/ui/currency-input";
+import {
+  EXPENSE_PAYMENT_METHODS,
+  EXPENSE_PAYMENT_METHOD_LABELS,
+  EXPENSE_REFERENCE_HINT,
+  expensePaymentMethodLabel,
+  type ExpensePaymentMethod,
+} from "@/lib/dojo/expense-payment";
 
 export function FinancePayables() {
   const { settings } = useFinanceSettings();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [selected, setSelected] = useState<ExpenseRow | null>(null);
+  const [paying, setPaying] = useState<ExpenseRow | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     description: "",
@@ -93,24 +102,6 @@ export function FinancePayables() {
     }
   };
 
-  const handlePay = async (r: ExpenseRow) => {
-    try {
-      await saveFn({
-        data: {
-          id: r.id,
-          description: r.description,
-          amount: Number(r.amount),
-          due_date: r.due_date,
-          status: "paid",
-          paid_at: new Date().toISOString(),
-        },
-      });
-      toast.success("Conta paga");
-      refresh();
-    } catch (e: any) {
-      toast.error(e.message);
-    }
-  };
   const handleDelete = async (id: string) => {
     if (!confirm("Excluir esta conta a pagar?")) return;
     try {
@@ -294,7 +285,12 @@ export function FinancePayables() {
                         <div className="font-medium text-sm truncate">{r.description}</div>
                       </button>
                       <div className="text-xs text-muted-foreground truncate min-w-0">{r.category ?? "—"}</div>
-                      <div className="text-sm font-semibold whitespace-nowrap">{brl(r.amount)}</div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold whitespace-nowrap">{brl(r.amount)}</div>
+                        {r.status === "paid" && r.original_amount != null && Number(r.original_amount) !== Number(r.amount) && (
+                          <div className="text-[10px] text-muted-foreground whitespace-nowrap">previsto {brl(r.original_amount)}</div>
+                        )}
+                      </div>
                       <div className="text-xs min-w-0">
                         <div className="truncate">{brDate(r.due_date)}</div>
                         {overdueDays > 0 && <div className="text-red-600 truncate">{overdueDays}d atraso</div>}
@@ -312,13 +308,18 @@ export function FinancePayables() {
                         >
                           {r.status === "paid" ? "Pago" : overdueDays > 0 ? "Atrasado" : "Pendente"}
                         </Badge>
+                        {r.status === "paid" && r.payment_method && (
+                          <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                            {expensePaymentMethodLabel(r.payment_method)}
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center justify-end gap-1 flex-nowrap">
                         <Button size="icon" variant="ghost" title="Detalhes" onClick={() => setSelected(r)} className="shrink-0 h-8 w-8">
                           <Eye className="h-4 w-4" />
                         </Button>
                         {r.status !== "paid" && (
-                          <Button size="sm" variant="outline" className="h-8 text-xs shrink-0" onClick={() => handlePay(r)}>
+                          <Button size="sm" variant="outline" className="h-8 text-xs shrink-0" onClick={() => setPaying(r)}>
                             <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Pagar
                           </Button>
                         )}
@@ -336,7 +337,178 @@ export function FinancePayables() {
       )}
 
       <EntryDrawer open={!!selected} onOpenChange={(v) => !v && setSelected(null)} entry={selected} kind="expense" />
+      <PayExpenseDialog expense={paying} onClose={() => setPaying(null)} onPaid={refresh} />
     </div>
+  );
+}
+
+/**
+ * Baixa de uma conta a pagar: forma de pagamento, data, juros/multa, desconto e os
+ * dados para conferir depois (conta de onde saiu, comprovante, observações).
+ */
+function PayExpenseDialog({
+  expense,
+  onClose,
+  onPaid,
+}: {
+  expense: ExpenseRow | null;
+  onClose: () => void;
+  onPaid: () => void;
+}) {
+  const payFn = useServerFn(payDojoExpense);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    paid_on: todayISO(),
+    method: "" as ExpensePaymentMethod | "",
+    interest: null as number | null,
+    discount: null as number | null,
+    account: "",
+    reference: "",
+    notes: "",
+  });
+  const [lastId, setLastId] = useState<string | null>(null);
+  if (expense && expense.id !== lastId) {
+    setLastId(expense.id);
+    setForm({ paid_on: todayISO(), method: "", interest: null, discount: null, account: "", reference: "", notes: "" });
+  }
+
+  const base = Number(expense?.original_amount ?? expense?.amount ?? 0);
+  const interest = form.interest ?? 0;
+  const discount = form.discount ?? 0;
+  const paid = Math.round((base + interest - discount) * 100) / 100;
+  const late = expense ? Math.max(0, daysBetween(expense.due_date, form.paid_on || todayISO())) : 0;
+
+  const submit = async () => {
+    if (!expense) return;
+    if (!form.method) return toast.error("Escolha a forma de pagamento");
+    if (!form.paid_on) return toast.error("Informe a data do pagamento");
+    if (form.paid_on > todayISO()) return toast.error("A data do pagamento não pode ser futura");
+    if (paid < 0) return toast.error("O desconto não pode ser maior que o valor da conta");
+    setSaving(true);
+    try {
+      await payFn({
+        data: {
+          id: expense.id,
+          paid_on: form.paid_on,
+          payment_method: form.method,
+          interest_amount: interest,
+          discount_amount: discount,
+          payment_account: form.account || null,
+          payment_reference: form.reference || null,
+          payment_notes: form.notes || null,
+        },
+      });
+      toast.success(`Pagamento de ${brl(paid)} registrado`);
+      onPaid();
+      onClose();
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={!!expense} onOpenChange={(v) => !v && !saving && onClose()}>
+      <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Registrar pagamento</DialogTitle>
+        </DialogHeader>
+        {expense && (
+          <div className="grid gap-3 py-1">
+            <div className="rounded-lg border border-[color:var(--dojo-border)] bg-[color:var(--dojo-surface-2)] px-3 py-2">
+              <div className="truncate text-sm font-medium">{expense.description}</div>
+              <div className="text-xs text-muted-foreground">
+                {expense.category ? `${expense.category} · ` : ""}vence {brDate(expense.due_date)} · {brl(base)}
+                {late > 0 && <span className="text-red-600"> · pago com {late}d de atraso</span>}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label>Data do pagamento</Label>
+                <Input
+                  type="date"
+                  max={todayISO()}
+                  value={form.paid_on}
+                  onChange={(e) => setForm({ ...form, paid_on: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Forma de pagamento</Label>
+                <Select value={form.method} onValueChange={(v: ExpensePaymentMethod) => setForm({ ...form, method: v })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXPENSE_PAYMENT_METHODS.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {EXPENSE_PAYMENT_METHOD_LABELS[m]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid gap-1.5">
+                <Label>Valor previsto</Label>
+                <Input value={brl(base)} readOnly disabled className="tabular-nums" />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Juros / multa</Label>
+                <CurrencyInput value={form.interest} onValueChange={(v) => setForm({ ...form, interest: v })} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Desconto</Label>
+                <CurrencyInput value={form.discount} onValueChange={(v) => setForm({ ...form, discount: v })} />
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
+              <span className="text-xs font-medium uppercase tracking-widest">Valor pago</span>
+              <span className={`font-display text-lg font-bold tabular-nums ${paid < 0 ? "text-red-600" : ""}`}>{brl(paid)}</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label>Conta / origem do dinheiro</Label>
+                <Input
+                  placeholder="Ex.: Conta Itaú, Caixa da academia"
+                  maxLength={120}
+                  value={form.account}
+                  onChange={(e) => setForm({ ...form, account: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Nº do documento / comprovante</Label>
+                <Input
+                  placeholder={form.method ? EXPENSE_REFERENCE_HINT[form.method] : "Código de barras, ID do PIX, nº da nota"}
+                  maxLength={200}
+                  value={form.reference}
+                  onChange={(e) => setForm({ ...form, reference: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label>Observações</Label>
+              <Textarea
+                rows={2}
+                maxLength={1000}
+                placeholder="Opcional: quem pagou, nº da nota fiscal, parcelamento…"
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              />
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button onClick={submit} disabled={saving}>
+            <CheckCircle2 className="h-4 w-4 mr-1" /> {saving ? "Registrando…" : "Confirmar pagamento"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -1342,9 +1342,30 @@ Pagamentos pelo AMT Pay dão baixa sozinhos.`,
       "registrar gasto",
       "pagar fornecedor",
     ],
-    resposta: `Em [Financeiro](/dojo/app/finance) › “Contas a pagar”, clique em “Nova despesa”. ${FIN_PIN} Lançar as despesas deixa o fluxo de caixa e os relatórios reais. Use “Categorias e centros” para organizar.`,
+    resposta: `Em [Financeiro](/dojo/app/finance) › “Contas a pagar”, clique em “Nova conta a pagar”. ${FIN_PIN} Lançar as despesas deixa o fluxo de caixa e os relatórios reais. Use “Categorias e centros” para organizar.`,
     tela: "/dojo/app/finance",
-    relacionadas: ["fluxo-caixa", "folha"],
+    relacionadas: ["pagar-despesa", "fluxo-caixa", "folha"],
+  },
+  {
+    id: "pagar-despesa",
+    tema: "Financeiro",
+    perguntas: [
+      "Como dou baixa em uma conta a pagar?",
+      "marcar despesa como paga",
+      "registrar pagamento de conta",
+      "forma de pagamento da despesa",
+      "paguei com juros ou multa",
+      "desconto no pagamento da conta",
+      "onde vejo o comprovante da conta paga",
+    ],
+    resposta: `Em [Financeiro](/dojo/app/finance) › “Contas a pagar”, clique em “Pagar” na linha da conta. Na janela, informe:
+- **Data do pagamento** (não pode ser futura) e **Forma de pagamento** (PIX, boleto, transferência, cartão de débito ou crédito, dinheiro, débito automático, cheque ou outra);
+- **Juros / multa** e **Desconto**, se houver: o **Valor pago** é calculado na hora (previsto + juros − desconto) e é ele que entra no fluxo de caixa e nos relatórios;
+- se quiser, **Conta / origem do dinheiro**, **Nº do documento / comprovante** (linha digitável, ID do PIX, nº do cheque…) e **Observações**.
+
+Clique em “Confirmar pagamento”. Depois, o ícone de olho da conta mostra a forma, a conta, o comprovante e a composição do valor (previsto, juros, desconto e pago). Conta da folha de pagamento paga aqui também fica paga em Equipe › Folha de Pagamento.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["despesa", "fluxo-caixa"],
   },
   {
     id: "fluxo-caixa",

@@ -5523,6 +5523,13 @@ export type Database = {
       }
       dojo_expenses: {
         Row: {
+          discount_amount: number | null
+          interest_amount: number | null
+          original_amount: number | null
+          payment_account: string | null
+          payment_method: string | null
+          payment_notes: string | null
+          payment_reference: string | null
           amount: number
           category: string | null
           created_at: string
@@ -5538,6 +5545,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          discount_amount?: number | null
+          interest_amount?: number | null
+          original_amount?: number | null
+          payment_account?: string | null
+          payment_method?: string | null
+          payment_notes?: string | null
+          payment_reference?: string | null
           amount: number
           category?: string | null
           created_at?: string
@@ -5552,6 +5566,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          discount_amount?: number | null
+          interest_amount?: number | null
+          original_amount?: number | null
+          payment_account?: string | null
+          payment_method?: string | null
+          payment_notes?: string | null
+          payment_reference?: string | null
           amount?: number
           category?: string | null
           created_at?: string

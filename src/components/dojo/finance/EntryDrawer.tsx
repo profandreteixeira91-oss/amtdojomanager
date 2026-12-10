@@ -2,8 +2,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { brl, brDate, daysBetween, isoDate, type InvoiceRow, type ExpenseRow } from "./shared";
-import { Calendar, CreditCard, FileText, Clock, Tag, User, Paperclip, History } from "lucide-react";
+import { Calendar, CreditCard, FileText, Clock, Tag, User, Paperclip, History, Landmark, Hash, Receipt } from "lucide-react";
 import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
+import { expensePaymentMethodLabel } from "@/lib/dojo/expense-payment";
 
 export type EntryKind = "invoice" | "expense";
 
@@ -72,8 +73,30 @@ export function EntryDrawer({
             {entry.paid_at && <Row icon={Clock} label="Recebido/Pago em" value={new Date(entry.paid_at).toLocaleString("pt-BR")} />}
             {isInvoice && inv.method && <Row icon={CreditCard} label="Forma" value={invoiceMethodLabel(inv.method)} />}
             {!isInvoice && exp.category && <Row icon={Tag} label="Categoria" value={exp.category} />}
+            {!isInvoice && status === "paid" && exp.payment_method && (
+              <Row icon={CreditCard} label="Forma" value={expensePaymentMethodLabel(exp.payment_method) ?? "—"} />
+            )}
+            {!isInvoice && status === "paid" && exp.payment_account && (
+              <Row icon={Landmark} label="Conta / origem" value={exp.payment_account} />
+            )}
+            {!isInvoice && status === "paid" && exp.payment_reference && (
+              <Row icon={Hash} label="Comprovante" value={exp.payment_reference} />
+            )}
             {isInvoice && inv.student?.full_name && <Row icon={User} label="Aluno" value={inv.student.full_name} />}
           </div>
+
+          {!isInvoice && status === "paid" && exp.original_amount != null && (
+            <div className="rounded-lg border border-[color:var(--dojo-border)] p-3 text-xs space-y-1">
+              <div className="flex items-center gap-2 mb-1 text-muted-foreground">
+                <Receipt className="h-3.5 w-3.5" />
+                <span className="uppercase tracking-widest font-semibold">Composição do pagamento</span>
+              </div>
+              <Line label="Valor previsto" value={brl(exp.original_amount)} />
+              {Number(exp.interest_amount ?? 0) > 0 && <Line label="Juros / multa" value={`+ ${brl(exp.interest_amount ?? 0)}`} />}
+              {Number(exp.discount_amount ?? 0) > 0 && <Line label="Desconto" value={`− ${brl(exp.discount_amount ?? 0)}`} />}
+              <Line label="Valor pago" value={brl(entry.amount)} strong />
+            </div>
+          )}
 
           <Separator />
 
@@ -88,8 +111,8 @@ export function EntryDrawer({
           </Section>
 
           <Section title="Observações" icon={FileText}>
-            <p className="text-xs text-muted-foreground italic">
-              {isInvoice ? inv.description ?? "—" : exp.description ?? "—"}
+            <p className="text-xs text-muted-foreground italic whitespace-pre-wrap break-words">
+              {isInvoice ? inv.description ?? "—" : exp.payment_notes || exp.description || "—"}
             </p>
           </Section>
         </div>
@@ -98,12 +121,21 @@ export function EntryDrawer({
   );
 }
 
+function Line({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between gap-2 ${strong ? "border-t border-[color:var(--dojo-border)] pt-1 font-semibold" : ""}`}>
+      <span className={strong ? "" : "text-muted-foreground"}>{label}</span>
+      <span className="tabular-nums">{value}</span>
+    </div>
+  );
+}
+
 function Row({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
   return (
     <div className="flex items-center gap-2">
       <Icon className="h-3.5 w-3.5 text-muted-foreground" />
       <span className="text-xs text-muted-foreground w-32">{label}</span>
-      <span className="text-xs font-medium">{value}</span>
+      <span className="min-w-0 break-words text-xs font-medium">{value}</span>
     </div>
   );
 }

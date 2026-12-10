@@ -177,6 +177,14 @@ export type ExpenseRow = {
   paid_at?: string | null;
   description: string;
   category?: string | null;
+  /** Dados do pagamento (Contas a pagar › Pagar). `amount` é o valor pago; o previsto fica em `original_amount`. */
+  payment_method?: string | null;
+  original_amount?: number | null;
+  interest_amount?: number | null;
+  discount_amount?: number | null;
+  payment_account?: string | null;
+  payment_reference?: string | null;
+  payment_notes?: string | null;
 };
 
 export function useFinanceKpis() {

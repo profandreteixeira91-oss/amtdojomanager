@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { addMonthsISO, calendarISO, monthEndISO, monthStartISO, todayISO, utcCalendarISO } from "@/lib/dates";
+import { EXPENSE_PAYMENT_METHODS } from "@/lib/dojo/expense-payment";
 import { normalizeCurrentBelts } from "@/lib/dojo/current-belts";
 import { resolveDojoOwnerId } from "@/lib/dojo/owner-scope";
 import { normalizeModality } from "@/lib/dojo/modalities";
@@ -1724,6 +1725,71 @@ export const saveDojoExpense = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("dojo_expenses").insert(rows);
     if (error) throw new Error(error.message);
     return { created: rows.length };
+  });
+
+/**
+ * Baixa de uma conta a pagar com os dados do pagamento. `amount` passa a ser o valor
+ * efetivamente pago (previsto + juros/multa − desconto), para que todos os totais de
+ * "pago" continuem certos; o valor previsto fica em `original_amount`.
+ */
+export const payDojoExpense = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((i: unknown) => z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido"),
+    paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida"),
+    payment_method: z.enum(EXPENSE_PAYMENT_METHODS),
+    interest_amount: z.number().min(0).max(10_000_000).default(0),
+    discount_amount: z.number().min(0).max(10_000_000).default(0),
+    payment_account: z.string().trim().max(120).optional().nullable(),
+    payment_reference: z.string().trim().max(200).optional().nullable(),
+    payment_notes: z.string().trim().max(1000).optional().nullable(),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { data: cur, error: curErr } = await context.supabase
+      .from("dojo_expenses")
+      .select("id, amount, original_amount, status, team_payment_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (curErr) throw new Error(curErr.message);
+    if (!cur) throw new Error("Conta não encontrada.");
+    if (cur.status === "paid") throw new Error("Esta conta já está paga.");
+    if (data.paid_on > todayISO()) throw new Error("A data do pagamento não pode ser futura.");
+
+    const round = (v: number) => Math.round(v * 100) / 100;
+    const base = round(Number(cur.original_amount ?? cur.amount ?? 0));
+    const interest = round(data.interest_amount);
+    const discount = round(data.discount_amount);
+    if (discount > base + interest) throw new Error("O desconto não pode ser maior que o valor da conta.");
+    const paid = round(base + interest - discount);
+    const paidAt = `${data.paid_on}T12:00:00-03:00`;
+    const clean = (v?: string | null) => (v && v.trim() ? v.trim() : null);
+
+    const { error } = await context.supabase
+      .from("dojo_expenses")
+      .update({
+        status: "paid",
+        paid_at: paidAt,
+        amount: paid,
+        original_amount: base,
+        interest_amount: interest,
+        discount_amount: discount,
+        payment_method: data.payment_method,
+        payment_account: clean(data.payment_account),
+        payment_reference: clean(data.payment_reference),
+        payment_notes: clean(data.payment_notes),
+      })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    // Pagou pelo financeiro um lançamento da folha: a folha também fica paga.
+    if (cur.team_payment_id) {
+      await context.supabase
+        .from("dojo_team_payments")
+        .update({ status: "paid", paid_at: paidAt } as never)
+        .eq("id", cur.team_payment_id)
+        .neq("status", "paid");
+    }
+    return { id: data.id, amount: paid };
   });
 
 export const deleteDojoExpense = createServerFn({ method: "POST" })
