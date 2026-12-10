@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { qrToDataURL } from "@/lib/qrcode-lazy";
 import { QrCode, Hash, Award, Calendar, IdCard, MapPin } from "lucide-react";
-import { getMyDigitalCard } from "@/lib/student/student.functions";
+import { getMyCheckinOptions, getMyDigitalCard } from "@/lib/student/student.functions";
 import { getStudentAppConfig } from "@/lib/student-app/config.functions";
 import { DEFAULT_CONFIG } from "@/lib/student-app/schema";
 
@@ -22,12 +22,17 @@ function fmtDate(d?: string | null) {
 function DigitalCardPage() {
   const cardFn = useServerFn(getMyDigitalCard);
   const cfgFn = useServerFn(getStudentAppConfig);
+  const optsFn = useServerFn(getMyCheckinOptions);
 
   const { data, isLoading } = useQuery({ queryKey: ["student", "digital-card"], queryFn: () => cardFn({}) });
   const { data: cfgData } = useQuery({ queryKey: ["student", "app-config"], queryFn: () => cfgFn({}), staleTime: 30_000 });
+  // QR e PIN só aparecem se a academia usa esse check-in no kiosk (Check-in › Configurações).
+  const { data: opts } = useQuery({ queryKey: ["student", "checkin-options"], queryFn: () => optsFn() });
 
   const config = cfgData?.config ?? DEFAULT_CONFIG;
   const dc = config.digital_card;
+  const showQr = dc.show_qr && !!opts?.allowQr;
+  const showPin = dc.show_pin && !!opts?.allowPin;
 
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const flipRef = useRef<HTMLDivElement>(null);
@@ -131,11 +136,11 @@ function DigitalCardPage() {
               {dc.show_enrollment_date && (
                 <Meta label="Desde" value={fmtDate(data.enrollment_date)} icon={<Calendar className="h-3 w-3" />} />
               )}
-              {dc.show_pin && s.checkin_pin && (
+              {showPin && s.checkin_pin && (
                 <Meta label="PIN" value={s.checkin_pin} icon={<Award className="h-3 w-3" />} mono />
               )}
             </div>
-            {dc.show_qr && qrUrl && (
+            {showQr && qrUrl && (
               <div className="rounded-md bg-white p-1.5">
                 <img src={qrUrl} alt="QR Code" className="h-20 w-20" />
               </div>
@@ -148,12 +153,12 @@ function DigitalCardPage() {
           className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center transition-opacity duration-300 ${flipped ? "opacity-100" : "opacity-0"}`}
         >
           <div className="text-xs font-semibold uppercase tracking-widest opacity-80">{academyName}</div>
-          {dc.show_qr && qrUrl && (
+          {showQr && qrUrl && (
             <div className="rounded-lg bg-white p-3">
               <img src={qrUrl} alt="QR Code" className="h-40 w-40" />
             </div>
           )}
-          {dc.show_pin && s.checkin_pin && (
+          {showPin && s.checkin_pin && (
             <div>
               <div className="text-[10px] uppercase tracking-wider opacity-70">PIN de check-in</div>
               <div className="font-mono text-3xl font-bold tracking-widest">{s.checkin_pin}</div>
@@ -170,8 +175,9 @@ function DigitalCardPage() {
           <QrCode className="h-3.5 w-3.5" /> Como usar
         </div>
         <ul className="space-y-1.5 text-sm text-neutral-700">
-          <li>• Apresente o QR Code na recepção ou no kiosk para registrar sua presença.</li>
-          <li>• Use o PIN de 6 dígitos se não puder mostrar o QR Code.</li>
+          {showQr && <li>• Apresente o QR Code no kiosk da academia para registrar sua presença.</li>}
+          {showPin && <li>• {showQr ? "Use o PIN se não puder mostrar o QR Code." : "Digite o PIN no kiosk da academia para registrar sua presença."}</li>}
+          {!showQr && !showPin && <li>• Apresente a carteirinha quando a academia pedir sua identificação.</li>}
           <li>• Sua carteirinha é pessoal e intransferível.</li>
         </ul>
       </div>

@@ -5,7 +5,7 @@ import { degreeSuffix, formatBeltName } from "@/lib/dojo/degree-label";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMyHome } from "@/lib/student/student.functions";
+import { getMyCheckinOptions, getMyHome } from "@/lib/student/student.functions";
 import { getStudentAppConfig, getActiveAppNews } from "@/lib/student-app/config.functions";
 import { listMyAnnouncements } from "@/lib/student/announcements.functions";
 import { getMyClassRanking } from "@/lib/student/ranking.functions";
@@ -58,6 +58,8 @@ function HomePage() {
   const configFn = useServerFn(getStudentAppConfig);
   const newsFn = useServerFn(getActiveAppNews);
   const annFn = useServerFn(listMyAnnouncements);
+  const checkinOptsFn = useServerFn(getMyCheckinOptions);
+  const { data: checkinOpts } = useQuery({ queryKey: ["student", "checkin-options"], queryFn: () => checkinOptsFn() });
   const { data: homeData, isLoading } = useQuery({ queryKey: ["student", "home"], queryFn: () => homeFn({}) });
   const { data: cfgData } = useQuery({ queryKey: ["student", "app-config"], queryFn: () => configFn({}), staleTime: 30_000 });
   const { data: news } = useQuery({ queryKey: ["student", "app-news"], queryFn: () => newsFn({}) });
@@ -80,8 +82,13 @@ function HomePage() {
   // "Próxima aula" logo depois das boas-vindas, mesmo em configurações salvas antes de o bloco existir.
   const hasNextBlock = config.home_blocks.some((b) => b.type === "next_class");
   const hasWelcome = blocks.some((b) => b.type === "welcome");
+  // Botão de check-in só quando a academia liberou alguma forma no app ou no kiosk.
+  const checkinEnabled =
+    config.features.checkin !== false &&
+    !!checkinOpts &&
+    (checkinOpts.allowGps || checkinOpts.allowFixedQr || !!checkinOpts.pin || !!checkinOpts.qrToken);
   const nextCard = (
-    <NextClassCard next={next} loading={agenda.isLoading} checkinEnabled={config.features.checkin !== false} />
+    <NextClassCard next={next} loading={agenda.isLoading} checkinEnabled={checkinEnabled} />
   );
 
   return (

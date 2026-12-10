@@ -279,40 +279,6 @@ export const saveCheckinSettings = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// ---------- Public method availability for logged-in student ----------
-export const getMyCheckinMethods = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data: me } = await context.supabase
-      .from("dojo_students")
-      .select("owner_id")
-      .limit(1)
-      .maybeSingle();
-    if (!me) {
-      return {
-        allowGps: true, allowPin: true, allowQr: true, allowFixedQr: true, allowPhoto: false,
-        welcomeMessage: null as string | null, geoRequired: false,
-      };
-    }
-    const { data: s } = await context.supabase
-      .from("dojo_checkin_settings")
-      .select(
-        "allow_gps_checkin, allow_pin_checkin, allow_qr_checkin, allow_fixed_qr_checkin, allow_photo_checkin, welcome_message, geo_required",
-      )
-      .eq("owner_id", me.owner_id)
-      .maybeSingle();
-    const d = (s ?? {}) as any;
-    return {
-      allowGps: d.allow_gps_checkin ?? true,
-      allowPin: d.allow_pin_checkin ?? true,
-      allowQr: d.allow_qr_checkin ?? true,
-      allowFixedQr: d.allow_fixed_qr_checkin ?? true,
-      allowPhoto: d.allow_photo_checkin ?? false,
-      welcomeMessage: d.welcome_message ?? null,
-      geoRequired: !!d.geo_required,
-    };
-  });
-
 // ---------- Simulate partner validation (until real API is contracted) ----------
 export const simulatePartnerCheckin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

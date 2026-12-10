@@ -788,7 +788,9 @@ Avisos aparecem quando falta intervalo de 1 h, quando há menos de 11 h entre jo
 1. Em [Check-in](/dojo/app/checkin), abra a aba “Configurações”.
 2. Ative as formas que quer: GPS pelo app, QR fixo na parede, PIN ou QR pessoal no kiosk, ou foto.
 3. Em “Validação por localização (GPS)”, defina o raio em metros (padrão 50 m).
-4. Clique em “Salvar”, no fim da página.`,
+4. Clique em “Salvar”, no fim da página.
+
+O app do aluno mostra só as formas ativadas: “Estou na academia” (GPS) e “Escanear QR da academia” registram pelo celular; o QR pessoal e o PIN aparecem apenas para ele mostrar no kiosk. Com todas desligadas, o app avisa que a presença é registrada pela academia.`,
     tela: "/dojo/app/checkin",
     tutorial: "checkin-qr",
     relacionadas: ["qr-parede", "kiosk", "checkin-manual"],

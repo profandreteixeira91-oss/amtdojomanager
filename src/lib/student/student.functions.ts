@@ -438,11 +438,59 @@ export const getMyAgenda = createServerFn({ method: "GET" })
 
 // ============ Check-in ============
 
+/**
+ * Formas de check-in que a academia ligou (Check-in › Configurações), lidas pelo perfil ATIVO do aluno.
+ * Pelo próprio app o aluno só registra por GPS ou pelo QR fixo da parede; PIN e QR pessoal são códigos
+ * para mostrar no kiosk, e só voltam quando a academia usa esse método.
+ */
+export const getMyCheckinOptions = createServerFn({ method: "GET" })
+  .middleware([requireStudentAuth])
+  .handler(async ({ context }) => {
+    const me = await fetchActiveStudent<{ id: string; owner_id: string; checkin_pin: string | null; qr_token: string | null }>(
+      context.supabase,
+      "id, owner_id, checkin_pin, qr_token",
+    );
+    if (!me) return null;
+    const { data: s } = await context.supabase
+      .from("dojo_checkin_settings")
+      .select("allow_gps_checkin, allow_pin_checkin, allow_qr_checkin, allow_fixed_qr_checkin, geo_required")
+      .eq("owner_id", me.owner_id)
+      .maybeSingle();
+    // Mesmos padrões do painel do dono quando a academia nunca salvou as configurações.
+    const allowGps = s?.allow_gps_checkin ?? true;
+    const allowFixedQr = s?.allow_fixed_qr_checkin ?? true;
+    const allowPin = s?.allow_pin_checkin ?? true;
+    const allowQr = s?.allow_qr_checkin ?? true;
+
+    let pin = me.checkin_pin;
+    let qr = me.qr_token;
+    if ((allowPin && !pin) || (allowQr && !qr)) {
+      const { data: creds } = await context.supabase.rpc("ensure_my_student_credentials");
+      const row = Array.isArray(creds) ? creds[0] : creds;
+      if (row) {
+        pin = row.checkin_pin ?? pin;
+        qr = row.qr_token ?? qr;
+      }
+    }
+    return {
+      allowGps,
+      allowFixedQr,
+      allowPin,
+      allowQr,
+      geoRequired: !!s?.geo_required,
+      pin: allowPin ? pin : null,
+      qrToken: allowQr ? qr : null,
+    };
+  });
+
 export const selfCheckin = createServerFn({ method: "POST" })
   .middleware([requireStudentAuth])
   .validator((i: unknown) =>
     z.object({
-      method: z.enum(["app", "qr", "pin", "fixed_qr"]).default("app"),
+      // Pelo app, só GPS. PIN e QR pessoal passam pelo kiosk (attendance.functions) e o QR fixo
+      // pela checkinByUnitQr, que confere o token da parede: aceitar esses métodos aqui deixaria
+      // registrar presença de casa, sem kiosk nem QR.
+      method: z.literal("app").default("app"),
       lat: z.number().min(-90).max(90).optional().nullable(),
       lng: z.number().min(-180).max(180).optional().nullable(),
       accuracy: z.number().min(0).max(100000).optional().nullable(),
@@ -466,14 +514,7 @@ export const selfCheckin = createServerFn({ method: "POST" })
     const minInterval = s?.min_interval_minutes ?? 30;
 
     // Método habilitado?
-    const methodEnabled: Record<string, boolean> = {
-      app: s?.allow_gps_checkin ?? true,
-      qr: s?.allow_qr_checkin ?? true,
-      pin: s?.allow_pin_checkin ?? true,
-      fixed_qr: s?.allow_fixed_qr_checkin ?? true,
-      photo: s?.allow_photo_checkin ?? false,
-    };
-    if (!methodEnabled[data.method]) {
+    if (!(s?.allow_gps_checkin ?? true)) {
       throw new Error("Este método de check-in não está habilitado pela sua academia.");
     }
 
@@ -490,8 +531,8 @@ export const selfCheckin = createServerFn({ method: "POST" })
       if (msg) throw new Error(msg);
     }
 
-    // Validação por localização (apenas para check-in por app/GPS)
-    if (data.method === "app" && s?.geo_required) {
+    // Validação por localização
+    if (s?.geo_required) {
       if (s.geo_lat == null || s.geo_lng == null) {
         throw new Error("A academia ainda não configurou a localização de check-in. Peça ao instrutor para configurar.");
       }
@@ -576,7 +617,8 @@ export const getMyAttendance = createServerFn({ method: "GET" })
     if (!me) return [];
     const { data: rows } = await context.supabase
       .from("dojo_attendance")
-      .select("id, checked_in_at, method, status, notes")
+      // `notes` é anotação da academia sobre a presença: não vai para o app.
+      .select("id, checked_in_at, method, status, class:dojo_classes(name)")
       .eq("student_id", me.id)
       .order("checked_in_at", { ascending: false })
       .limit(data.limit ?? 60);
