@@ -7019,6 +7019,56 @@ export type Database = {
           },
         ]
       }
+      dojo_referral_codes: {
+        Row: {
+          code: string
+          created_at: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          owner_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
+      dojo_referrals: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          paid_at: string | null
+          referred_owner_id: string
+          referrer_owner_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          referred_owner_id: string
+          referrer_owner_id: string
+          status?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          referred_owner_id?: string
+          referrer_owner_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
       dojo_sale_items: {
         Row: {
           created_at: string
@@ -8592,6 +8642,51 @@ export type Database = {
             columns: ["unit_id"]
             isOneToOne: false
             referencedRelation: "dojo_units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dojo_subscription_credits: {
+        Row: {
+          created_at: string
+          id: string
+          months: number
+          owner_id: string
+          reason: string
+          referral_id: string | null
+          status: string
+          used_at: string | null
+          used_for_due_date: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          months?: number
+          owner_id: string
+          reason?: string
+          referral_id?: string | null
+          status?: string
+          used_at?: string | null
+          used_for_due_date?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          months?: number
+          owner_id?: string
+          reason?: string
+          referral_id?: string | null
+          status?: string
+          used_at?: string | null
+          used_for_due_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_subscription_credits_referral_id_fkey"
+            columns: ["referral_id"]
+            isOneToOne: true
+            referencedRelation: "dojo_referrals"
             referencedColumns: ["id"]
           },
         ]
@@ -15328,6 +15423,7 @@ export type Database = {
         Returns: number
       }
       dojo_plan_price: { Args: { p_plan: string }; Returns: number }
+      dojo_qualify_referral: { Args: { p_owner: string }; Returns: string }
       dojo_recompute_current_belt: {
         Args: { _student_id: string }
         Returns: undefined
@@ -15346,6 +15442,7 @@ export type Database = {
           status: string
         }[]
       }
+      dojo_use_subscription_credit: { Args: { p_sub: string }; Returns: Json }
       dojo_whatsapp_claim: {
         Args: { _limit_per_owner?: number }
         Returns: {
