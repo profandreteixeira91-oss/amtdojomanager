@@ -46,6 +46,8 @@ import {
   verifyDojoSignupCode,
 } from "@/lib/dojo/owner-signup.functions";
 import { readSignupOrigin } from "@/lib/dojo/funnel-origin";
+import { readReferralCode, rememberReferralFromUrl } from "@/lib/dojo/referral-client";
+import { getReferralInvite } from "@/lib/dojo/referral.functions";
 
 const searchSchema = z.object({
   redirect: z.string().optional(),
@@ -120,6 +122,17 @@ function DojoAuthPage() {
     return () => clearInterval(t);
   }, [codeStep]);
   const resendIn = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  // Indique e ganhe: quem chegou pelo link de outro dono testa por 30 dias (o banco aplica no cadastro).
+  const [invite, setInvite] = useState<{ academy: string | null; trialDays: number } | null>(null);
+  useEffect(() => {
+    rememberReferralFromUrl();
+    const referral = readReferralCode();
+    if (!referral) return;
+    getReferralInvite({ data: { code: referral } })
+      .then((info) => info && setInvite({ academy: info.academy, trialDays: info.trialDays }))
+      .catch(() => undefined);
+  }, []);
+  const trialDays = invite?.trialDays ?? 14;
   const [showStudentConflict, setShowStudentConflict] = useState(false);
   const [conflictDojoName, setConflictDojoName] = useState("");
   const [checking, setChecking] = useState(true);
@@ -200,6 +213,7 @@ function DojoAuthPage() {
                   name ||
                   undefined,
                 origin: readSignupOrigin(),
+                referralCode: readReferralCode(),
               },
             });
           } catch {
@@ -397,6 +411,7 @@ function DojoAuthPage() {
           password,
           planCode,
           origin: readSignupOrigin(),
+                referralCode: readReferralCode(),
         },
       });
     } catch (err) {
@@ -420,7 +435,7 @@ function DojoAuthPage() {
       return;
     }
     try {
-      await registerDojoOwner({ data: { name, origin: readSignupOrigin() } });
+      await registerDojoOwner({ data: { name, origin: readSignupOrigin(), referralCode: readReferralCode() } });
     } catch {
       // O registro também acontece no primeiro login válido.
     }
@@ -540,7 +555,7 @@ function DojoAuthPage() {
           >
             <div className="mb-6">
               <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#dc2626]">
-                {isSignup ? "Teste grátis por 14 dias" : "Painel da academia"}
+                {isSignup ? `Teste grátis por ${trialDays} dias` : "Painel da academia"}
               </div>
               <h1 className="mt-1.5 text-[28px] font-bold leading-tight tracking-tight">
                 {isSignup ? "Crie sua conta" : "Bem-vindo de volta"}
@@ -550,6 +565,12 @@ function DojoAuthPage() {
                   ? "Cadastre sua academia em menos de um minuto. Sem cartão de crédito."
                   : "Entre para gerenciar alunos, aulas e o financeiro do seu dojo."}
               </p>
+              {isSignup && invite && (
+                <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900">
+                  {invite.academy ? <>Indicação de <strong>{invite.academy}</strong>: </> : "Você veio por indicação: "}
+                  seu teste grátis é de <strong>{invite.trialDays} dias</strong>.
+                </p>
+              )}
             </div>
 
             <div className="rounded-2xl border border-black/[0.07] bg-white p-5 shadow-[0_24px_60px_-28px_rgba(17,17,17,0.25)] sm:p-7">
@@ -658,7 +679,7 @@ function DojoAuthPage() {
                         </button>
                       ))}
                     </div>
-                    <p className="text-[11px] text-[#111111]/50">14 dias grátis neste plano, sem cartão. Você pode trocar depois.</p>
+                    <p className="text-[11px] text-[#111111]/50">{trialDays} dias grátis neste plano, sem cartão. Você pode trocar depois.</p>
                   </div>
                 )}
 

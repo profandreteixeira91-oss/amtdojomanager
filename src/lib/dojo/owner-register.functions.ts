@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { signupOriginSchema } from "@/lib/dojo/funnel";
+import { referralCodeSchema } from "@/lib/dojo/referral";
 
 /**
  * Registra o usuário autenticado como DONO de dojo em `dojo_users`.
@@ -15,7 +16,9 @@ import { signupOriginSchema } from "@/lib/dojo/funnel";
 export const registerDojoOwner = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((data) =>
-    z.object({ name: z.string().trim().max(200).optional(), origin: signupOriginSchema }).parse(data ?? {}),
+    z
+      .object({ name: z.string().trim().max(200).optional(), origin: signupOriginSchema, referralCode: referralCodeSchema })
+      .parse(data ?? {}),
   )
   .handler(async ({ context, data }) => {
     const userId = context.userId;
@@ -73,6 +76,10 @@ export const registerDojoOwner = createServerFn({ method: "POST" })
         { onConflict: "owner_id", ignoreDuplicates: true },
       );
       if (originErr) console.error("[dojo-owner] origem do cadastro não gravada:", originErr.message);
+      if (data.referralCode) {
+        const { attachReferral } = await import("@/lib/dojo/referral.server");
+        await attachReferral(supabaseAdmin, userId, data.referralCode);
+      }
     }
 
     return { registered: true as const };

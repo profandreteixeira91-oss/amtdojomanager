@@ -111,7 +111,7 @@ export function TrialDropdownCard() {
           <Sparkles className="h-3.5 w-3.5 text-primary" />
         )}
         <span className={`text-[11px] font-bold uppercase tracking-wider ${urgent ? "text-destructive" : "text-primary"}`}>
-          Trial de 14 dias
+          Teste grátis
         </span>
       </div>
       <div className="text-sm font-semibold text-foreground">

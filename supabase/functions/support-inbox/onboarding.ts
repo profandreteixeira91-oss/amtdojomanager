@@ -170,12 +170,14 @@ export function onboardingMessage(step: number, variant: Variant, ctx: MessageCt
 
   if (step === 1 && (variant === "received" || variant === "received_hold")) {
     const hold = variant === "received_hold"
-      ? "\n\nSeu teste grátis fica guardado: os 14 dias começam a contar quando a implantação terminar."
+      ? "\n\nSeu teste grátis fica guardado: ele começa a contar quando a implantação terminar."
       : "";
     return `${intro}\n\nRecebemos o seu pedido de *implantação assistida*. A nossa equipe vai conferir os dados e cadastrar academia, planos, turmas, equipe e alunos. Se faltar alguma informação, falamos com você por aqui, e você recebe um aviso quando estiver tudo pronto.${hold}\n\nEnquanto isso, dá para conhecer o painel com o *Tutorial guiado*, que mostra na tela cada botão a clicar:\n${LINKS.tutorial}\n\nQualquer dúvida, é só responder esta mensagem.${OUT}`;
   }
   if (step === 1) {
-    return `${intro}\n\nO seu teste grátis de 14 dias já está valendo. Para começar, você tem dois caminhos:\n\n*1. A AMT cadastra tudo para você, de graça*\nNa *Implantação assistida* você informa os planos, as turmas, a equipe e a lista de alunos, e a nossa equipe coloca tudo no sistema. Se quiser, os 14 dias só começam a contar quando a implantação terminar.\n${LINKS.implantacao}\n\n*2. Você configura por conta própria*\nO *Tutorial guiado* mostra na tela cada botão a clicar.\n${LINKS.tutorial}\n\nQualquer dúvida, é só responder esta mensagem.${OUT}`;
+    // Quem veio pelo Indique e ganhe testa por 30 dias: a mensagem cita a data, não o número de dias.
+    const valendo = ctx.endDay ? ` já está valendo, até ${brDate(ctx.endDay)}` : " já está valendo";
+    return `${intro}\n\nO seu teste grátis${valendo}. Para começar, você tem dois caminhos:\n\n*1. A AMT cadastra tudo para você, de graça*\nNa *Implantação assistida* você informa os planos, as turmas, a equipe e a lista de alunos, e a nossa equipe coloca tudo no sistema. Se quiser, o teste só começa a contar quando a implantação terminar.\n${LINKS.implantacao}\n\n*2. Você configura por conta própria*\nO *Tutorial guiado* mostra na tela cada botão a clicar.\n${LINKS.tutorial}\n\nQualquer dúvida, é só responder esta mensagem.${OUT}`;
   }
 
   if (step === 2 && variant === "draft") {

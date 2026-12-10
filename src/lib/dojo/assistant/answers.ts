@@ -1310,6 +1310,29 @@ Vale para a página da cobrança, a fatura no app do aluno, a matrícula (mensal
     relacionadas: ["contas-a-receber"],
   },
   {
+    id: "indique-e-ganhe",
+    tema: "Assinatura",
+    perguntas: [
+      "Como funciona o indique e ganhe?",
+      "como ganho mês grátis",
+      "programa de indicação",
+      "indicar outra academia",
+      "onde está meu link de indicação",
+      "meu código de indicação",
+      "quando ganho o mês grátis da indicação",
+      "academia que indiquei tem quantos dias de teste",
+    ],
+    resposta: `Na barra lateral, logo abaixo de **Painel**, fica **Indique e ganhe**. Lá está o seu link (com o seu código), com os botões **Copiar link** e **Enviar no WhatsApp**.
+
+- Quem se cadastrar pelo seu link testa grátis por **30 dias** (em vez de 14), sem cartão.
+- Quando a academia indicada pagar a **primeira mensalidade**, você ganha **1 mês grátis**. Não tem limite: cada academia que pagar vale um mês.
+- No PIX, o mês grátis entra sozinho: na próxima mensalidade o PIX não é gerado e o vencimento passa para o mês seguinte. No cartão, a AMT aplica o mês grátis na cobrança.
+- A mesma tela mostra as academias que você indicou (em teste, pagou) e os seus meses grátis, disponíveis e já usados.
+
+Indicar a própria academia não vale.`,
+    relacionadas: ["novidades"],
+  },
+  {
     id: "contas-a-receber",
     tema: "Financeiro",
     perguntas: [

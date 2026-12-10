@@ -125,6 +125,7 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
           .limit(100);
 
         let pixRenewals = 0;
+        let creditsUsed = 0;
         if (subsToRenew?.length) {
           // Legacy renova no valor antigo; contas novas, no valor do plano (ou no valor avulso do vencimento, se houver).
           const { subscriptionAmount } = await import("@/lib/dojo/subscription.functions");
@@ -132,8 +133,14 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
           const { SAAS_PLANS, isSaasPlanCode } = await import("@/lib/dojo/saas-plans");
           type SaasPlanCode = keyof typeof SAAS_PLANS;
 
+          const { applySubscriptionCredit } = await import("@/lib/dojo/referral.server");
           for (const sub of subsToRenew) {
             try {
+              // Mês grátis do Indique e ganhe: o ciclo fica quitado e o PIX deste mês não é gerado.
+              if (await applySubscriptionCredit(supabaseAdmin, sub.id)) {
+                creditsUsed++;
+                continue;
+              }
               const { data: owner } = await supabaseAdmin.auth.admin.getUserById(sub.owner_id);
               const email = owner.user?.email;
               if (!email) continue;
@@ -178,11 +185,57 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
             .in("id", ids);
         }
 
+        // ============================================================
+        // 4) INDIQUE E GANHE — indicada que paga no cartão
+        // ============================================================
+        // O PIX qualifica no pagamento (applyApprovedSubscriptionPix). No cartão o Mercado Pago cobra sozinho e não
+        // avisa cada parcela: confere aqui se a indicada já teve uma mensalidade aprovada.
+        let referralsQualified = 0;
+        try {
+          const { data: pendentes } = await (supabaseAdmin as any)
+            .from("dojo_referrals")
+            .select("referred_owner_id")
+            .eq("status", "cadastrado")
+            .limit(200);
+          const ids = (pendentes ?? []).map((r: any) => r.referred_owner_id);
+          if (ids.length) {
+            const { data: cartoes } = await (supabaseAdmin as any)
+              .from("dojo_subscriptions")
+              .select("owner_id, mp_preapproval_id")
+              .in("owner_id", ids)
+              .eq("subscription_type", "card")
+              .eq("status", "active")
+              .not("mp_preapproval_id", "is", null);
+            const key = process.env.STORE_MERCADOPAGO_ACCESS_TOKEN || process.env.MERCADOPAGO_ACCESS_TOKEN;
+            if (cartoes?.length && key) {
+              const { qualifyReferral } = await import("@/lib/dojo/referral.server");
+              for (const c of cartoes) {
+                const r = await fetch(
+                  `https://api.mercadopago.com/authorized_payments/search?preapproval_id=${encodeURIComponent(c.mp_preapproval_id)}&limit=20`,
+                  { headers: { Authorization: `Bearer ${key}` } },
+                );
+                if (!r.ok) continue;
+                const body: any = await r.json().catch(() => null);
+                const pagou = (body?.results ?? []).some(
+                  (p: any) =>
+                    String(p.payment?.status ?? p.status ?? "").toLowerCase() === "approved" &&
+                    Number(p.transaction_amount ?? 0) > 0,
+                );
+                if (pagou && (await qualifyReferral(supabaseAdmin, c.owner_id))) referralsQualified++;
+              }
+            }
+          }
+        } catch (err) {
+          console.error("[indicação cartão]", (err as Error)?.message ?? err);
+        }
+
         return Response.json({ 
           ok: true, 
           today: todayISO, 
           gradsApplied, 
           pixRenewals, 
+          creditsUsed,
+          referralsQualified,
           suspended: overdueSubs?.length ?? 0 
         });
       },

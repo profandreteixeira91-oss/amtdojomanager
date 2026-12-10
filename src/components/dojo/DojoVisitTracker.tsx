@@ -4,6 +4,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { DOJO_HOSTS } from "@/lib/dojo-hosts";
 import { cleanPath, isFunnelPath, referrerHostOf, type SignupOrigin } from "@/lib/dojo/funnel";
 import { rememberSignupOrigin } from "@/lib/dojo/funnel-origin";
+import { rememberReferralFromUrl } from "@/lib/dojo/referral-client";
 
 // Conta as visitas das páginas públicas do Dojo Manager (relatório no Control Center da AMT Sistemas) e guarda no
 // navegador a primeira origem (UTM ou site de onde veio), que vai junto no cadastro do dono. Sem cookie e sem
@@ -80,6 +81,8 @@ export function DojoVisitTracker() {
 
   useEffect(() => {
     if (!DOJO_HOSTS.includes(window.location.hostname)) return;
+    // Link do Indique e ganhe (?indicacao=CODIGO): guardado mesmo com sessão aberta (o cadastro confere quem é).
+    rememberReferralFromUrl();
     const path = cleanPath(pathname);
     if (!isFunnelPath(path) || path === lastPath || hasLoggedSession()) return;
     lastPath = path;

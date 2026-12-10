@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { isPasswordStrong } from "@/components/auth/PasswordStrength";
 import { signupOriginSchema } from "@/lib/dojo/funnel";
+import { referralCodeSchema } from "@/lib/dojo/referral";
 
 /**
  * Cadastro de dono do Dojo Manager com código de confirmação por WhatsApp.
@@ -205,6 +206,7 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
         password: z.string().min(8).max(72),
         planCode: z.enum(["essencial", "profissional", "premium"]),
         origin: signupOriginSchema,
+        referralCode: referralCodeSchema,
       })
       .parse(i),
   )
@@ -252,6 +254,12 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
       },
     });
     if (error) throw new Error(error.message);
+
+    // Veio pelo link de outro dono: grava a indicação antes da assinatura (o banco dá 30 dias de teste).
+    if (data.referralCode) {
+      const { attachReferral } = await import("@/lib/dojo/referral.server");
+      await attachReferral(db, created.user.id, data.referralCode);
+    }
 
     // Teste grátis já no plano escolhido (gravado pelo servidor: o dono não
     // altera plano/valor — trigger no banco).

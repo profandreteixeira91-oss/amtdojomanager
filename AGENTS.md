@@ -71,6 +71,15 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - Contas a receber (Financeiro) é a única tela das faturas `dojo_invoices`: mensalidades, taxas, vendas e filiais, com
   filtro por tipo (`invoiceChargeKind` em `src/lib/dojo/invoice-kind.ts`) e visão Lista/Por aluno; o mês filtra pelo
   vencimento. Não recrie abas separadas de Mensalidades ou Cobranças (os links `secao=tuition`/`charges` só redirecionam).
+- Indique e ganhe (`/dojo/app/indicacao`, item abaixo de Painel): cada dono tem um código (`dojo_referral_codes`) e o
+  link `amtdojomanager.com.br/?indicacao=CODIGO`; o `DojoVisitTracker` guarda o código no navegador (`referral-client.ts`)
+  e todo caminho que cria dono manda `referralCode` (como `origin`), gravado por `attachReferral` antes da assinatura.
+  Regras no banco: a indicada testa 30 dias (trigger `dojo_referral_trial_bonus`, que troca só teste "de 14 dias a partir
+  de agora"); quem indicou ganha 1 mês grátis quando a indicada paga uma mensalidade de verdade (`dojo_qualify_referral`,
+  chamado em `applyApprovedSubscriptionPix` e, no cartão, pela rotina diária), sem limite; o crédito pula a cobrança PIX
+  do ciclo na rotina diária (`dojo_use_subscription_credit`). Crédito nunca qualifica indicação. No cartão a AMT aplica
+  e marca no Control Center (`platform-overview`, ação `credit_applied`). Textos do teste não citam "14 dias" fixo
+  quando podem ser 30 (use a data de fim).
 - Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
   `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
   anterior a ele e fica em Ajuda › Novidades.

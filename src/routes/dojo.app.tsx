@@ -36,6 +36,7 @@ import {
   Bell,
   MessageCircleQuestion,
   Sparkles,
+  Gift,
   ChevronDown,
   UserCircle,
   CalendarDays,
@@ -155,6 +156,7 @@ const nav: { label: string; items: NavItem[] }[] = [
     label: "Visão geral",
     items: [
       { to: "/dojo/app", label: "Painel", icon: LayoutDashboard, exact: true },
+      { to: "/dojo/app/indicacao", label: "Indique e ganhe", icon: Gift },
     ],
   },
   {
@@ -263,6 +265,7 @@ const routeTitles: Array<{ match: (p: string) => boolean; title: string; subtitl
   { match: (p) => p.startsWith("/dojo/app/contracts"), title: "Central de Contratos", subtitle: "Modelos, contratos emitidos e histórico jurídico" },
   
   { match: (p) => p.startsWith("/dojo/app/subscription"), title: "Assinatura AMT", subtitle: "Plano mensal do sistema" },
+  { match: (p) => p.startsWith("/dojo/app/indicacao"), title: "Indique e ganhe", subtitle: "Seu link e seus meses grátis" },
   { match: (p) => p.startsWith("/dojo/app/integrations"), title: "AMT Pay", subtitle: "Central financeira do dojo" },
   { match: (p) => p.startsWith("/dojo/app/student-app-qr"), title: "QR do App do Aluno", subtitle: "Imprima e distribua para os alunos" },
   { match: (p) => p.startsWith("/dojo/app/whatsapp"), title: "WhatsApp", subtitle: "Notificações dos alunos pelo WhatsApp da academia" },

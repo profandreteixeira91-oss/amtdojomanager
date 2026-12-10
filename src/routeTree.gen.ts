@@ -79,6 +79,7 @@ import { Route as DojoAppEvaluationsRouteImport } from './routes/dojo.app.evalua
 import { Route as DojoAppFinanceRouteImport } from './routes/dojo.app.finance'
 import { Route as DojoAppGraduationsRouteImport } from './routes/dojo.app.graduations'
 import { Route as DojoAppImplantacaoRouteImport } from './routes/dojo.app.implantacao'
+import { Route as DojoAppIndicacaoRouteImport } from './routes/dojo.app.indicacao'
 import { Route as DojoAppInstallRouteImport } from './routes/dojo.app.install'
 import { Route as DojoAppIntegrationsRouteImport } from './routes/dojo.app.integrations'
 import { Route as DojoAppLessonPlansRouteImport } from './routes/dojo.app.lesson-plans'
@@ -536,6 +537,11 @@ const DojoAppGraduationsRoute = DojoAppGraduationsRouteImport.update({
 const DojoAppImplantacaoRoute = DojoAppImplantacaoRouteImport.update({
   id: '/implantacao',
   path: '/implantacao',
+  getParentRoute: () => DojoAppRoute,
+} as any)
+const DojoAppIndicacaoRoute = DojoAppIndicacaoRouteImport.update({
+  id: '/indicacao',
+  path: '/indicacao',
   getParentRoute: () => DojoAppRoute,
 } as any)
 const DojoAppInstallRoute = DojoAppInstallRouteImport.update({
@@ -1168,6 +1174,7 @@ export interface FileRoutesByFullPath {
   '/dojo/app/finance': typeof DojoAppFinanceRoute
   '/dojo/app/graduations': typeof DojoAppGraduationsRoute
   '/dojo/app/implantacao': typeof DojoAppImplantacaoRoute
+  '/dojo/app/indicacao': typeof DojoAppIndicacaoRoute
   '/dojo/app/install': typeof DojoAppInstallRoute
   '/dojo/app/integrations': typeof DojoAppIntegrationsRoute
   '/dojo/app/lesson-plans': typeof DojoAppLessonPlansRouteWithChildren
@@ -1335,6 +1342,7 @@ export interface FileRoutesByTo {
   '/dojo/app/finance': typeof DojoAppFinanceRoute
   '/dojo/app/graduations': typeof DojoAppGraduationsRoute
   '/dojo/app/implantacao': typeof DojoAppImplantacaoRoute
+  '/dojo/app/indicacao': typeof DojoAppIndicacaoRoute
   '/dojo/app/install': typeof DojoAppInstallRoute
   '/dojo/app/integrations': typeof DojoAppIntegrationsRoute
   '/dojo/app/notifications': typeof DojoAppNotificationsRoute
@@ -1504,6 +1512,7 @@ export interface FileRoutesById {
   '/dojo/app/finance': typeof DojoAppFinanceRoute
   '/dojo/app/graduations': typeof DojoAppGraduationsRoute
   '/dojo/app/implantacao': typeof DojoAppImplantacaoRoute
+  '/dojo/app/indicacao': typeof DojoAppIndicacaoRoute
   '/dojo/app/install': typeof DojoAppInstallRoute
   '/dojo/app/integrations': typeof DojoAppIntegrationsRoute
   '/dojo/app/lesson-plans': typeof DojoAppLessonPlansRouteWithChildren
@@ -1680,6 +1689,7 @@ export interface FileRouteTypes {
     | '/dojo/app/finance'
     | '/dojo/app/graduations'
     | '/dojo/app/implantacao'
+    | '/dojo/app/indicacao'
     | '/dojo/app/install'
     | '/dojo/app/integrations'
     | '/dojo/app/lesson-plans'
@@ -1847,6 +1857,7 @@ export interface FileRouteTypes {
     | '/dojo/app/finance'
     | '/dojo/app/graduations'
     | '/dojo/app/implantacao'
+    | '/dojo/app/indicacao'
     | '/dojo/app/install'
     | '/dojo/app/integrations'
     | '/dojo/app/notifications'
@@ -2015,6 +2026,7 @@ export interface FileRouteTypes {
     | '/dojo/app/finance'
     | '/dojo/app/graduations'
     | '/dojo/app/implantacao'
+    | '/dojo/app/indicacao'
     | '/dojo/app/install'
     | '/dojo/app/integrations'
     | '/dojo/app/lesson-plans'
@@ -2649,6 +2661,13 @@ declare module '@tanstack/react-router' {
       path: '/implantacao'
       fullPath: '/dojo/app/implantacao'
       preLoaderRoute: typeof DojoAppImplantacaoRouteImport
+      parentRoute: typeof DojoAppRoute
+    }
+    '/dojo/app/indicacao': {
+      id: '/dojo/app/indicacao'
+      path: '/indicacao'
+      fullPath: '/dojo/app/indicacao'
+      preLoaderRoute: typeof DojoAppIndicacaoRouteImport
       parentRoute: typeof DojoAppRoute
     }
     '/dojo/app/install': {
@@ -3701,6 +3720,7 @@ interface DojoAppRouteChildren {
   DojoAppFinanceRoute: typeof DojoAppFinanceRoute
   DojoAppGraduationsRoute: typeof DojoAppGraduationsRoute
   DojoAppImplantacaoRoute: typeof DojoAppImplantacaoRoute
+  DojoAppIndicacaoRoute: typeof DojoAppIndicacaoRoute
   DojoAppInstallRoute: typeof DojoAppInstallRoute
   DojoAppIntegrationsRoute: typeof DojoAppIntegrationsRoute
   DojoAppLessonPlansRoute: typeof DojoAppLessonPlansRouteWithChildren
@@ -3747,6 +3767,7 @@ const DojoAppRouteChildren: DojoAppRouteChildren = {
   DojoAppFinanceRoute: DojoAppFinanceRoute,
   DojoAppGraduationsRoute: DojoAppGraduationsRoute,
   DojoAppImplantacaoRoute: DojoAppImplantacaoRoute,
+  DojoAppIndicacaoRoute: DojoAppIndicacaoRoute,
   DojoAppInstallRoute: DojoAppInstallRoute,
   DojoAppIntegrationsRoute: DojoAppIntegrationsRoute,
   DojoAppLessonPlansRoute: DojoAppLessonPlansRouteWithChildren,

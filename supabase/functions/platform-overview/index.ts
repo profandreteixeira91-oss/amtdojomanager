@@ -111,6 +111,20 @@ Deno.serve(async (req: Request) => {
     if (action === "delete_preview" || action === "delete_account") {
       return withCors(req, await deleteAccount(admin, action, body));
     }
+    // Indique e ganhe, assinatura no cartão: a AMT aplicou o mês grátis na cobrança (o PIX é automático).
+    if (action === "credit_applied") {
+      const owner = String(body.owner_id ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(owner)) return withCors(req, json({ error: "Academia inválida." }, 400));
+      const { data: credit } = await admin.from("dojo_subscription_credits").select("id")
+        .eq("owner_id", owner).eq("status", "disponivel").order("created_at").limit(1).maybeSingle();
+      if (!credit) return withCors(req, json({ error: "Esta academia não tem mês grátis para aplicar." }, 404));
+      const { error } = await admin.from("dojo_subscription_credits").update({
+        status: "usado", used_at: new Date().toISOString(),
+        used_for_due_date: new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }),
+      }).eq("id", credit.id).eq("status", "disponivel");
+      if (error) throw new Error(error.code);
+      return withCors(req, json({ ok: true }));
+    }
 
     const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
     const [subscriptions, profiles, users, students, apkVersions, apkDownloads, tickets, fees] = await Promise.all([
@@ -124,6 +138,14 @@ Deno.serve(async (req: Request) => {
         .order("last_message_at", { ascending: false, nullsFirst: false }).limit(200),
       admin.from("dojo_split_transactions").select("amt_fee_amount, status, paid_at").gte("paid_at", since30),
     ]);
+    // Indique e ganhe (complementar, como o funil): quem indicou quem e os meses grátis por aplicar.
+    const [referrals, credits] = await Promise.all([
+      admin.from("dojo_referrals").select("referrer_owner_id, referred_owner_id, status"),
+      admin.from("dojo_subscription_credits").select("owner_id, months, status"),
+    ]);
+    if (referrals.error || credits.error) console.error("platform-overview: indicações indisponíveis");
+    const referralRows = (referrals.error ? [] : referrals.data ?? []) as Array<{ referrer_owner_id: string; referred_owner_id: string; status: string }>;
+    const creditRows = (credits.error ? [] : credits.data ?? []) as Array<{ owner_id: string; months: number; status: string }>;
     // O funil é complementar: se falhar, o relatório sai sem ele em vez de quebrar a tela inteira.
     const funnelResult = await admin.rpc("platform_dojo_funnel", { p_days: FUNNEL_DAYS });
     if (funnelResult.error) console.error("platform-overview: funil indisponível", funnelResult.error.code);
@@ -182,10 +204,19 @@ Deno.serve(async (req: Request) => {
         active_students: ownerStudents.filter((student) => student.status === "active" || student.status === "ativo").length,
         apk_downloads: count(apkDownloads.data, owner),
         open_tickets: (tickets.data ?? []).filter((ticket) => ticket.owner_id === owner && !CLOSED_TICKET_STATUSES.includes(ticket.status)).length,
+        referred_by_id: referralRows.find((row) => row.referred_owner_id === owner)?.referrer_owner_id ?? null,
+        referrals: referralRows.filter((row) => row.referrer_owner_id === owner).length,
+        referrals_paid: referralRows.filter((row) => row.referrer_owner_id === owner && row.status === "pago").length,
+        free_months_available: creditRows.filter((row) => row.owner_id === owner && row.status === "disponivel")
+          .reduce((sum, row) => sum + (row.months ?? 1), 0),
       };
     });
 
     const nameById = new Map(customers.map((customer) => [customer.id, customer.name]));
+    const customersWithReferrer = customers.map(({ referred_by_id, ...customer }) => ({
+      ...customer,
+      referred_by: referred_by_id ? nameById.get(referred_by_id) ?? "Academia" : null,
+    }));
     const plans = PLANS.map((plan) => {
       const inPlan = customers.filter((customer) => customer.plan === plan.code);
       const paying = inPlan.filter((customer) => customer.group === "pagante");
@@ -219,7 +250,7 @@ Deno.serve(async (req: Request) => {
     return withCors(req, json({
       system: "amt-dojo-manager",
       generated_at: new Date(now).toISOString(),
-      customers,
+      customers: customersWithReferrer,
       plans,
       apk: {
         published_versions: (apkVersions.data ?? []).filter((version) => version.is_published).length,
