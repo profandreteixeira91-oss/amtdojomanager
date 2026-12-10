@@ -37,7 +37,11 @@ import { DojoPageHero, subnavButtonClass } from "@/components/dojo/DojoPageHero"
 export const Route = createFileRoute("/dojo/app/finance")({
   head: () => ({ meta: [{ title: "Financeiro — AMT Dojo Manager" }] }),
   // ?secao=formas-de-pagamento abre direto a seção (links de Planos, Vendas e do Assistente).
-  validateSearch: (s: Record<string, unknown>): { secao?: string } => (typeof s.secao === "string" ? { secao: s.secao } : {}),
+  // ?filtro=vencidas (com secao=charges) abre Cobranças só com as vencidas, de todos os meses (cards da página inicial).
+  validateSearch: (s: Record<string, unknown>): { secao?: string; filtro?: string } => ({
+    ...(typeof s.secao === "string" ? { secao: s.secao } : {}),
+    ...(typeof s.filtro === "string" ? { filtro: s.filtro } : {}),
+  }),
   component: () => (
     <PinGate moduleName="Financeiro">
       <FinanceMonthProvider>
@@ -87,7 +91,7 @@ const sections: Section[] = [
 const groupOrder = ["Visão geral", "Movimentações", "Consolidados", "Cadastros"];
 
 function FinancePage() {
-  const { secao } = Route.useSearch();
+  const { secao, filtro } = Route.useSearch();
   const [active, setActive] = useState<SectionId>(() =>
     secao === "formas-de-pagamento" ? "payment-methods" : sections.some((s) => s.id === secao) ? (secao as SectionId) : "dashboard",
   );
@@ -97,7 +101,7 @@ function FinancePage() {
       case "dashboard":
         return <FinanceDashboard />;
       case "charges":
-        return <FinanceReceivables key="charges" scope="all" />;
+        return <FinanceReceivables key="charges" scope="all" initialOverdue={filtro === "vencidas"} />;
       case "receivables":
         return <FinanceReceivables key="receivables" scope="other" />;
       case "payables":

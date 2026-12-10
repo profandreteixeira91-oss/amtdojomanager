@@ -210,7 +210,7 @@ function HeroHeader({
   const stats = [
     { label: "Alunos ativos", value: String(activeCount), hint: `de ${studentsCount}`, tone: "text-neutral-950" },
     { label: "AMT Pay", value: brl(balance), hint: "saldo total", tone: "text-neutral-950" },
-    { label: "Atrasos", value: String(overdueCount), hint: overdueCount === 1 ? "fatura" : "faturas", tone: overdueCount > 0 ? "text-red-600" : "text-neutral-950" },
+    { label: "Atrasos", value: String(overdueCount), hint: overdueCount === 1 ? "fatura" : "faturas", tone: overdueCount > 0 ? "text-red-600" : "text-neutral-950", overdue: true },
   ];
   return (
     <section className="dojo-hero relative overflow-hidden">
@@ -250,13 +250,32 @@ function HeroHeader({
           </div>
         </div>
         <div className="grid min-w-0 grid-cols-3 gap-2 sm:gap-3">
-          {stats.map((s) => (
-            <div key={s.label} className="min-w-0 rounded-xl border border-neutral-200 bg-white/90 px-3 py-2.5 shadow-xs sm:min-w-[132px] sm:px-4 sm:py-3">
-              <div className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">{s.label}</div>
-              <div className={`mt-0.5 truncate text-lg font-bold tabular-nums sm:text-xl ${s.tone}`}>{s.value}</div>
-              <div className="truncate text-[11px] text-neutral-500">{s.hint}</div>
-            </div>
-          ))}
+          {stats.map((s) => {
+            const body = (
+              <>
+                <div className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">{s.label}</div>
+                <div className={`mt-0.5 truncate text-lg font-bold tabular-nums sm:text-xl ${s.tone}`}>{s.value}</div>
+                <div className="truncate text-[11px] text-neutral-500">{s.hint}</div>
+              </>
+            );
+            const cls = "min-w-0 rounded-xl border border-neutral-200 bg-white/90 px-3 py-2.5 shadow-xs sm:min-w-[132px] sm:px-4 sm:py-3";
+            // Atrasos abre as faturas vencidas de todos os meses (o filtro de mês do Financeiro escondia as antigas).
+            return "overdue" in s && overdueCount > 0 ? (
+              <Link
+                key={s.label}
+                to="/dojo/app/finance"
+                search={{ secao: "charges", filtro: "vencidas" }}
+                className={`${cls} transition hover:border-red-300 hover:bg-red-50/60`}
+                title="Ver faturas em atraso"
+              >
+                {body}
+              </Link>
+            ) : (
+              <div key={s.label} className={cls}>
+                {body}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -654,8 +673,16 @@ function DojoDashboard() {
           </div>
         </BentoCard>
 
-        {/* Faturas em atraso */}
+        {/* Faturas em atraso: o card inteiro abre as vencidas de todos os meses */}
         <BentoCard className="md:col-span-2">
+          {(dash?.pipeline.overdueCount ?? 0) > 0 && (
+            <Link
+              to="/dojo/app/finance"
+              search={{ secao: "charges", filtro: "vencidas" }}
+              className="absolute inset-0 z-10 rounded-2xl"
+              aria-label="Ver faturas em atraso"
+            />
+          )}
           <div className="flex items-start justify-between">
             <div>
               <div className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-widest font-semibold text-amber-700">
@@ -666,6 +693,7 @@ function DojoDashboard() {
               </div>
               <div className="text-[11px] text-muted-foreground">
                 {dash?.pipeline.overdueCount ?? 0} faturas em atraso
+                {(dash?.pipeline.overdueCount ?? 0) > 0 && <span className="ml-1 font-semibold text-amber-700">· Ver faturas →</span>}
               </div>
             </div>
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-amber-500/15 text-amber-700">

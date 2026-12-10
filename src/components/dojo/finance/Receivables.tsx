@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -61,8 +61,15 @@ function statusClasses(key: string) {
  * scope "other": Contas a receber — tudo menos mensalidades (essas têm a aba
  * Mensalidades). scope "all": Cobranças — todas, de qualquer tipo.
  */
-export function FinanceReceivables({ scope = "other" }: { scope?: "other" | "all" }) {
-  const [status, setStatus] = useState("all");
+export function FinanceReceivables({
+  scope = "other",
+  initialOverdue = false,
+}: {
+  scope?: "other" | "all";
+  /** Abre só as vencidas, de todos os meses (vindo dos alertas de atraso da página inicial). */
+  initialOverdue?: boolean;
+}) {
+  const [status, setStatus] = useState(initialOverdue ? "overdue" : "all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<InvoiceRow | null>(null);
   const [payTarget, setPayTarget] = useState<InvoiceRow | null>(null);
@@ -80,6 +87,10 @@ export function FinanceReceivables({ scope = "other" }: { scope?: "other" | "all
   };
 
   const { month, setMonth } = useFinanceMonth();
+  useEffect(() => {
+    if (initialOverdue) setMonth("all");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialOverdue]);
   const scoped = useMemo(
     () => ((invs.data ?? []) as InvoiceRow[]).filter((r) => scope === "all" || !isTuitionInvoice(r)),
     [invs.data, scope],
