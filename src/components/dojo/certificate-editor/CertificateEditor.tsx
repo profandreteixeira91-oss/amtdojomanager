@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { toPng, toJpeg } from "html-to-image";
+import { certificateFontEmbedCss } from "@/lib/dojo/certificates/font-embed";
 import {
   Save, Undo2, Redo2, Eye, Copy, Printer, FileDown, Grid3x3, Ruler, Magnet,
   ZoomIn, ZoomOut, Type as TypeIcon, Image as ImageIcon, Square, Circle as CircleIcon,
@@ -133,7 +134,7 @@ export function CertificateEditor(props: Props) {
     const node = document.getElementById("cert-canvas-inner");
     if (!node) return;
     try {
-      const dataUrl = await toPng(node, { cacheBust: true, pixelRatio: 2 });
+      const dataUrl = await toPng(node, { cacheBust: true, pixelRatio: 2, fontEmbedCSS: await certificateFontEmbedCss(node) });
       downloadDataUrl(dataUrl, `${props.name || "certificado"}.png`);
     } catch (e: any) { toast.error("Erro ao exportar PNG: " + e.message); }
   };
@@ -141,7 +142,7 @@ export function CertificateEditor(props: Props) {
     const node = document.getElementById("cert-canvas-inner");
     if (!node) return;
     try {
-      const dataUrl = await toJpeg(node, { cacheBust: true, pixelRatio: 2, quality: 0.95, backgroundColor: "#fff" });
+      const dataUrl = await toJpeg(node, { cacheBust: true, pixelRatio: 2, quality: 0.95, backgroundColor: "#fff", fontEmbedCSS: await certificateFontEmbedCss(node) });
       downloadDataUrl(dataUrl, `${props.name || "certificado"}.jpg`);
     } catch (e: any) { toast.error("Erro ao exportar JPG: " + e.message); }
   };

@@ -4,6 +4,7 @@ import { Printer, FileDown, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { toCanvas } from "html-to-image";
+import { certificateFontEmbedCss } from "@/lib/dojo/certificates/font-embed";
 import { qrToDataURL } from "@/lib/qrcode-lazy";
 import { CertificateRenderer } from "@/components/dojo/certificates-studio/CertificateRenderer";
 
@@ -333,7 +334,8 @@ function waitImgs(root: HTMLElement): Promise<void> {
 
 /** Rasteriza um certificado em JPEG e libera o canvas logo em seguida. */
 async function rasterize(cell: HTMLElement, W: number, H: number): Promise<Blob> {
-  const canvas = await toCanvas(cell, { width: W, height: H, pixelRatio: 1.5, backgroundColor: "#ffffff" });
+  const fontEmbedCSS = await certificateFontEmbedCss(cell);
+  const canvas = await toCanvas(cell, { width: W, height: H, pixelRatio: 1.5, backgroundColor: "#ffffff", fontEmbedCSS });
   try {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.92));
     if (!blob) throw new Error("Falha ao gerar imagem do certificado");
@@ -447,7 +449,8 @@ export async function downloadCertificatePdf(
     // O QR Code é gerado de forma assíncrona: dá um instante para ele aparecer.
     await new Promise((r) => setTimeout(r, 300));
     await waitImgs(cell);
-    const canvas = await toCanvas(cell, { width: W, height: H, pixelRatio: 2, backgroundColor: "#ffffff" });
+    const fontEmbedCSS = await certificateFontEmbedCss(cell);
+    const canvas = await toCanvas(cell, { width: W, height: H, pixelRatio: 2, backgroundColor: "#ffffff", fontEmbedCSS });
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
     canvas.width = 0; canvas.height = 0;
     const { default: jsPDF } = await import("jspdf");

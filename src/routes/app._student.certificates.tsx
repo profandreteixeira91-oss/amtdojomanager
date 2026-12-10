@@ -83,6 +83,13 @@ function CertificatesPage() {
   const loadDetail = (id: string) =>
     qc.fetchQuery({ queryKey: detailKey(id), queryFn: () => detailFn({ data: { id } }), staleTime: 5 * 60_000 });
 
+  // Os dados de cada certificado já vêm junto com a lista: "Visualizar" e "Baixar PDF" começam sem esperar o servidor.
+  useEffect(() => {
+    for (const it of items.slice(0, 8)) {
+      void qc.prefetchQuery({ queryKey: detailKey(it.id), queryFn: () => detailFn({ data: { id: it.id } }), staleTime: 5 * 60_000 });
+    }
+  }, [items, qc, detailFn]);
+
   const download = async (item: ListItem) => {
     if (downloading) return;
     setDownloading(item.id);

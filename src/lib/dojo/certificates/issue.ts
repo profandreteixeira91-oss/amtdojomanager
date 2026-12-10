@@ -1,4 +1,5 @@
 import { toPng } from "html-to-image";
+import { certificateFontEmbedCss } from "./font-embed";
 import jsPDF from "jspdf";
 import type { EditorSchema } from "@/components/dojo/certificate-editor/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -104,6 +105,7 @@ export async function renderNodeToPdfBlob(node: HTMLElement, doc: EditorSchema):
   const dataUrl = await toPng(node, {
     pixelRatio: 2,
     cacheBust: true,
+    fontEmbedCSS: await certificateFontEmbedCss(node),
     width: doc.page.width,
     height: doc.page.height,
   });

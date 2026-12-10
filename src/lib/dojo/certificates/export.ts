@@ -1,5 +1,6 @@
 import type { EditorSchema } from "@/components/dojo/certificate-editor/types";
 import { toPng, toJpeg } from "html-to-image";
+import { certificateFontEmbedCss } from "./font-embed";
 import jsPDF from "jspdf";
 
 /** Extended variable catalog — every variable requested + fallbacks */
@@ -86,16 +87,16 @@ export function sampleValues(): Record<string, string> {
 
 /** Export a rendered canvas DOM node to a PDF or PNG file. */
 export async function exportCanvasAsPng(node: HTMLElement, filename: string, doc: EditorSchema) {
-  const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true, width: doc.page.width, height: doc.page.height });
+  const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true, width: doc.page.width, height: doc.page.height, fontEmbedCSS: await certificateFontEmbedCss(node) });
   triggerDownload(dataUrl, `${filename}.png`);
 }
 export async function exportCanvasAsJpeg(node: HTMLElement, filename: string, doc: EditorSchema) {
-  const dataUrl = await toJpeg(node, { pixelRatio: 2, quality: 0.95, cacheBust: true, width: doc.page.width, height: doc.page.height });
+  const dataUrl = await toJpeg(node, { pixelRatio: 2, quality: 0.95, cacheBust: true, width: doc.page.width, height: doc.page.height, fontEmbedCSS: await certificateFontEmbedCss(node) });
   triggerDownload(dataUrl, `${filename}.jpg`);
 }
 /** Render the canvas node into a properly-sized A4 PDF (fit contained, centered). */
 async function buildA4Pdf(node: HTMLElement, doc: EditorSchema): Promise<jsPDF> {
-  const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true, width: doc.page.width, height: doc.page.height });
+  const dataUrl = await toPng(node, { pixelRatio: 2, cacheBust: true, width: doc.page.width, height: doc.page.height, fontEmbedCSS: await certificateFontEmbedCss(node) });
   const landscape = doc.page.width >= doc.page.height;
   const pdf = new jsPDF({ orientation: landscape ? "landscape" : "portrait", unit: "mm", format: "a4", compress: true });
   const pageW = pdf.internal.pageSize.getWidth();
