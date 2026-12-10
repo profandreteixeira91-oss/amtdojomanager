@@ -1,6 +1,6 @@
 /**
  * Mensalidades e cobranças do aluno dentro do perfil: receber, corrigir recebimento, enviar (WhatsApp da academia,
- * e-mail, SMS), excluir e lançar cobrança avulsa. Reaproveita a linha do Financeiro › Mensalidades (TuitionRow).
+ * e-mail, SMS), excluir e lançar cobrança avulsa. Reaproveita a linha do Financeiro › Contas a receber › Por aluno (TuitionRow).
  */
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -170,7 +170,7 @@ export function InvoicesPanel({ student, invoices, onChanged }: { student: any; 
           </div>
         )}
         {invoices.length >= 50 && (
-          <p className="mt-3 text-[11px] text-neutral-500">Mostrando as 50 cobranças mais recentes. O histórico completo está em Financeiro › Mensalidades.</p>
+          <p className="mt-3 text-[11px] text-neutral-500">Mostrando as 50 cobranças mais recentes. O histórico completo está em Financeiro › Contas a receber.</p>
         )}
       </Panel>
 

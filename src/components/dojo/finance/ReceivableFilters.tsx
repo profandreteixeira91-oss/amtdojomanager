@@ -7,7 +7,7 @@ import { AlertCircle, Search } from "lucide-react";
 import { diffDaysISO, todayISO } from "@/lib/dates";
 
 /**
- * Filtros e abas de status iguais em Contas a receber, Mensalidades e Cobranças: o mesmo cartão
+ * Filtros e abas de status de Contas a receber: o mesmo cartão
  * (busca + status) e as mesmas abas (Todas, A vencer, Próxima ao vencimento, Vencidas, Pagas, Canceladas).
  */
 

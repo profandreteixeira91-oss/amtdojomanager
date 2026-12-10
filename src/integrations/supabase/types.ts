@@ -5523,21 +5523,21 @@ export type Database = {
       }
       dojo_expenses: {
         Row: {
-          discount_amount: number | null
-          interest_amount: number | null
-          original_amount: number | null
-          payment_account: string | null
-          payment_method: string | null
-          payment_notes: string | null
-          payment_reference: string | null
           amount: number
           category: string | null
           created_at: string
           description: string
+          discount_amount: number | null
           due_date: string
           id: string
+          interest_amount: number | null
+          original_amount: number | null
           owner_id: string
           paid_at: string | null
+          payment_account: string | null
+          payment_method: string | null
+          payment_notes: string | null
+          payment_reference: string | null
           status: string
           team_payment_id: string | null
           unit_id: string | null
@@ -5545,42 +5545,42 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          discount_amount?: number | null
-          interest_amount?: number | null
-          original_amount?: number | null
-          payment_account?: string | null
-          payment_method?: string | null
-          payment_notes?: string | null
-          payment_reference?: string | null
           amount: number
           category?: string | null
           created_at?: string
           description: string
+          discount_amount?: number | null
           due_date: string
           id?: string
+          interest_amount?: number | null
+          original_amount?: number | null
           owner_id: string
           paid_at?: string | null
+          payment_account?: string | null
+          payment_method?: string | null
+          payment_notes?: string | null
+          payment_reference?: string | null
           status?: string
           team_payment_id?: string | null
           unit_id?: string | null
           updated_at?: string
         }
         Update: {
-          discount_amount?: number | null
-          interest_amount?: number | null
-          original_amount?: number | null
-          payment_account?: string | null
-          payment_method?: string | null
-          payment_notes?: string | null
-          payment_reference?: string | null
           amount?: number
           category?: string | null
           created_at?: string
           description?: string
+          discount_amount?: number | null
           due_date?: string
           id?: string
+          interest_amount?: number | null
+          original_amount?: number | null
           owner_id?: string
           paid_at?: string | null
+          payment_account?: string | null
+          payment_method?: string | null
+          payment_notes?: string | null
+          payment_reference?: string | null
           status?: string
           team_payment_id?: string | null
           unit_id?: string | null

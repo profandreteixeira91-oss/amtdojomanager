@@ -2,8 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   LayoutDashboard,
-  Users,
-  Receipt,
   Wallet,
   ArrowDownRight,
   ArrowUpRight,
@@ -15,9 +13,8 @@ import {
   CreditCard,
 } from "lucide-react";
 import { FinanceDashboard } from "@/components/dojo/finance/Dashboard";
-import { FinanceReceivables } from "@/components/dojo/finance/Receivables";
+import { FinanceReceivables, type ReceivableKindFilter } from "@/components/dojo/finance/Receivables";
 import { FinancePayables } from "@/components/dojo/finance/Payables";
-import { FinanceTuition } from "@/components/dojo/finance/Tuition";
 import { FinanceCashflow } from "@/components/dojo/finance/Cashflow";
 import {
   FinanceCategories,
@@ -37,10 +34,13 @@ import { DojoPageHero, subnavButtonClass } from "@/components/dojo/DojoPageHero"
 export const Route = createFileRoute("/dojo/app/finance")({
   head: () => ({ meta: [{ title: "Financeiro — AMT Dojo Manager" }] }),
   // ?secao=formas-de-pagamento abre direto a seção (links de Planos, Vendas e do Assistente).
-  // ?filtro=vencidas (com secao=charges) abre Cobranças só com as vencidas, de todos os meses (cards da página inicial).
-  validateSearch: (s: Record<string, unknown>): { secao?: string; filtro?: string } => ({
+  // ?secao=receivables&filtro=vencidas abre Contas a receber só com as vencidas, de todos os meses (cards da página inicial).
+  // ?tipo=tuition (ou outro tipo de cobrança) abre Contas a receber já filtrada.
+  // Mensalidades e Cobranças viraram Contas a receber: secao=tuition e secao=charges continuam abrindo a tela certa.
+  validateSearch: (s: Record<string, unknown>): { secao?: string; filtro?: string; tipo?: string } => ({
     ...(typeof s.secao === "string" ? { secao: s.secao } : {}),
     ...(typeof s.filtro === "string" ? { filtro: s.filtro } : {}),
+    ...(typeof s.tipo === "string" ? { tipo: s.tipo } : {}),
   }),
   component: () => (
     <PinGate moduleName="Financeiro">
@@ -53,8 +53,6 @@ export const Route = createFileRoute("/dojo/app/finance")({
 
 type SectionId =
   | "dashboard"
-  | "tuition"
-  | "charges"
   | "cashflow"
   | "receivables"
   | "payables"
@@ -76,8 +74,6 @@ const sections: Section[] = [
 
   { id: "receivables", label: "Contas a receber", icon: ArrowDownRight, group: "Movimentações" },
   { id: "payables", label: "Contas a pagar", icon: ArrowUpRight, group: "Movimentações" },
-  { id: "tuition", label: "Mensalidades", icon: Users, group: "Movimentações" },
-  { id: "charges", label: "Cobranças", icon: Receipt, group: "Movimentações" },
 
   { id: "cashflow", label: "Fluxo de caixa", icon: Wallet, group: "Consolidados" },
 
@@ -91,23 +87,28 @@ const sections: Section[] = [
 const groupOrder = ["Visão geral", "Movimentações", "Consolidados", "Cadastros"];
 
 function FinancePage() {
-  const { secao, filtro } = Route.useSearch();
+  const { secao, filtro, tipo } = Route.useSearch();
   const [active, setActive] = useState<SectionId>(() =>
-    secao === "formas-de-pagamento" ? "payment-methods" : sections.some((s) => s.id === secao) ? (secao as SectionId) : "dashboard",
+    secao === "formas-de-pagamento"
+      ? "payment-methods"
+      : secao === "tuition" || secao === "charges"
+      ? "receivables"
+      : sections.some((s) => s.id === secao)
+      ? (secao as SectionId)
+      : "dashboard",
   );
+  const KIND_VALUES = ["tuition", "enrollment_fee", "graduation_fee", "sale", "other", "affiliate"];
+  const initialKind: ReceivableKindFilter =
+    tipo && KIND_VALUES.includes(tipo) ? (tipo as ReceivableKindFilter) : secao === "tuition" ? "tuition" : "all";
 
   const renderSection = () => {
     switch (active) {
       case "dashboard":
         return <FinanceDashboard />;
-      case "charges":
-        return <FinanceReceivables key="charges" scope="all" initialOverdue={filtro === "vencidas"} />;
       case "receivables":
-        return <FinanceReceivables key="receivables" scope="other" />;
+        return <FinanceReceivables initialOverdue={filtro === "vencidas"} initialKind={initialKind} />;
       case "payables":
         return <FinancePayables />;
-      case "tuition":
-        return <FinanceTuition />;
       case "cashflow":
         return <FinanceCashflow />;
       case "categories":
@@ -127,7 +128,7 @@ function FinancePage() {
   // Números do financeiro se atualizam sozinhos quando algo muda.
   useFinanceRealtime();
   // Telas que respeitam o filtro de mês.
-  const monthAware = ["dashboard", "receivables", "charges", "payables", "tuition", "cashflow"].includes(active);
+  const monthAware = ["dashboard", "receivables", "payables", "cashflow"].includes(active);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6 overflow-x-hidden md:gap-7">
@@ -135,7 +136,7 @@ function FinancePage() {
         icon={Landmark}
         eyebrow="Financeiro"
         title="Financeiro"
-        description="Motor financeiro completo do dojo: fluxo de caixa, cobranças, mensalidades, relatórios e conciliação."
+        description="Motor financeiro completo do dojo: contas a receber (mensalidades, taxas e vendas), contas a pagar, fluxo de caixa, relatórios e conciliação."
         footer={
           <nav aria-label="Seções do financeiro" className="-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:overflow-visible [&::-webkit-scrollbar]:hidden">
             <div className="flex w-max flex-nowrap items-end gap-3 md:w-auto md:flex-wrap md:gap-x-4 md:gap-y-3">

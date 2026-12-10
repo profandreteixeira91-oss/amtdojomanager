@@ -159,6 +159,8 @@ export type InvoiceRow = {
   description?: string | null;
   /** Tipo da cobrança: ver `@/lib/dojo/invoice-kind`. */
   source?: string | null;
+  /** Tipo gravado pelo banco (mensalidade, taxa, venda...): ver `@/lib/dojo/invoice-kind`. */
+  charge_kind?: string | null;
   student_id?: string | null;
   payment_link?: string | null;
   asaas_invoice_url?: string | null;

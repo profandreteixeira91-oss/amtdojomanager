@@ -304,7 +304,7 @@ export const listWhatsAppMessages = createServerFn({ method: "GET" })
   });
 
 // ============================================================================
-// Envio de cobrança (Financeiro › Contas a receber e Mensalidades)
+// Envio de cobrança (Financeiro › Contas a receber)
 // ============================================================================
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

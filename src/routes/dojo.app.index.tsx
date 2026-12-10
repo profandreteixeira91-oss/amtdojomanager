@@ -264,7 +264,7 @@ function HeroHeader({
               <Link
                 key={s.label}
                 to="/dojo/app/finance"
-                search={{ secao: "charges", filtro: "vencidas" }}
+                search={{ secao: "receivables", filtro: "vencidas" }}
                 className={`${cls} transition hover:border-red-300 hover:bg-red-50/60`}
                 title="Ver faturas em atraso"
               >
@@ -678,7 +678,7 @@ function DojoDashboard() {
           {(dash?.pipeline.overdueCount ?? 0) > 0 && (
             <Link
               to="/dojo/app/finance"
-              search={{ secao: "charges", filtro: "vencidas" }}
+              search={{ secao: "receivables", filtro: "vencidas" }}
               className="absolute inset-0 z-10 rounded-2xl"
               aria-label="Ver faturas em atraso"
             />

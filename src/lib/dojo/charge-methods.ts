@@ -20,7 +20,7 @@ export const CHARGE_KINDS: Array<{ kind: ChargeKind; label: string; hint: string
   { kind: "enrollment_fee", label: "Taxa de matrícula", hint: "Quando a taxa é cobrada separada da 1ª mensalidade." },
   { kind: "graduation_fee", label: "Taxa de graduação", hint: "Gerada ao registrar ou agendar uma graduação com taxa." },
   { kind: "sale", label: "Vendas avulsas", hint: "Vendas de produtos (kimono, faixa, camiseta) pela tela Vendas e pelo Portal da Equipe." },
-  { kind: "other", label: "Outras cobranças", hint: "Cobranças avulsas lançadas no perfil do aluno ou em Contas a receber (evento, seminário...)." },
+  { kind: "other", label: "Outras cobranças", hint: "Cobranças avulsas lançadas no perfil do aluno (evento, seminário...)." },
 ];
 
 export const CHARGE_KIND_LABEL: Record<InvoiceChargeKind, string> = {

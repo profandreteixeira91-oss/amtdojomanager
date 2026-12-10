@@ -1282,6 +1282,29 @@ Vale para a página da cobrança, a fatura no app do aluno, a matrícula (mensal
     relacionadas: ["dar-baixa", "amt-pay"],
   },
   {
+    id: "contas-a-receber",
+    tema: "Financeiro",
+    perguntas: [
+      "Onde vejo as mensalidades e cobranças?",
+      "cadê a aba mensalidades",
+      "cadê a aba cobranças",
+      "contas a receber",
+      "ver só mensalidades",
+      "ver só vendas ou taxas de graduação",
+      "mensalidades agrupadas por aluno",
+      "quanto recebi no mês",
+    ],
+    resposta: `Tudo o que a academia tem a receber fica em [Financeiro › Contas a receber](/dojo/app/finance?secao=receivables): mensalidades, taxas de matrícula e de graduação, vendas, outras cobranças e filiais. As antigas abas “Mensalidades” e “Cobranças” viraram essa tela. ${FIN_PIN}
+- **Tipo**: o filtro “Todos os tipos” mostra só Mensalidades, Taxas de graduação, Vendas etc.
+- **Lista / Por aluno**: “Por aluno” agrupa as cobranças de cada aluno, com a próxima em aberto e o histórico.
+- **Mês**: o seletor de mês do topo filtra pelo **vencimento**. Os quadros Recebido, Em aberto e Vencido somam o que está na tela.
+- “Antecipar mensalidade” aparece quando algum plano permite pagamento antecipado.
+
+O Fluxo de caixa e o Painel continuam contando o recebido no dia do pagamento.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["dar-baixa", "inadimplencia", "fluxo-caixa"],
+  },
+  {
     id: "dar-baixa",
     tema: "Financeiro",
     perguntas: [
@@ -1411,7 +1434,7 @@ Clique em “Confirmar pagamento”. Depois, o ícone de olho da conta mostra a 
       "gerar cobrança do mês",
       "mensalidades automáticas",
     ],
-    resposta: `As mensalidades são geradas sozinhas a partir da matrícula do aluno no plano (dia de vencimento e data de início escolhidos na matrícula). Se um aluno não tem cobranças, confira no perfil dele › “Plano e financeiro” › “Plano” se há matrícula ativa (o perfil também avisa “Aluno sem plano ativo”). Acompanhe em [Financeiro](/dojo/app/finance) › “Mensalidades” ou “Contas a receber”.`,
+    resposta: `As mensalidades são geradas sozinhas a partir da matrícula do aluno no plano (dia de vencimento e data de início escolhidos na matrícula). Se um aluno não tem cobranças, confira no perfil dele › “Plano e financeiro” › “Plano” se há matrícula ativa (o perfil também avisa “Aluno sem plano ativo”). Acompanhe em [Financeiro](/dojo/app/finance?secao=receivables&tipo=tuition) › “Contas a receber”, com o filtro de tipo em “Mensalidades”.`,
     tela: "/dojo/app/finance",
     relacionadas: ["matricular-plano", "dar-baixa"],
   },

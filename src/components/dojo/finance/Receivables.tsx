@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   markDojoInvoicePaid,
   deleteDojoInvoice,
+  listDojoPlans,
 } from "@/lib/dojo/dojo.functions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -19,16 +20,18 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
-import { CheckCircle2, Trash2, Eye, CalendarIcon } from "lucide-react";
+import { CheckCircle2, Trash2, Eye, CalendarIcon, CalendarClock, List, Users } from "lucide-react";
 import { brl, brDate, useInvoices, type InvoiceRow } from "./shared";
 import { todayISO, diffDaysISO } from "@/lib/dates";
 import { EntryDrawer } from "./EntryDrawer";
 import { inFinanceMonth, useFinanceMonth } from "./month";
-import { entryMonth } from "@/lib/dojo/finance-dates";
 import { ShareInvoiceMenu } from "./ShareInvoice";
 import { EditPaymentButton } from "./EditPaymentButton";
 import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
-import { invoiceKindLabel, isTuitionInvoice } from "@/lib/dojo/invoice-kind";
+import { RECEIVABLE_KIND_FILTERS, invoiceChargeKind, invoiceKindLabel, isTuitionInvoice } from "@/lib/dojo/invoice-kind";
+import type { InvoiceChargeKind } from "@/lib/dojo/charge-methods";
+import { TuitionByStudent, type TuitionInvoice } from "./TuitionList";
+import { PrepayDialog } from "./PrepayDialog";
 import { ReceivableSearchCard, ReceivableTabsList, countByStatus, matchesStatusFilter, receivableStatusKey } from "./ReceivableFilters";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -57,19 +60,27 @@ function statusClasses(key: string) {
   }
 }
 
+/** Tipo e visão iniciais (links antigos `secao=tuition` / `secao=charges` e alertas da página inicial). */
+export type ReceivableKindFilter = "all" | InvoiceChargeKind;
+
 /**
- * scope "other": Contas a receber — tudo menos mensalidades (essas têm a aba
- * Mensalidades). scope "all": Cobranças — todas, de qualquer tipo.
+ * Contas a receber: todas as cobranças da academia em uma tela só (mensalidades, taxas de matrícula e de
+ * graduação, vendas, outras cobranças e filiais), com filtro por tipo e duas visões: lista e por aluno.
+ * O mês escolhido no topo filtra pelo vencimento (o que a academia cobra no mês); o fluxo de caixa e o
+ * painel continuam contando o recebido no dia do pagamento.
  */
 export function FinanceReceivables({
-  scope = "other",
   initialOverdue = false,
+  initialKind = "all",
 }: {
-  scope?: "other" | "all";
   /** Abre só as vencidas, de todos os meses (vindo dos alertas de atraso da página inicial). */
   initialOverdue?: boolean;
+  initialKind?: ReceivableKindFilter;
 }) {
   const [status, setStatus] = useState(initialOverdue ? "overdue" : "all");
+  const [kind, setKind] = useState<ReceivableKindFilter>(initialKind);
+  const [view, setView] = useState<"list" | "student">("list");
+  const [tab, setTab] = useState("all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<InvoiceRow | null>(null);
   const [payTarget, setPayTarget] = useState<InvoiceRow | null>(null);
@@ -77,13 +88,21 @@ export function FinanceReceivables({
   const [payMethod, setPayMethod] = useState<string>("cash");
   const [paying, setPaying] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
+  const [prepayOpen, setPrepayOpen] = useState(false);
   const invs = useInvoices("all");
+  const plansFn = useServerFn(listDojoPlans);
+  const plans = useQuery({ queryKey: ["dojo-plans", "prepay-flag"], queryFn: () => plansFn() });
+  // "Antecipar mensalidade" só existe se algum plano permitir pagamento antecipado.
+  const anyPrepay = (plans.data ?? []).some(
+    (p: any) => (p?.rules as { allow_prepay?: boolean } | null)?.allow_prepay === true,
+  );
   const payFn = useServerFn(markDojoInvoicePaid);
   const delFn = useServerFn(deleteDojoInvoice);
   const qc = useQueryClient();
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["dojo-invoices"] });
     qc.invalidateQueries({ queryKey: ["dojo-finance"] });
+    qc.invalidateQueries({ queryKey: ["dojo-student"] });
   };
 
   const { month, setMonth } = useFinanceMonth();
@@ -91,9 +110,11 @@ export function FinanceReceivables({
     if (initialOverdue) setMonth("all");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialOverdue]);
+  const all = (invs.data ?? []) as InvoiceRow[];
+  const kindsPresent = useMemo(() => new Set(all.map((r) => invoiceChargeKind(r))), [all]);
   const scoped = useMemo(
-    () => ((invs.data ?? []) as InvoiceRow[]).filter((r) => scope === "all" || !isTuitionInvoice(r)),
-    [invs.data, scope],
+    () => all.filter((r) => kind === "all" || invoiceChargeKind(r) === kind),
+    [all, kind],
   );
   // Vencidas de meses anteriores ao escolhido: não somem de vista.
   const olderOverdue = useMemo(() => {
@@ -105,8 +126,8 @@ export function FinanceReceivables({
   }, [scoped, month]);
 
   const items = useMemo(() => {
-    // Mês: pago conta no mês do pagamento; em aberto, no do vencimento.
-    let rows = scoped.filter((r) => inFinanceMonth(entryMonth(r), month));
+    // Mês do vencimento (competência), pagas ou não.
+    let rows = scoped.filter((r) => inFinanceMonth(String(r.due_date).slice(0, 7), month));
     rows = rows.filter((r) => matchesStatusFilter(r, status));
     const t = q.trim().toLowerCase();
     if (!t) return rows;
@@ -118,26 +139,41 @@ export function FinanceReceivables({
     );
   }, [scoped, q, status, month]);
 
-  const paid = items.filter((i) => effectiveKey(i) === "paid");
-  const pending = items.filter((i) => effectiveKey(i) === "pending");
-  const dueSoon = items.filter((i) => effectiveKey(i) === "due_soon");
-  const overdue = items.filter((i) => effectiveKey(i) === "overdue");
-  const cancelled = items.filter((i) => effectiveKey(i) === "cancelled");
+  const counts = countByStatus(items);
+  const shown = tab === "all" ? items : items.filter((r) => effectiveKey(r) === tab);
+  const totals = useMemo(() => {
+    let received = 0;
+    let open = 0;
+    let late = 0;
+    for (const r of items) {
+      const k = effectiveKey(r);
+      if (k === "paid") received += Number(r.amount || 0);
+      else if (k !== "cancelled") {
+        open += Number(r.amount || 0);
+        if (k === "overdue") late += Number(r.amount || 0);
+      }
+    }
+    return { received, open, late };
+  }, [items]);
 
   const openPay = (row: InvoiceRow) => {
     setPayTarget(row);
     setPayDate(new Date());
     setPayMethod((row as any).method || "cash");
   };
+  const openPayById = (id: string) => {
+    const row = all.find((r) => r.id === id);
+    if (row) openPay(row);
+  };
   const confirmPay = async () => {
     if (!payTarget) return;
     setPaying(true);
     try {
-      // paid_at as noon ISO to avoid timezone drift on the selected day
+      // paid_at ao meio-dia para o dia escolhido não mudar com o fuso
       const d = new Date(payDate);
       d.setHours(12, 0, 0, 0);
       await payFn({ data: { id: payTarget.id, method: payMethod, paid_at: d.toISOString() } });
-      toast.success("Cobrança recebida");
+      toast.success(isTuitionInvoice(payTarget) ? "Mensalidade recebida" : "Cobrança recebida");
       setPayTarget(null);
       refresh();
     } catch (e: any) {
@@ -157,6 +193,11 @@ export function FinanceReceivables({
     }
   };
 
+  const kindOptions = RECEIVABLE_KIND_FILTERS.filter(
+    (o) => o.value === "all" || o.value === kind || kindsPresent.has(o.value),
+  );
+  const showPrepay = anyPrepay && (kind === "all" || kind === "tuition");
+
   return (
     <div className="space-y-4">
       {olderOverdue.count > 0 && (
@@ -171,42 +212,95 @@ export function FinanceReceivables({
             onClick={() => {
               setMonth("all");
               setStatus("overdue");
+              setTab("all");
             }}
           >
             Ver todas
           </Button>
         </div>
       )}
-      {scope === "other" && (
-        <p className="text-xs text-muted-foreground">
-          Taxas de graduação, vendas e demais cobranças. As mensalidades ficam na aba <strong>Mensalidades</strong>.
-        </p>
-      )}
-      <ReceivableSearchCard q={q} onQ={setQ} status={status} onStatus={setStatus} />
+      <p className="text-xs text-muted-foreground">
+        Todas as cobranças da academia: mensalidades (geradas sozinhas pelo plano de cada aluno), taxas, vendas e
+        demais cobranças. Use o filtro de tipo para ver só uma delas. O mês considera o vencimento.
+      </p>
 
-      <Tabs defaultValue="all">
-        <ReceivableTabsList counts={countByStatus(items)} />
+      <ReceivableSearchCard
+        q={q}
+        onQ={setQ}
+        status={status}
+        onStatus={setStatus}
+        actions={
+          <>
+            <Select value={kind} onValueChange={(v) => setKind(v as ReceivableKindFilter)}>
+              <SelectTrigger className="h-9 w-[180px]" aria-label="Tipo de cobrança">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {kindOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="inline-flex h-9 shrink-0 rounded-md border border-input p-0.5" role="group" aria-label="Visão">
+              <button
+                type="button"
+                onClick={() => setView("list")}
+                aria-pressed={view === "list"}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded px-2.5 text-xs font-medium",
+                  view === "list" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <List className="h-3.5 w-3.5" /> Lista
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("student")}
+                aria-pressed={view === "student"}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded px-2.5 text-xs font-medium",
+                  view === "student" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Users className="h-3.5 w-3.5" /> Por aluno
+              </button>
+            </div>
+            {showPrepay && (
+              <Button size="sm" className="h-9 shrink-0" onClick={() => setPrepayOpen(true)}>
+                <CalendarClock className="mr-1.5 h-4 w-4" />
+                Antecipar mensalidade
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <TabsContent value="all">
-          <InvoiceList rows={items} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
-        </TabsContent>
-        <TabsContent value="pending">
-          <InvoiceList rows={pending} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
-        </TabsContent>
-        <TabsContent value="due_soon">
-          <InvoiceList rows={dueSoon} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
-        </TabsContent>
-        <TabsContent value="overdue">
-          <InvoiceList rows={overdue} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
-        </TabsContent>
-        <TabsContent value="paid">
-          <InvoiceList rows={paid} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
-        </TabsContent>
-        <TabsContent value="cancelled">
-          <InvoiceList rows={cancelled} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
-        </TabsContent>
+      <div className="grid grid-cols-3 gap-2">
+        <Total label="Recebido" value={totals.received} tone="text-emerald-700" />
+        <Total label="Em aberto" value={totals.open} />
+        <Total label="Vencido" value={totals.late} tone={totals.late > 0 ? "text-red-600" : undefined} />
+      </div>
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <ReceivableTabsList counts={counts} />
       </Tabs>
 
+      {view === "list" ? (
+        <InvoiceList rows={shown} loading={invs.isLoading} onOpen={setSelected} onPay={openPay} onDelete={handleDelete} />
+      ) : invs.isLoading ? (
+        <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
+      ) : (
+        <TuitionByStudent
+          invoices={shown as unknown as TuitionInvoice[]}
+          onMarkPaid={openPayById}
+          onDelete={handleDelete}
+          showKind={kind !== "tuition"}
+        />
+      )}
+
+      <PrepayDialog open={prepayOpen} onOpenChange={setPrepayOpen} onDone={refresh} />
       <EntryDrawer open={!!selected} onOpenChange={(v) => !v && setSelected(null)} entry={selected} kind="invoice" />
 
       <Dialog open={!!payTarget} onOpenChange={(v) => !v && !paying && setPayTarget(null)}>
@@ -283,6 +377,15 @@ export function FinanceReceivables({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function Total({ label, value, tone }: { label: string; value: number; tone?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-[color:var(--dojo-border)] px-2.5 py-2 sm:px-3">
+      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
+      <div className={cn("truncate font-display text-sm font-bold tabular-nums sm:text-base", tone)}>{brl(value)}</div>
     </div>
   );
 }

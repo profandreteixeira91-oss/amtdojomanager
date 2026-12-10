@@ -37,6 +37,8 @@ export type TuitionInvoice = {
   payment_link?: string | null;
   payment_provider?: string | null;
   provider?: string | null;
+  source?: string | null;
+  charge_kind?: string | null;
 };
 
 import { diffDaysISO, todayISO } from "@/lib/dates";
@@ -44,6 +46,7 @@ import { invoiceMethodLabel } from "@/lib/dojo/enum-labels";
 import { ShareInvoiceMenu } from "./ShareInvoice";
 import { EditPaymentButton } from "./EditPaymentButton";
 import type { InvoiceRow } from "./shared";
+import { invoiceKindLabel } from "@/lib/dojo/invoice-kind";
 
 const DUE_SOON_DAYS = 5;
 
@@ -76,10 +79,12 @@ function copy(text: string, label = "Copiado") {
  * showStudent: exibe o nome do aluno (usado no financeiro).
  */
 export function TuitionRow({
-  inv, showStudent, onMarkPaid, onDelete,
+  inv, showStudent, showKind, onMarkPaid, onDelete,
 }: {
   inv: TuitionInvoice;
   showStudent?: boolean;
+  /** Mostra o tipo da cobrança (Mensalidade, Venda...): usado em Contas a receber › Por aluno com todos os tipos. */
+  showKind?: boolean;
   onMarkPaid?: (id: string) => void;
   onDelete?: (id: string) => void;
 }) {
@@ -108,7 +113,12 @@ export function TuitionRow({
             )}
           </div>
           <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="truncate">{inv.description || "Mensalidade"}</span>
+            {showKind && (
+              <span className="shrink-0 rounded border border-[color:var(--dojo-border)] px-1 py-px text-[10px] font-medium uppercase tracking-wide">
+                {invoiceKindLabel(inv)}
+              </span>
+            )}
+            <span className="truncate">{inv.description || invoiceKindLabel(inv)}</span>
             <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" /> Vence {fmtDate(inv.due_date)}</span>
             {inv.paid_at && <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3 w-3" /> Pago {fmtDate(inv.paid_at)}</span>}
           </div>
@@ -195,15 +205,16 @@ export function TuitionRow({
 }
 
 /**
- * Agrupa mensalidades por aluno para o Financeiro.
+ * Agrupa as cobranças por aluno (Financeiro › Contas a receber › Por aluno).
  * Mostra sempre a próxima em aberto + expansão para o histórico.
  */
 export function TuitionByStudent({
-  invoices, onMarkPaid, onDelete,
+  invoices, onMarkPaid, onDelete, showKind = false,
 }: {
   invoices: TuitionInvoice[];
   onMarkPaid: (id: string) => void;
   onDelete?: (id: string) => void;
+  showKind?: boolean;
 }) {
   const groups = useMemo(() => {
     const map = new Map<string, { name: string; rows: TuitionInvoice[] }>();
@@ -229,7 +240,7 @@ export function TuitionByStudent({
     return (
       <Card className="border border-[color:var(--dojo-border)] p-8 text-center">
         <Wallet className="mx-auto h-8 w-8 text-muted-foreground/50" />
-        <p className="mt-2 text-sm text-muted-foreground">Nenhuma mensalidade encontrada.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Nenhuma cobrança nesta visão.</p>
       </Card>
     );
   }
@@ -255,12 +266,12 @@ export function TuitionByStudent({
               )}
             </div>
             {primary && (
-              <TuitionRow inv={primary} onMarkPaid={onMarkPaid} onDelete={onDelete} />
+              <TuitionRow inv={primary} showKind={showKind} onMarkPaid={onMarkPaid} onDelete={onDelete} />
             )}
             {isOpen && (
               <div className="mt-1 space-y-1 pl-3">
                 {g.rows.filter((r) => r.id !== primary?.id).map((r) => (
-                  <TuitionRow key={r.id} inv={r} onMarkPaid={onMarkPaid} onDelete={onDelete} />
+                  <TuitionRow key={r.id} inv={r} showKind={showKind} onMarkPaid={onMarkPaid} onDelete={onDelete} />
                 ))}
               </div>
             )}
