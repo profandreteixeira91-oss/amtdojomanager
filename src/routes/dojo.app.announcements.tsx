@@ -607,7 +607,8 @@ function ReadReportDialog({ id, onClose }: { id: string | null; onClose: () => v
               </div>
             </div>
             <section>
-              <h4 className="mb-1 text-sm font-semibold text-emerald-700">Confirmaram leitura</h4>
+              <h4 className="mb-1 text-sm font-semibold text-emerald-700">Leram</h4>
+              <p className="mb-1 text-xs text-muted-foreground">Aviso comum conta como lido quando o aluno abre. Se o aviso pede confirmação, só entra quem tocou em “Confirmar leitura”.</p>
               <div className="space-y-1">
                 {(q.data?.reads ?? []).map((r: any) => (
                   <div key={r.id} className="flex items-center justify-between rounded border px-2 py-1 text-sm">

@@ -177,6 +177,37 @@ export const confirmRead = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Abrir um aviso o marca como lido. O aviso que pede "Confirmar leitura" fica de fora: nele a leitura só conta
+ * pelo botão, que é o que a academia vê como confirmação no relatório de leituras.
+ */
+export const markAnnouncementOpened = createServerFn({ method: "POST" })
+  .middleware([requireStudentAuth])
+  .validator((i: unknown) => z.object({ id: uuid }).parse(i))
+  .handler(async ({ data, context }) => {
+    const studentId = await currentStudent(context.supabase);
+    if (!studentId) return { read: false };
+    const { data: visible } = await context.supabase.rpc("dojo_announcement_visible_to_student", {
+      _ann: data.id,
+      _student: studentId,
+    });
+    if (visible !== true) return { read: false };
+    const { data: ann } = await context.supabase
+      .from("dojo_announcements")
+      .select("owner_id, require_read_confirmation")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!ann || ann.require_read_confirmation) return { read: false };
+    const { error } = await context.supabase
+      .from("dojo_announcement_reads")
+      .upsert(
+        { announcement_id: data.id, student_id: studentId, owner_id: ann.owner_id, device: "app" },
+        { onConflict: "announcement_id,student_id", ignoreDuplicates: true },
+      );
+    if (error) throw new Error(error.message);
+    return { read: true };
+  });
+
 export const toggleLike = createServerFn({ method: "POST" })
   .middleware([requireStudentAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))

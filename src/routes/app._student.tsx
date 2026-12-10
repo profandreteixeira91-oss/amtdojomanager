@@ -167,7 +167,7 @@ function StudentShell() {
     <StudentThemeProvider branding={branding} appearance={config.appearance}>
       <StudentSplash />
       <InstallReminderBanner />
-      <div data-student-shell className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f4f5]">
+      <div data-student-shell className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f4f4f5]">
       <header
         className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
@@ -226,7 +226,7 @@ function StudentShell() {
       </header>
 
       <main
-        className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10"
+        className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 112px)" }}
       >
         {blockedFeature ? <FeatureUnavailable /> : <Outlet />}

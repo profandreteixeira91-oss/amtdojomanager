@@ -325,7 +325,7 @@ function ActionCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-bold text-neutral-900">{title}</span>
-          <span className="block truncate text-[12.5px] text-neutral-500">{desc}</span>
+          <span className="block text-[12.5px] leading-snug text-neutral-500">{desc}</span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-neutral-300" />
       </Card>

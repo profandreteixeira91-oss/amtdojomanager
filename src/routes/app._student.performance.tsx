@@ -107,7 +107,7 @@ function StudentPerformancePage() {
 
   if (home.isLoading || !id) {
     return (
-      <div className="mx-auto grid w-full min-w-0 max-w-3xl gap-4">
+      <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4">
         <Skeleton className="h-40 w-full rounded-2xl" />
         <Skeleton className="h-24 w-full rounded-2xl" />
         <Skeleton className="h-64 w-full rounded-2xl" />
@@ -116,7 +116,7 @@ function StudentPerformancePage() {
   }
 
   return (
-    <div data-student-performance className="mx-auto grid w-full min-w-0 max-w-3xl gap-5 lg:max-w-5xl">
+    <div data-student-performance className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-5 lg:max-w-5xl">
       <Link to="/app/home" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary">
         <ArrowLeft className="h-3 w-3" /> Voltar ao início
       </Link>

@@ -74,7 +74,7 @@ function VideosPage() {
       ) : (data?.length ?? 0) === 0 ? (
         <EmptyState icon={Film} title={q ? "Nenhum vídeo encontrado" : "Nenhum vídeo disponível"} description={q ? "Tente outra palavra." : "Quando a academia publicar vídeos para você, eles aparecem aqui."} />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {(data ?? []).map((v) => (
             <li key={v.id}>
               <button type="button" onClick={() => setPlaying(v)} className="block w-full text-left transition active:scale-[0.99]">

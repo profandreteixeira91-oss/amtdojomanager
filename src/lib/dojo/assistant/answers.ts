@@ -929,7 +929,9 @@ A frequência de cada aluno fica no perfil dele › “Frequência” (calendár
 2. Preencha título e conteúdo (imagem e vídeo são opcionais).
 3. Em “Público-alvo”, escolha todos os alunos ou filtre por turma, filial ou graduação.
 4. Deixe “Enviar notificação” ligado para o aviso chegar no celular.
-5. Clique em “Publicar” (“Salvar rascunho” guarda sem mostrar).`,
+5. Clique em “Publicar” (“Salvar rascunho” guarda sem mostrar).
+
+No app, o aviso fica marcado como lido quando o aluno o abre. Se você ligar “Confirmar leitura” no aviso, ele só conta como lido quando o aluno toca em “Confirmar leitura”. Quem leu aparece em “Leituras”, no card do aviso.`,
     tela: "/dojo/app/announcements",
     tutorial: "quadro-avisos",
     relacionadas: ["aviso-agendado", "notificacoes-aluno", "whatsapp"],

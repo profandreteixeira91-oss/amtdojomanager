@@ -1019,7 +1019,9 @@ body:has(.dojo-theme) [data-sidebar="sidebar"][data-mobile="true"] {
 /* ===== App do Aluno: trava definitiva de overflow horizontal ===== */
 html:has([data-student-shell]),
 body:has([data-student-shell]) {
+  /* clip (e não só hidden): com hidden o body vira área de rolagem e o header do app deixa de grudar no topo. */
   overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 

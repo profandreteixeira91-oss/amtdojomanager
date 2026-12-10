@@ -60,7 +60,7 @@ function StudentRankingPage() {
 
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-4">
+    <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4">
       {/* HERO */}
       <section
         className="relative overflow-hidden rounded-2xl text-white shadow-[0_20px_60px_-30px_rgba(220,38,38,0.65)]"

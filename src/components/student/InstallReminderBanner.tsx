@@ -86,7 +86,7 @@ export function InstallReminderBanner() {
 
   return (
     <div
-      className="sticky top-0 z-40 border-b border-red-700/40 bg-gradient-to-r from-red-600 to-red-700 text-white shadow-md lg:hidden"
+      className="relative z-40 border-b border-red-700/40 bg-gradient-to-r from-red-600 to-red-700 text-white shadow-md lg:hidden"
       style={{ paddingTop: "env(safe-area-inset-top)" }}
       role="region"
       aria-label="Instalar aplicativo"
@@ -96,10 +96,10 @@ export function InstallReminderBanner() {
           <Bell className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold leading-tight">
+          <div className="text-[13px] font-semibold leading-tight">
             Instale o app para receber avisos
           </div>
-          <div className="truncate text-[11px] text-white/85">
+          <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/85">
             Ative notificações de aulas, cobranças e recados.
           </div>
         </div>

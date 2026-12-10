@@ -92,7 +92,7 @@ function HomePage() {
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-5 overflow-x-hidden">
+    <div className="mx-auto grid w-full min-w-0 max-w-2xl grid-cols-1 gap-5">
       {!hasWelcome && !hasNextBlock && nextCard}
       {blocks.map((block) => (
         <div key={block.id} className="contents">
@@ -431,7 +431,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "ok
   return (
     <div className="min-w-0 rounded-2xl bg-neutral-50 px-3 py-2.5">
       <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">{label}</div>
-      <div className={`mt-0.5 truncate text-[13.5px] font-bold ${tone === "warn" ? "text-amber-700" : tone === "ok" ? "text-emerald-700" : "text-neutral-900"}`}>
+      <div className={`mt-0.5 text-[13.5px] font-bold leading-snug ${tone === "warn" ? "text-amber-700" : tone === "ok" ? "text-emerald-700" : "text-neutral-900"}`}>
         {value}
       </div>
     </div>

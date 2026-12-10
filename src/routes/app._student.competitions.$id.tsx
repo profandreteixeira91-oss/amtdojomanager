@@ -170,7 +170,7 @@ function StudentCompetitionDetail() {
             </div>
           ) : (
             <>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <Field label="Categoria" placeholder="Ex.: Adulto faixa roxa" value={category} onChange={setCategory} />
                 <Field label="Peso" placeholder="Ex.: Meio-pesado" value={weight} onChange={setWeight} />
               </div>

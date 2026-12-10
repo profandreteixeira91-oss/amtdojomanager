@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { EmptyState, ListSkeleton, PageHeader } from "@/components/student/ui";
 import {
-  listMyAnnouncements, getMyAnnouncement, confirmRead, toggleLike, addComment, deleteMyComment,
+  listMyAnnouncements, getMyAnnouncement, confirmRead, markAnnouncementOpened, toggleLike, addComment, deleteMyComment,
 } from "@/lib/student/announcements.functions";
 
 export const Route = createFileRoute("/app/_student/announcements")({
@@ -217,8 +217,26 @@ function AnnouncementDetail({ id, onClose }: { id: string; onClose: () => void }
 
   const confirmMut = useMutation({
     mutationFn: () => confirmFn({ data: { id, device: navigator.userAgent } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["student", "announcement", id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["student", "announcement", id] });
+      qc.invalidateQueries({ queryKey: ["student", "announcements"] });
+    },
   });
+
+  // Abrir o aviso já o marca como lido (menos o que pede confirmação, que segue pelo botão).
+  const openedFn = useServerFn(markAnnouncementOpened);
+  const loaded = q.data && !q.isPlaceholderData ? q.data : null;
+  const needsMark = !!loaded?.student_id && !loaded.read && !loaded.announcement?.require_read_confirmation;
+  useEffect(() => {
+    if (!needsMark) return;
+    openedFn({ data: { id } })
+      .then((r) => {
+        if (!r.read) return;
+        qc.setQueryData(["student", "announcement", id], (old: any) => (old ? { ...old, read: true, read_at: new Date().toISOString() } : old));
+        qc.invalidateQueries({ queryKey: ["student", "announcements"] });
+      })
+      .catch(() => {});
+  }, [needsMark, id, openedFn, qc]);
   const likeMut = useMutation({
     mutationFn: () => likeFn({ data: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["student", "announcement", id] }),
