@@ -1016,6 +1016,11 @@ body:has(.dojo-theme) [data-sidebar="sidebar"][data-mobile="true"] {
   }
 }
 
+/* Logo do AMT Dojo Manager: versão clara por padrão; no tema escuro do painel, a transparente com letras brancas. */
+.dojo-logo-dark { display: none !important; }
+html[data-dojo-theme="dark"] .dojo-logo-light:not(.dojo-keep-light *) { display: none !important; }
+html[data-dojo-theme="dark"] .dojo-logo-dark:not(.dojo-keep-light *) { display: inline-block !important; }
+
 /* ===== App do Aluno: trava definitiva de overflow horizontal ===== */
 html:has([data-student-shell]),
 body:has([data-student-shell]) {
