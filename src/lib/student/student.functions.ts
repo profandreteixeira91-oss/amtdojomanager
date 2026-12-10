@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 import { requireStudentAuth } from "@/integrations/supabase/student-auth-middleware";
 import { fetchActiveStudent, getActiveStudentId } from "./_me";
 import { dayISO, eachDayISO, todayISO, weekdayISO } from "@/lib/dates";
@@ -11,8 +12,9 @@ export const getMyStudent = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const data = await fetchActiveStudent<any>(
       context.supabase,
-      "id, owner_id, full_name, email, phone, photo_url, current_belt_id, current_degree, checkin_pin, qr_token, birth_date, cpf, address, street, address_number, address_complement, neighborhood, city, state, zip, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship, notes",
+      "id, owner_id, full_name, email, phone, photo_url, current_belt_id, current_degree, checkin_pin, qr_token, birth_date, cpf, address, street, address_number, address_complement, neighborhood, city, state, zip, emergency_contact_name, emergency_contact_phone, emergency_contact_relationship",
     );
+    // `notes` são as anotações internas da academia sobre o aluno: nunca vão para o app.
     return data;
   });
 
@@ -116,7 +118,6 @@ const profileUpdateSchema = z.object({
   emergency_contact_name: z.string().max(120).optional().nullable(),
   emergency_contact_phone: z.string().max(30).optional().nullable(),
   emergency_contact_relationship: z.string().max(60).optional().nullable(),
-  notes: z.string().max(2000).optional().nullable(),
 });
 
 export const updateMyProfile = createServerFn({ method: "POST" })
@@ -600,7 +601,13 @@ export const getMyGraduations = createServerFn({ method: "GET" })
         .not("applied_at", "is", null)
         .order("graduation_date", { ascending: false }),
     ]);
-    return { current: current ? { ...current, degree: me.current_degree ?? 0 } : null, history: history ?? [] };
+    // Observações geradas pelo sistema (importação, cadastro, implantação) são internas da academia.
+    const internalNote = /^(importa[cç][aã]o|cadastro inicial|registrado no cadastro|gradua[cç][aã]o de origem|faixa informada na implanta)/i;
+    const cleaned = (history ?? []).map((g: any) => ({
+      ...g,
+      notes: g.notes && !internalNote.test(String(g.notes).trim()) ? g.notes : null,
+    }));
+    return { current: current ? { ...current, degree: me.current_degree ?? 0 } : null, history: cleaned };
   });
 
 // ============ Certificados ============
@@ -616,6 +623,54 @@ export const getMyCertificates = createServerFn({ method: "GET" })
       .eq("student_id", me.id)
       .order("issued_at", { ascending: false });
     return data ?? [];
+  });
+
+/**
+ * Um certificado do aluno com o modelo usado na emissão, para o app desenhar, mostrar e gerar o PDF.
+ * Emissões pela graduação e pela ficha do aluno não salvam PDF; sem o modelo o aluno não teria como ver.
+ * O modelo é lido com service_role (a RLS dos modelos só libera o dono), sempre depois de confirmar que
+ * o certificado é do aluno ativo e filtrando pelo mesmo `owner_id`.
+ */
+export const getMyCertificate = createServerFn({ method: "GET" })
+  .middleware([requireStudentAuth])
+  .validator((i: unknown) => z.object({ id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido") }).parse(i))
+  .handler(async ({ data, context }) => {
+    const meId = await getActiveStudentId(context.supabase);
+    if (!meId) throw new Error("Aluno não encontrado");
+    const { data: cert, error } = await context.supabase
+      .from("dojo_certificates")
+      .select("id, public_hash, pdf_url, issued_at, values, template_id, owner_id")
+      .eq("id", data.id)
+      .eq("student_id", meId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!cert) throw new Error("Certificado não encontrado");
+
+    let template: {
+      name: string; background_url: string; width: number; height: number; fields: Json; variables: Json | null;
+    } | null = null;
+    if (cert.template_id) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: tpl } = await supabaseAdmin
+        .from("dojo_certificate_templates")
+        .select("name, background_url, width, height, fields, variables")
+        .eq("id", cert.template_id)
+        .eq("owner_id", cert.owner_id)
+        .maybeSingle();
+      template = tpl ?? null;
+    }
+    const values: Record<string, string> = {};
+    for (const [k, v] of Object.entries((cert.values ?? {}) as Record<string, unknown>)) {
+      if (v != null) values[k] = String(v);
+    }
+    return {
+      id: cert.id,
+      public_hash: cert.public_hash,
+      pdf_url: cert.pdf_url,
+      issued_at: cert.issued_at,
+      values,
+      template,
+    };
   });
 
 // ============ Financeiro ============
@@ -663,18 +718,61 @@ export const getMyCompetitions = createServerFn({ method: "GET" })
 export const getMyVideos = createServerFn({ method: "GET" })
   .middleware([requireStudentAuth])
   .validator((i: unknown) =>
-    z.object({ q: z.string().optional(), categoryId: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido").optional() }).parse(i ?? {}),
+    z.object({ q: z.string().max(100).optional(), categoryId: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido").optional() }).parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
+    const me = await fetchActiveStudent<{ id: string; owner_id: string; unit_id: string | null; current_belt_id: string | null }>(
+      context.supabase,
+      "id, owner_id, unit_id, current_belt_id",
+    );
+    if (!me) return [];
+    const nowIso = new Date().toISOString();
+    // A RLS libera todos os vídeos da academia: rascunho, privado, arquivado e agendado ficam fora aqui.
     let q = context.supabase
       .from("dojo_videos")
-      .select("id, title, description, thumbnail_url, duration_seconds, category_id, published_at, video_source, video_url")
+      .select("id, title, description, thumbnail_url, duration_seconds, category_id, published_at, scheduled_at, video_source, video_url, teacher_name, access_rules")
+      .eq("owner_id", me.owner_id)
+      .eq("status", "published")
+      .is("archived_at", null)
       .order("published_at", { ascending: false })
-      .limit(60);
-    if (data.q) q = q.ilike("title", `%${data.q}%`);
+      .limit(120);
+    if (data.q) q = q.ilike("title", `%${data.q.replace(/[%_]/g, "")}%`);
     if (data.categoryId) q = q.eq("category_id", data.categoryId);
     const { data: rows } = await q;
-    return rows ?? [];
+    const list = (rows ?? []).filter((v: any) => (!v.scheduled_at || v.scheduled_at <= nowIso) && (!v.published_at || v.published_at <= nowIso));
+
+    // Regras de acesso (turma, modalidade, faixa, plano, unidade, aluno): o contexto só é lido se algum vídeo usar.
+    const hasRules = (v: any) => Object.values((v.access_rules ?? {}) as Record<string, unknown>).some((x) => Array.isArray(x) && x.length > 0);
+    let allowed = list;
+    if (list.some(hasRules)) {
+      const [{ data: cls }, { data: grads }, { data: enr }] = await Promise.all([
+        context.supabase.from("dojo_class_students").select("class_id, dojo_classes(modality, teacher_id)").eq("student_id", me.id).eq("status", "active"),
+        context.supabase.from("dojo_graduations").select("belt_id").eq("student_id", me.id).not("applied_at", "is", null),
+        context.supabase.from("dojo_enrollments").select("plan_id").eq("student_id", me.id).eq("status", "active"),
+      ]);
+      const ctx: Record<string, Set<string>> = {
+        classes: new Set((cls ?? []).map((c: any) => c.class_id)),
+        modalities: new Set((cls ?? []).map((c: any) => c.dojo_classes?.modality).filter(Boolean)),
+        teachers: new Set((cls ?? []).map((c: any) => c.dojo_classes?.teacher_id).filter(Boolean)),
+        belts: new Set([me.current_belt_id, ...(grads ?? []).map((g: any) => g.belt_id)].filter(Boolean) as string[]),
+        plans: new Set((enr ?? []).map((e: any) => e.plan_id).filter(Boolean)),
+        units: new Set([me.unit_id].filter(Boolean) as string[]),
+        students: new Set([me.id]),
+      };
+      ctx.graduations = ctx.belts;
+      allowed = list.filter((v: any) => {
+        const rules = (v.access_rules ?? {}) as Record<string, unknown>;
+        return Object.entries(rules).every(([k, vals]) => {
+          if (!Array.isArray(vals) || vals.length === 0) return true;
+          const have = ctx[k];
+          return !!have && vals.some((x) => have.has(String(x)));
+        });
+      });
+    }
+    return allowed.map(({ access_rules: _r, scheduled_at: _s, ...v }: any) => v as {
+      id: string; title: string; description: string | null; thumbnail_url: string | null; duration_seconds: number | null;
+      category_id: string | null; published_at: string | null; video_source: string; video_url: string | null; teacher_name: string | null;
+    });
   });
 
 // ============ Notificações ============
@@ -698,6 +796,20 @@ export const markNotificationRead = createServerFn({ method: "POST" })
       .from("dojo_student_notifications")
       .update({ read_at: new Date().toISOString() })
       .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const markAllMyNotificationsRead = createServerFn({ method: "POST" })
+  .middleware([requireStudentAuth])
+  .handler(async ({ context }) => {
+    const meId = await getActiveStudentId(context.supabase);
+    if (!meId) return { ok: true };
+    const { error } = await context.supabase
+      .from("dojo_student_notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("student_id", meId)
+      .is("read_at", null);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -747,44 +859,58 @@ export const listMyStudents = createServerFn({ method: "GET" })
     }>;
   });
 
-// ============ Grade de aulas (todas as turmas do dojo — somente leitura) ============
+// ============ Minhas turmas (só as turmas em que o aluno está matriculado) ============
 
-export const getDojoClassGrid = createServerFn({ method: "GET" })
+export type MyClass = {
+  id: string;
+  name: string;
+  modality: string | null;
+  level: string | null;
+  teacher_name: string | null;
+  color: string | null;
+  description: string | null;
+  unit_name: string | null;
+  space_name: string | null;
+  enrolled_at: string | null;
+  schedules: Array<{ id: string; weekday: number; start_time: string; end_time: string | null }>;
+};
+
+/**
+ * Turmas do aluno ativo. Antes o app mostrava a grade da academia inteira; o aluno só vê
+ * as próprias turmas (matrícula ativa em `dojo_class_students`).
+ */
+export const getMyClasses = createServerFn({ method: "GET" })
   .middleware([requireStudentAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }): Promise<MyClass[]> => {
     const meId = await getActiveStudentId(context.supabase);
-    if (!meId) return { classes: [], units: [], myClassIds: [] };
-
-    const { data: me } = await context.supabase
-      .from("dojo_students")
-      .select("id, owner_id")
-      .eq("id", meId)
-      .maybeSingle();
-    if (!me) return { classes: [], units: [], myClassIds: [] };
-
-    const [{ data: classes, error: classesError }, { data: units }, { data: mine }] = await Promise.all([
-      context.supabase
-        .from("dojo_classes")
-        .select(
-          "id, name, modality, teacher_name, color, unit_id, max_students, level, status, schedules:dojo_class_schedules(id, weekday, start_time, end_time)",
-        )
-        .eq("owner_id", me.owner_id)
-        .order("name"),
-      context.supabase.from("dojo_units").select("id, name").eq("owner_id", me.owner_id),
-      context.supabase
-        .from("dojo_class_students")
-        .select("class_id")
-        .eq("student_id", me.id)
-        .eq("status", "active"),
-    ]);
-    if (classesError) throw new Error(classesError.message);
-
-    return {
-      classes: (classes ?? [])
-        .filter((c: any) => c.status !== "inactive")
-        .map((c: any) => ({ ...c, capacity: c.max_students ?? null })),
-      units: units ?? [],
-      myClassIds: Array.from(new Set((mine ?? []).map((m: any) => m.class_id))),
-    };
+    if (!meId) return [];
+    const { data: rows, error } = await context.supabase
+      .from("dojo_class_students")
+      .select(
+        "enrolled_at, dojo_classes(id, name, modality, level, teacher_name, color, description, status, unit:dojo_units(name), space:dojo_spaces(name), schedules:dojo_class_schedules(id, weekday, start_time, end_time))",
+      )
+      .eq("student_id", meId)
+      .eq("status", "active");
+    if (error) throw new Error(error.message);
+    const byId = new Map<string, MyClass>();
+    for (const r of (rows ?? []) as any[]) {
+      const c = r.dojo_classes;
+      if (!c || c.status === "inactive" || byId.has(c.id)) continue;
+      byId.set(c.id, {
+        id: c.id,
+        name: c.name,
+        modality: c.modality ?? null,
+        level: c.level ?? null,
+        teacher_name: c.teacher_name ?? null,
+        color: c.color ?? null,
+        description: c.description ?? null,
+        unit_name: c.unit?.name ?? null,
+        space_name: c.space?.name ?? null,
+        enrolled_at: r.enrolled_at ?? null,
+        schedules: ((c.schedules ?? []) as any[])
+          .map((s) => ({ id: s.id, weekday: Number(s.weekday), start_time: s.start_time ?? "", end_time: s.end_time ?? null }))
+          .sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time)),
+      });
+    }
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   });
-

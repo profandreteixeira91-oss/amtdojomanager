@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Trophy, Loader2, Users, Crown, Flame, TrendingUp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getMyClassRanking } from "@/lib/student/ranking.functions";
+import { getMyClassRanking, type RankingRow } from "@/lib/student/ranking.functions";
 
 export const Route = createFileRoute("/app/_student/ranking")({
   head: () => ({
@@ -37,48 +37,11 @@ function StudentRankingPage() {
   const activeClassId = data?.classId ?? "";
   const activeClass = classes.find((c) => c.id === activeClassId);
 
-  const rows = useMemo(() => {
-    if (!data) return [] as Array<{ id: string; full_name: string; photo_url: string | null; count: number; rank: number; isMe: boolean }>;
-    const list = data.students.map((s: any) => ({
-      id: s.id,
-      full_name: s.full_name as string,
-      photo_url: (s.photo_url as string | null) ?? null,
-      count: data.counts[s.id] ?? 0,
-      isMe: s.id === data.me.id,
-    }));
-    list.sort((a, b) => b.count - a.count || a.full_name.localeCompare(b.full_name));
-    let lastCount: number | null = null;
-    let lastRank = 0;
-    return list.map((r, idx) => {
-      const rank = r.count === lastCount ? lastRank : idx + 1;
-      lastCount = r.count; lastRank = rank;
-      return { ...r, rank };
-    });
-  }, [data]);
-
-  // Ranking geral da academia (resumo mostrado quando nenhuma turma está selecionada)
-  const overallRows = useMemo(() => {
-    const overall = (data as any)?.overall as
-      | { students: Array<{ id: string; full_name: string; photo_url: string | null }>; counts: Record<string, number>; total_students: number }
-      | undefined;
-    if (!overall) return [] as Array<{ id: string; full_name: string; photo_url: string | null; count: number; rank: number; isMe: boolean }>;
-    const meId = data?.me.id ?? "";
-    const list = overall.students.map((s) => ({
-      id: s.id,
-      full_name: s.full_name,
-      photo_url: s.photo_url ?? null,
-      count: overall.counts[s.id] ?? 0,
-      isMe: s.id === meId,
-    }));
-    list.sort((a, b) => b.count - a.count || a.full_name.localeCompare(b.full_name));
-    let lastCount: number | null = null;
-    let lastRank = 0;
-    return list.map((r, idx) => {
-      const rank = r.count === lastCount ? lastRank : idx + 1;
-      lastCount = r.count; lastRank = rank;
-      return { ...r, rank };
-    });
-  }, [data]);
+  // Posições calculadas no servidor: chegam só o top 10 e a linha do próprio aluno.
+  const rows: RankingRow[] = data?.rows ?? [];
+  const overallRows: RankingRow[] = data?.overall?.rows ?? [];
+  const overallTotal = data?.overall?.total_students ?? 0;
+  const classTotal = data?.total_students ?? 0;
 
   const myTotal = data?.me.total_checkins ?? 0;
   const podium = rows.slice(0, 3);
@@ -150,7 +113,7 @@ function StudentRankingPage() {
                 </div>
                 <div className="text-[10px] text-neutral-300">
                   {(showOverall ? myOverallRow?.count : myRow?.count) ?? 0} check-ins
-                  {showOverall && overallRows.length ? ` · de ${overallRows.length}` : ""}
+                  {showOverall && overallTotal ? ` · de ${overallTotal}` : !showOverall && classTotal ? ` · de ${classTotal}` : ""}
                 </div>
               </div>
             )}
@@ -243,13 +206,13 @@ function StudentRankingPage() {
                 <div aria-hidden className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${s.gradient}`} />
                 <div className="relative flex flex-row items-center gap-3 p-3 sm:flex-col sm:gap-2 sm:p-5 sm:text-center">
                   <div className="text-3xl leading-none sm:text-4xl">{s.medal}</div>
-                  <Avatar url={p.photo_url} name={p.full_name} size={52} />
+                  <Avatar url={p.photo_url} name={p.name} size={52} />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:items-center">
                     <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] ${s.chip}`}>
                       {s.label}
                     </span>
                     <div className="line-clamp-1 max-w-full text-sm font-semibold">
-                      {p.isMe ? `${p.full_name} (você)` : p.full_name}
+                      {p.name}
                     </div>
                     <div className="flex items-baseline gap-1.5">
                       <div className={`bg-gradient-to-br bg-clip-text font-display text-2xl font-black leading-none text-transparent sm:text-3xl ${s.gradient}`}>
@@ -268,7 +231,8 @@ function StudentRankingPage() {
       {/* LISTA COMPLETA */}
       {(() => {
         const displayRows = showOverall ? overallRows : rows;
-        const listTitle = showOverall ? "Ranking geral da academia" : "Classificação completa";
+        const listTitle = showOverall ? "Ranking geral da academia" : "Classificação da turma";
+        const totalShown = showOverall ? overallTotal : classTotal;
         return (
       <section className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
         <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-red-500 via-red-400 to-amber-400" />
@@ -280,13 +244,13 @@ function StudentRankingPage() {
             <div className="min-w-0">
               <div className="truncate text-sm font-bold">{listTitle}</div>
               <div className="truncate text-[11px] text-neutral-500">
-                {showOverall ? `${periodLabel[period]} · todos os alunos ativos` : periodLabel[period]}
+                {`${periodLabel[period]} · top 10 e a sua posição`}
               </div>
             </div>
           </div>
-          {displayRows.length > 0 && (
+          {totalShown > 0 && (
             <span className="shrink-0 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-600">
-              {displayRows.length} {displayRows.length === 1 ? "aluno" : "alunos"}
+              {totalShown} {totalShown === 1 ? "aluno" : "alunos"}
             </span>
           )}
         </div>
@@ -308,14 +272,15 @@ function StudentRankingPage() {
           </div>
         ) : (
           <ul className="divide-y divide-neutral-100">
-            {displayRows.map((r) => {
+            {displayRows.map((r, idx) => {
               const max = displayRows[0]?.count || 1;
+              const gap = idx > 0 && r.rank - displayRows[idx - 1].rank > 1 && r.isMe;
               const pct = Math.max(4, Math.round((r.count / max) * 100));
               const isTop = r.rank <= 3;
               return (
                 <li
                   key={r.id}
-                  className={`grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-3 sm:px-4 ${
+                  className={`${gap ? "border-t-2 border-dashed border-neutral-200 " : ""}grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-3 sm:px-4 ${
                     isTop ? "bg-gradient-to-r from-red-50/40 via-transparent to-transparent" : ""
                   } ${r.isMe ? "bg-red-50/60" : ""}`}
                 >
@@ -330,11 +295,11 @@ function StudentRankingPage() {
                   </div>
 
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar url={r.photo_url} name={r.full_name} size={34} />
+                    <Avatar url={r.photo_url} name={r.name} size={34} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <div className="truncate text-[13px] font-semibold">
-                          {r.isMe ? `${r.full_name} (você)` : r.full_name}
+                          {r.name}
                         </div>
                         {r.rank === 1 && <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
                       </div>

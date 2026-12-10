@@ -907,7 +907,7 @@ A frequência de cada aluno fica no perfil dele › “Frequência” (calendár
       "aluno mais frequente",
       "classificação por presença",
     ],
-    resposta: `O [Ranking](/dojo/app/ranking) ordena os alunos de cada turma pela quantidade de check-ins. Escolha a turma e alterne entre “Total”, “Ano”, “Mês” e “Semana”. O aluno vê o mesmo ranking no app, o que estimula a frequência.`,
+    resposta: `O [Ranking](/dojo/app/ranking) ordena os alunos de cada turma pela quantidade de check-ins. Escolha a turma e alterne entre “Total”, “Ano”, “Mês” e “Semana”. No app, o aluno vê o top 10 e a própria posição, com nome abreviado (ex.: “Maria L.”) e foto só de quem autorizou o uso de imagem, o que estimula a frequência.`,
     tela: "/dojo/app/ranking",
     tutorial: "ranking-checkins",
     relacionadas: ["presencas"],
@@ -1032,7 +1032,7 @@ A nova faixa já aparece no app do aluno. Graduação com data futura fica agend
       "imprimir certificado",
       "certificado para os alunos",
     ],
-    resposta: `Em [Certificados](/dojo/app/certificates), clique em “Emitir certificado”, escolha o modelo, marque os alunos e clique em “Emitir”. Na graduação, “Confirmar e emitir certificados” já faz isso. Os certificados aparecem no app do aluno e podem ser exportados em PNG ou JPG, ou impressos.`,
+    resposta: `Em [Certificados](/dojo/app/certificates), clique em “Emitir certificado”, escolha o modelo, marque os alunos e clique em “Emitir”. Na graduação, “Confirmar e emitir certificados” já faz isso. Os certificados aparecem no app do aluno, em Certificados, onde ele toca em “Visualizar” para ver e em “Baixar PDF” para salvar o arquivo. No painel, podem ser exportados em PNG ou JPG, ou impressos.`,
     tela: "/dojo/app/certificates",
     tutorial: "emitir-certificado",
     relacionadas: ["modelo-certificado", "graduar-aluno"],
@@ -1121,7 +1121,7 @@ Precisa de um modelo: em Avaliações › Modelos use um pronto da AMT ou crie o
 3. Origem: envio do arquivo, YouTube, Vimeo ou URL externa.
 4. Clique em “Publicar” (“Salvar rascunho” guarda sem mostrar aos alunos).
 
-Os vídeos publicados aparecem no app do aluno.`,
+Os vídeos publicados aparecem no app do aluno, que assiste dentro do próprio app. Rascunhos e vídeos arquivados não aparecem.`,
     tela: "/dojo/app/videos",
     tutorial: "biblioteca-videos",
     relacionadas: ["plano-aula", "app-aluno-recursos"],
@@ -1568,7 +1568,7 @@ Se o perfil diz que o aluno ainda não ativou o app, ele mesmo cria a senha no p
       "o que tem no app",
       "carteirinha digital",
     ],
-    resposta: `No App do Aluno ele faz check-in, vê agenda e horários, carteirinha digital, faturas e pagamentos, graduações, certificados, avaliações, desempenho, ranking e competições, assiste aos vídeos, lê os avisos e notícias, assina documentos e recebe notificações.`,
+    resposta: `No App do Aluno ele faz check-in, vê a próxima aula e “Minhas turmas” (só as turmas em que está matriculado, com os horários e as aulas canceladas), carteirinha digital, faturas e pagamentos, graduações, certificados, avaliações, desempenho, ranking e competições, assiste aos vídeos, lê os avisos e notícias, assina documentos e recebe notificações.`,
     tela: "/dojo/app/student-app-qr",
     relacionadas: ["app-acesso", "notificacoes-aluno"],
   },

@@ -403,16 +403,18 @@ function StudentDetail() {
   };
 
   const doAddGrad = async () => {
+    if (gradBusy) return;
     if (!grad.belt_id) return void toast.error("Escolha a faixa");
     setGradBusy(true);
     try {
-      await addGrad({
+      const res = await addGrad({
         data: {
           student_id: id, belt_id: grad.belt_id, degree: Number(grad.degree), graduation_date: grad.graduation_date,
           evaluator: grad.evaluator, notes: grad.notes,
         },
       });
-      toast.success("Graduação registrada");
+      if (res?.duplicate) toast.info("Esta graduação já estava registrada nesta data: nada foi duplicado.");
+      else toast.success("Graduação registrada");
       refresh();
       setGrad((g) => ({ ...g, open: false, evaluator: "", notes: "" }));
     } catch (e: any) { toast.error(e.message); }

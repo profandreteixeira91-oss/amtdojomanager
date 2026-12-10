@@ -835,6 +835,11 @@ export const staffRegisterGraduation = createServerFn({ method: "POST" })
 
     const today = todayISO();
     const scheduled = data.graduation_date > today;
+    // Trava contra duplicidade: mesma faixa/grau/data para o aluno já está registrada.
+    const { findExistingGraduations, graduationKey } = await import("@/lib/dojo/graduation-dedupe");
+    if ((await findExistingGraduations(admin, [data])).has(graduationKey(data))) {
+      throw new Error("Esta graduação já está registrada para o aluno nesta data.");
+    }
     const { error } = await admin.from("dojo_graduations").insert({
       owner_id: owner,
       student_id: data.student_id,

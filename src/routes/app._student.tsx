@@ -11,8 +11,9 @@ import { getMyBranding, getMyStudent } from "@/lib/student/student.functions";
 import { getMyAccessBlock } from "@/lib/student/access.functions";
 import { toast } from "sonner";
 import { getStudentAppConfig } from "@/lib/student-app/config.functions";
-import { DEFAULT_CONFIG, type FeatureKey } from "@/lib/student-app/schema";
-import { Bell, LogOut } from "lucide-react";
+import { DEFAULT_CONFIG } from "@/lib/student-app/schema";
+import { Bell, Lock, LogOut } from "lucide-react";
+import { featureForPath, isRouteEnabled } from "@/lib/student-app/route-features";
 import { PushToggle } from "@/components/student/PushToggle";
 import { PushActivationPrompt } from "@/components/student/PushActivationPrompt";
 import { InstallReminderBanner } from "@/components/student/InstallReminderBanner";
@@ -107,6 +108,7 @@ function StudentShell() {
         { event: "*", schema: "public", table: "dojo_class_students", filter: `student_id=eq.${studentId}` },
         () => {
           queryClient.invalidateQueries({ queryKey: ["student", "agenda"] });
+          queryClient.invalidateQueries({ queryKey: ["student", "my-classes"] });
           queryClient.invalidateQueries({ queryKey: ["student", "home"] });
           queryClient.invalidateQueries({ queryKey: ["student", "ranking"] });
           queryClient.invalidateQueries({ queryKey: ["student", "me"] });
@@ -149,6 +151,13 @@ function StudentShell() {
     navigate({ to: "/app/login", replace: true });
   }
 
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Recurso desligado pela academia não abre nem pelo endereço digitado ou por um link antigo.
+  const blockedFeature = (() => {
+    const f = featureForPath(pathname);
+    return f && config.features[f] === false ? f : null;
+  })();
+
   const appName = config.appearance.app_name || branding?.trade_name || "Portal do Aluno";
   const logo = config.appearance.logo_url || branding?.logo_url;
 
@@ -158,7 +167,7 @@ function StudentShell() {
     <StudentThemeProvider branding={branding} appearance={config.appearance}>
       <StudentSplash />
       <InstallReminderBanner />
-      <div data-student-shell className="min-h-screen w-full max-w-full overflow-x-hidden">
+      <div data-student-shell className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f4f5]">
       <header
         className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/85 backdrop-blur-xl"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
@@ -216,8 +225,11 @@ function StudentShell() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 pb-28 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10">
-        <Outlet />
+      <main
+        className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 112px)" }}
+      >
+        {blockedFeature ? <FeatureUnavailable /> : <Outlet />}
       </main>
 
       <div className="lg:hidden">
@@ -229,19 +241,24 @@ function StudentShell() {
   );
 }
 
-const ROUTE_FEATURE: Record<string, FeatureKey> = {
-  "/app/agenda": "agenda",
-  "/app/checkin": "checkin",
-  "/app/videos": "videos",
-  "/app/graduations": "graduations",
-  "/app/certificates": "certificates",
-  "/app/finance": "finance",
-  "/app/competitions": "competitions",
-  "/app/profile": "profile",
-  "/app/documents": "documents",
-  "/app/notifications": "news",
-  "/app/announcements": "announcements",
-};
+function FeatureUnavailable() {
+  return (
+    <div className="mx-auto mt-10 max-w-sm rounded-[22px] bg-white px-6 py-10 text-center shadow-sm ring-1 ring-black/[0.05]">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-neutral-100 text-neutral-400">
+        <Lock className="h-6 w-6" />
+      </span>
+      <p className="mt-4 text-[15px] font-semibold text-neutral-800">Recurso indisponível</p>
+      <p className="mt-1 text-[13px] text-neutral-500">Sua academia não liberou esta área do app.</p>
+      <Link
+        to="/app/home"
+        className="mt-5 inline-flex h-11 items-center justify-center rounded-2xl px-5 text-[14px] font-semibold text-white"
+        style={{ background: "var(--sa-button, var(--sa-primary, #dc2626))" }}
+      >
+        Voltar ao início
+      </Link>
+    </div>
+  );
+}
 
 function iconFor(name: string) {
   return studentAppIcon(name);
@@ -249,11 +266,7 @@ function iconFor(name: string) {
 
 function DesktopNav({ items, features }: { items: any[]; features: any }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const filtered = items.filter((it) => {
-    if (it.route === "/app/home") return true;
-    const f = ROUTE_FEATURE[it.route];
-    return f ? features[f] !== false : true;
-  });
+  const filtered = items.filter((it) => isRouteEnabled(it.route, features));
   return (
     <nav className="hidden min-w-0 flex-1 justify-center lg:flex">
       <ul className="flex items-center gap-1">

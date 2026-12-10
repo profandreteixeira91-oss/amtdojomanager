@@ -121,6 +121,13 @@ export const getMyAnnouncement = createServerFn({ method: "GET" })
       };
     }
 
+    // Mesmo filtro da lista: aviso direcionado a outra turma/grupo não abre pelo link.
+    const { data: visible } = await context.supabase.rpc("dojo_announcement_visible_to_student", {
+      _ann: data.id,
+      _student: studentId,
+    });
+    if (visible !== true) throw new Error("Aviso não encontrado");
+
     const [ann, comments, myLike, myRead, likeCount] = await Promise.all([
       context.supabase.from("dojo_announcements")
         .select("*, category:dojo_announcement_categories(id, name, color, icon)")

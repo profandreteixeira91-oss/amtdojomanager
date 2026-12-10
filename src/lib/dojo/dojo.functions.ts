@@ -671,6 +671,10 @@ export const addDojoGraduation = createServerFn({ method: "POST" })
     // informada: nasce aplicado, sem "Parabéns" para o aluno. Só data futura
     // fica agendada e é aplicada (com aviso) no dia, pelo cron.
     const isFuture = String(data.graduation_date).slice(0, 10) > todayISO();
+    // Trava contra duplicidade (clique repetido, cadastro salvo duas vezes).
+    const { findExistingGraduations, graduationKey } = await import("@/lib/dojo/graduation-dedupe");
+    const dup = (await findExistingGraduations(context.supabase, [data])).get(graduationKey(data));
+    if (dup) return { id: dup.id as string, duplicate: true as const };
     const { data: row, error } = await context.supabase
       .from("dojo_graduations")
       .insert({
@@ -718,7 +722,7 @@ export const addDojoGraduation = createServerFn({ method: "POST" })
         .update({ current_belt_id: data.belt_id, current_degree: data.degree })
         .eq("id", data.student_id);
     }
-    return { id: row.id };
+    return { id: row.id as string, duplicate: false as const };
   });
 
 export const updateDojoGraduation = createServerFn({ method: "POST" })
@@ -1996,7 +2000,7 @@ export const addBulkGraduation = createServerFn({ method: "POST" })
     }).parse(i);
   })
   .handler(async ({ data, context }) => {
-    const items = data.items && data.items.length > 0
+    const requested = data.items && data.items.length > 0
       ? data.items
       : (data.student_ids ?? []).map(sid => ({
           student_id: sid,
@@ -2005,6 +2009,28 @@ export const addBulkGraduation = createServerFn({ method: "POST" })
           fee_amount: null as number | null | undefined,
           paid: false as boolean | undefined,
         }));
+
+    // Trava contra duplicidade: um aluno por envio, e a mesma faixa/grau/data já gravada não é
+    // registrada de novo (nem cobrada, nem avisada). O registro original volta em `graduations`
+    // para a etapa de certificados seguir normalmente.
+    const { findExistingGraduations, graduationKey } = await import("@/lib/dojo/graduation-dedupe");
+    const uniqueRequested = Array.from(new Map(requested.map((it) => [it.student_id, it])).values());
+    const existing = await findExistingGraduations(
+      context.supabase,
+      uniqueRequested.map((it) => ({ ...it, graduation_date: data.graduation_date })),
+    );
+    const alreadyRegistered = uniqueRequested
+      .map((it) => existing.get(graduationKey({ ...it, graduation_date: data.graduation_date })))
+      .filter(Boolean) as Array<{ id: string; student_id: string; belt_id: string; degree: number; fee_amount: number | null }>;
+    const items = uniqueRequested.filter(
+      (it) => !existing.has(graduationKey({ ...it, graduation_date: data.graduation_date })),
+    );
+    const skippedResult = alreadyRegistered.map((g) => ({
+      id: g.id, student_id: g.student_id, belt_id: g.belt_id, degree: g.degree, fee_amount: g.fee_amount,
+    }));
+    if (items.length === 0) {
+      return { count: 0, graduations: skippedResult, invoices: [], skipped: skippedResult.length };
+    }
 
     // Buscar preços padrão por faixa
     const { data: settingsRow } = await context.supabase
@@ -2165,7 +2191,12 @@ export const addBulkGraduation = createServerFn({ method: "POST" })
       console.warn("[bulkAddDojoGraduations] push falhou:", (err as any)?.message ?? err);
     }
 
-    return { count: inserted?.length ?? 0, graduations: inserted ?? [], invoices: invoicesCreated };
+    return {
+      count: inserted?.length ?? 0,
+      graduations: [...(inserted ?? []), ...skippedResult],
+      invoices: invoicesCreated,
+      skipped: skippedResult.length,
+    };
   });
 
 

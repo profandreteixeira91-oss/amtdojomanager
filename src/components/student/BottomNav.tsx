@@ -1,53 +1,45 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { studentAppIcon } from "@/lib/student-app/icons";
-import type { NavItem, Features, FeatureKey } from "@/lib/student-app/schema";
+import type { NavItem, Features } from "@/lib/student-app/schema";
+import { isRouteEnabled } from "@/lib/student-app/route-features";
 
-// Mapa de rotas → feature key para gate.
-const ROUTE_FEATURE: Record<string, FeatureKey> = {
-  "/app/agenda": "agenda",
-  "/app/checkin": "checkin",
-  "/app/videos": "videos",
-  "/app/graduations": "graduations",
-  "/app/certificates": "certificates",
-  "/app/finance": "finance",
-  "/app/competitions": "competitions",
-  "/app/profile": "profile",
-  "/app/documents": "documents",
-  "/app/notifications": "news",
+/** Rotas que pertencem à mesma aba (Agenda e Minhas turmas são a mesma tela, com abas). */
+const SAME_TAB: Record<string, string[]> = {
+  "/app/agenda": ["/app/schedule"],
+  "/app/schedule": ["/app/agenda"],
+  "/app/finance": ["/app/invoice"],
 };
 
-function iconFor(name: string) {
-  return studentAppIcon(name);
+function isActive(route: string, pathname: string) {
+  if (route === "/app/home") return pathname === "/app/home" || pathname === "/app";
+  return [route, ...(SAME_TAB[route] ?? [])].some((r) => pathname === r || pathname.startsWith(`${r}/`));
 }
 
 export function BottomNav({ items, features }: { items: NavItem[]; features: Features }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const filtered = items.filter((it) => {
-    if (it.route === "/app/home") return true;
-    const f = ROUTE_FEATURE[it.route];
-    return f ? features[f] !== false : true;
-  });
+  const filtered = items.filter((it) => isRouteEnabled(it.route, features));
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-black/[0.06] shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-xl"
-      style={{
-        background: "color-mix(in oklab, var(--sa-bottom-nav, #ffffff) 92%, transparent)",
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}
+      className="fixed inset-x-0 bottom-0 z-40 px-3"
+      style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 10px)" }}
+      aria-label="Navegação principal"
     >
-      <ul className="mx-auto flex max-w-md items-stretch justify-around px-1">
+      <ul
+        className="mx-auto flex max-w-md items-stretch justify-around rounded-[26px] px-1.5 py-1.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.06] backdrop-blur-xl"
+        style={{ background: "color-mix(in oklab, var(--sa-bottom-nav, #ffffff) 94%, transparent)" }}
+      >
         {filtered.map((it) => {
-          const Icon = iconFor(it.icon);
-          const active = pathname === it.route || (it.route !== "/app/home" && pathname.startsWith(it.route));
+          const Icon = studentAppIcon(it.icon);
+          const active = isActive(it.route, pathname);
           if (it.primary) {
             return (
-              <li key={it.id} className="-mt-6">
+              <li key={it.id} className="flex flex-1 justify-center">
                 <Link
                   to={it.route}
-                  className="flex h-14 w-14 items-center justify-center rounded-2xl text-white ring-4 ring-white transition active:scale-95"
+                  className="-mt-5 grid h-[58px] w-[58px] place-items-center rounded-[20px] text-white ring-[5px] ring-[#f4f4f5] transition active:scale-95"
                   style={{
                     background: "var(--sa-button, var(--sa-primary, #dc2626))",
-                    boxShadow: "0 10px 24px -8px color-mix(in oklab, var(--sa-button, var(--sa-primary, #dc2626)) 70%, transparent)",
+                    boxShadow: "0 12px 26px -10px color-mix(in oklab, var(--sa-button, var(--sa-primary, #dc2626)) 75%, transparent)",
                   }}
                   aria-label={it.label}
                 >
@@ -60,17 +52,14 @@ export function BottomNav({ items, features }: { items: NavItem[]; features: Fea
             <li key={it.id} className="flex-1">
               <Link
                 to={it.route}
-                className={`flex flex-col items-center gap-1 pb-2 pt-2 text-[11px] transition-colors ${
-                  active ? "font-semibold text-[color:var(--sa-primary,#dc2626)]" : "font-medium text-neutral-500"
+                aria-current={active ? "page" : undefined}
+                className={`flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[10.5px] transition-colors active:scale-95 ${
+                  active ? "font-bold" : "font-medium text-neutral-500"
                 }`}
+                style={active ? { color: "var(--sa-primary, #dc2626)", background: "color-mix(in oklab, var(--sa-primary, #dc2626) 10%, transparent)" } : undefined}
               >
-                <span
-                  className="grid h-7 w-12 place-items-center rounded-full transition-colors"
-                  style={active ? { background: "color-mix(in oklab, var(--sa-primary, #dc2626) 12%, transparent)" } : undefined}
-                >
-                  <Icon className={`h-5 w-5 ${active ? "" : "text-neutral-500"}`} />
-                </span>
-                {it.label}
+                <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.4 : 2} />
+                <span className="max-w-full truncate px-1">{it.label}</span>
               </Link>
             </li>
           );

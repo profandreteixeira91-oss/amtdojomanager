@@ -107,6 +107,8 @@ function NewGraduationPage() {
   const plansQ = useQuery({ queryKey: ["dojo-graduation-plans"], queryFn: () => plansListFn() });
   const pendingCount = (plansQ.data ?? []).length;
   const [planning, setPlanning] = useState(false);
+  // Trava o envio: registrar é lento (cobranças e avisos) e o clique repetido duplicava as graduações.
+  const [registering, setRegistering] = useState(false);
   const [selectedStudents, setSelectedStudents] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const [modality, setModality] = useState<string>("jiu-jitsu");
@@ -532,6 +534,7 @@ function NewGraduationPage() {
 
   /** Registra quem vai graduar e as taxas, sem aplicar a faixa nem emitir certificado. */
   const submitPlan = async () => {
+    if (planning || registering) return;
     const items = paymentItems();
     if (items.some(i => !i.belt_id)) return toast.error("Selecione a faixa de todos os alunos");
     for (const it of items) {
@@ -577,6 +580,7 @@ function NewGraduationPage() {
   };
 
   const submitGrad = async () => {
+    if (registering || planning) return;
     const items = Array.from(selectedStudents).map(sid => {
       const p = perStudent[sid] ?? { beltId, degree };
       const rawFee = (p.fee ?? "").toString().replace(",", ".").trim();
@@ -602,6 +606,7 @@ function NewGraduationPage() {
       }
     }
 
+    setRegistering(true);
     try {
       const res = await bulkFn({ data: {
         items,
@@ -611,16 +616,23 @@ function NewGraduationPage() {
       }});
 
       const invCount = (res as any).invoices?.length ?? 0;
-      toast.success(
-        `${res.count} graduação(ões) registrada(s)` +
-        (invCount > 0 ? ` · ${invCount} cobrança(s) lançada(s) no financeiro` : ""),
-      );
+      const skipped = (res as any).skipped ?? 0;
+      if (res.count > 0) {
+        toast.success(
+          `${res.count} graduação(ões) registrada(s)` +
+          (invCount > 0 ? ` · ${invCount} cobrança(s) lançada(s) no financeiro` : ""),
+          skipped > 0 ? { description: `${skipped} já estava(m) registrada(s) nesta data e não foi(ram) duplicada(s).` } : undefined,
+        );
+      } else if (skipped > 0) {
+        toast.info(`${skipped} graduação(ões) já estava(m) registrada(s) nesta data: nada foi duplicado.`);
+      }
       setRegistered(res.graduations ?? []);
       qc.invalidateQueries({ queryKey: ["dojo-students"] });
       qc.invalidateQueries({ queryKey: ["dojo-invoices"] });
       qc.invalidateQueries({ queryKey: ["finance"] });
       setStep("cert");
     } catch (e: any) { toast.error(e.message ?? "Erro ao registrar"); }
+    finally { setRegistering(false); }
   };
 
   const issueOne = async (studentId: string, gradId: string | null, onDone?: () => void, silent = false): Promise<boolean> => {
@@ -1670,13 +1682,13 @@ function NewGraduationPage() {
                   variant="outline"
                   size="lg"
                   onClick={submitPlan}
-                  disabled={planning}
+                  disabled={planning || registering}
                   title="Lança quem vai graduar e as taxas no financeiro. A faixa e os certificados ficam para depois da avaliação."
                 >
                   <ClipboardList className="mr-1.5 h-4 w-4" /> Registrar sem certificados
                 </Button>
-                <Button onClick={submitGrad} size="lg" className="shadow-md shadow-primary/20" disabled={planning}>
-                  Confirmar e emitir certificados <ArrowRight className="ml-1.5 h-4 w-4" />
+                <Button onClick={submitGrad} size="lg" className="shadow-md shadow-primary/20" disabled={planning || registering}>
+                  {registering ? "Registrando…" : "Confirmar e emitir certificados"} <ArrowRight className="ml-1.5 h-4 w-4" />
                 </Button>
               </div>
             </StickyActions>

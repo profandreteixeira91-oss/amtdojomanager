@@ -203,7 +203,7 @@ export const DEFAULT_CONFIG: StudentAppConfig = {
   features: DEFAULT_FEATURES,
   bottom_nav: [
     { id: "home", label: "Início", icon: "home", route: "/app/home" },
-    { id: "agenda", label: "Agenda", icon: "calendar-days", route: "/app/agenda" },
+    { id: "agenda", label: "Turmas", icon: "calendar-days", route: "/app/schedule" },
     { id: "checkin", label: "Check-in", icon: "qr-code", route: "/app/checkin", primary: true },
     { id: "videos", label: "Vídeos", icon: "film", route: "/app/videos" },
     { id: "profile", label: "Perfil", icon: "user", route: "/app/profile" },

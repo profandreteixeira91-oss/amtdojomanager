@@ -422,6 +422,49 @@ export async function openCertificatePrint(
   fw.print();
 }
 
+/**
+ * Gera o PDF (A4, imagem centralizada sem distorcer) de um certificado e baixa o arquivo.
+ * Usado pelo app do aluno quando a emissão não salvou PDF (graduação e ficha do aluno).
+ */
+export async function downloadCertificatePdf(
+  template: CertificateTemplate,
+  values: Record<string, string>,
+  filename: string,
+) {
+  const W = template.width;
+  const H = template.height;
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-100000px;top:0;pointer-events:none;opacity:0;z-index:-1;";
+  const cell = document.createElement("div");
+  cell.style.cssText = `width:${W}px;height:${H}px;background:#fff;`;
+  host.appendChild(cell);
+  document.body.appendChild(host);
+  const root = createRoot(cell);
+  try {
+    root.render(<CertificateCanvas template={template} values={values} scale={1} />);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await waitImgs(cell);
+    // O QR Code é gerado de forma assíncrona: dá um instante para ele aparecer.
+    await new Promise((r) => setTimeout(r, 300));
+    await waitImgs(cell);
+    const canvas = await toCanvas(cell, { width: W, height: H, pixelRatio: 2, backgroundColor: "#ffffff" });
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    canvas.width = 0; canvas.height = 0;
+    const { default: jsPDF } = await import("jspdf");
+    const landscape = W >= H;
+    const pdf = new jsPDF({ orientation: landscape ? "landscape" : "portrait", unit: "mm", format: "a4", compress: true });
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const imgAspect = W / H;
+    let w = pageW, h = pageH;
+    if (imgAspect > pageW / pageH) h = pageW / imgAspect; else w = pageH * imgAspect;
+    pdf.addImage(dataUrl, "JPEG", (pageW - w) / 2, (pageH - h) / 2, w, h, undefined, "FAST");
+    pdf.save(`${filename}.pdf`);
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+}
 
 export function CertificatePreviewDialog({
   open, onOpenChange, template, values, title,

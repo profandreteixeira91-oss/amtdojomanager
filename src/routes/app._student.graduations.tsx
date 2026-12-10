@@ -1,11 +1,12 @@
 import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
-import { formatDegree, degreeSuffix, degreeUnit } from "@/lib/dojo/degree-label";
+import { degreeSuffix, formatBeltName } from "@/lib/dojo/degree-label";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyGraduations } from "@/lib/student/student.functions";
 import { Award } from "lucide-react";
 import { brDate } from "@/lib/format";
+import { Card, EmptyState, ListSkeleton, PageHeader, SectionTitle, brand } from "@/components/student/ui";
 
 export const Route = createFileRoute("/app/_student/graduations")({
   head: () => ({ meta: [{ title: "Graduações — Portal do Aluno" }] }),
@@ -14,46 +15,80 @@ export const Route = createFileRoute("/app/_student/graduations")({
 
 function GraduationsPage() {
   const fn = useServerFn(getMyGraduations);
-  const { data } = useQuery({ queryKey: ["student", "graduations"], queryFn: () => fn({}) });
+  const { data, isLoading } = useQuery({ queryKey: ["student", "graduations"], queryFn: () => fn({}) });
+  const current = data?.current as any;
+  const history = data?.history ?? [];
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Graduações</h1>
+    <div className="mx-auto w-full max-w-2xl space-y-5">
+      <PageHeader title="Graduações" icon={Award} subtitle="Sua faixa atual e toda a sua trajetória." />
 
-      {data?.current && (
-        <section className="rounded-2xl bg-white p-5 text-center shadow-sm ring-1 ring-neutral-100">
-          <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Faixa atual</div>
-          <div className="mt-2 break-words text-lg font-bold text-black">{data.current.name}</div>
-          {data.current.degree ? <div className="break-words text-sm text-neutral-500">{data.current.degree}º {degreeUnit((data.current as any).modality)}</div> : null}
-          <div className="mt-3 flex justify-center">
-            <BeltAuto belt={data.current as any} degree={Number(data.current.degree ?? 0)} className="w-full max-w-[280px]" />
-          </div>
-        </section>
-      )}
-
-      <h2 className="mt-4 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-        <Award className="h-3.5 w-3.5" /> Linha do tempo
-      </h2>
-      <ul className="space-y-2">
-        {(data?.history ?? []).map((g) => {
-          const b = (g as { dojo_belts?: any }).dojo_belts;
-          return (
-            <li key={g.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-100">
-              <div className="min-w-0">
-                <div className="break-words text-sm font-semibold text-black">{b?.name ?? "Faixa"}{degreeSuffix(g.degree, b?.modality, " · ", b?.name)}</div>
-                <div className="break-words text-xs text-neutral-500">
-                  {brDate(g.graduation_date)} {g.evaluator ? `· ${g.evaluator}` : ""}
+      {isLoading ? (
+        <ListSkeleton rows={3} height={110} />
+      ) : !current && history.length === 0 ? (
+        <EmptyState icon={Award} title="Nenhuma graduação ainda" description="Suas faixas e graus aparecem aqui assim que a academia registrar." />
+      ) : (
+        <>
+          {current && (
+            <Card as="section" className="overflow-hidden">
+              <div className="p-5 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-400">Faixa atual</div>
+                <div className="mt-1 text-[22px] font-extrabold leading-tight tracking-tight" style={{ color: "var(--sa-title)" }}>
+                  {formatBeltName(current.name, current.modality)}
                 </div>
-                {b && <BeltAuto belt={b} degree={Number(g.degree ?? 0)} className="mt-2 w-full max-w-[240px]" />}
+                {Number(current.degree ?? 0) > 0 && (
+                  <div className="text-[13px] font-semibold text-neutral-500">
+                    {degreeSuffix(current.degree, current.modality, "", current.name)}
+                  </div>
+                )}
+                <div className="mx-auto mt-4 max-w-[300px]">
+                  <BeltAuto belt={current} degree={Number(current.degree ?? 0)} className="w-full" />
+                </div>
               </div>
-              {g.notes && <div className="mt-2 break-words text-xs text-neutral-600">{g.notes}</div>}
-            </li>
-          );
-        })}
-        {(data?.history?.length ?? 0) === 0 && (
-          <p className="text-center text-sm text-neutral-500">Sem graduações registradas ainda.</p>
-        )}
-      </ul>
+              {history[0] && (
+                <div className="border-t border-neutral-100 bg-neutral-50/70 px-5 py-3 text-center text-[12.5px] text-neutral-500">
+                  Última graduação em <span className="font-semibold text-neutral-700">{brDate(history[0].graduation_date)}</span>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {history.length > 0 && (
+            <section>
+              <SectionTitle>Linha do tempo</SectionTitle>
+              <Card className="p-4">
+                <ol className="relative">
+                  {history.map((g, idx) => {
+                    const b = (g as { dojo_belts?: any }).dojo_belts;
+                    const last = idx === history.length - 1;
+                    return (
+                      <li key={g.id} className="relative grid grid-cols-[22px_minmax(0,1fr)] gap-3 pb-5 last:pb-0">
+                        {!last && <span aria-hidden className="absolute left-[10px] top-6 h-[calc(100%-12px)] w-0.5 bg-neutral-200" />}
+                        <span
+                          className="relative mt-1 h-[22px] w-[22px] rounded-full ring-4 ring-white"
+                          style={{ background: b?.color_hex ?? "#e5e5e5", boxShadow: idx === 0 ? `0 0 0 2px ${brand}` : "0 0 0 1px rgba(0,0,0,0.12)" }}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                            <span className="text-[14.5px] font-bold text-neutral-900">
+                              {formatBeltName(b?.name ?? "Faixa", b?.modality)}
+                              {degreeSuffix(g.degree, b?.modality, " · ", b?.name)}
+                            </span>
+                            <span className="text-[12px] font-medium tabular-nums text-neutral-500">{brDate(g.graduation_date)}</span>
+                          </div>
+                          {g.evaluator && <div className="text-[12px] text-neutral-500">Avaliado por {g.evaluator}</div>}
+                          {b && <BeltAuto belt={b} degree={Number(g.degree ?? 0)} className="mt-2 w-full max-w-[220px]" />}
+                          {g.notes && <p className="mt-1.5 rounded-xl bg-neutral-50 px-3 py-2 text-[12.5px] text-neutral-600">{g.notes}</p>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </Card>
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -208,9 +208,24 @@ export const confirmGraduationPlans = createServerFn({ method: "POST" })
     const today = todayBR();
     const confirmed: Array<{ id: string; student_id: string; plan_id: string; graduation_date: string; belt_id: string; degree: number }> = [];
     const congrats: Array<{ student_id: string; grad_id: string; belt: string; degree: number }> = [];
+    // Trava contra duplicidade: confirmação repetida (dois cliques, duas abas) não grava outra graduação.
+    const { findExistingGraduations, graduationKey } = await import("@/lib/dojo/graduation-dedupe");
+    const keyOf = (p: any) => ({
+      student_id: p.student_id, belt_id: p.belt_id, degree: p.degree ?? 0,
+      graduation_date: data.graduation_date ?? String(p.planned_date).slice(0, 10),
+    });
+    const existing = await findExistingGraduations(sb, (plans as any[]).map(keyOf));
     for (const p of plans as any[]) {
       const date = data.graduation_date ?? String(p.planned_date).slice(0, 10);
       const scheduled = date > today;
+      const dup = existing.get(graduationKey(keyOf(p)));
+      if (dup) {
+        await plansTable(sb)
+          .update({ status: "confirmed", graduation_id: dup.id, confirmed_at: new Date().toISOString() } as never)
+          .eq("id", p.id);
+        confirmed.push({ id: dup.id, student_id: p.student_id, plan_id: p.id, graduation_date: date, belt_id: p.belt_id, degree: p.degree ?? 0 });
+        continue;
+      }
       const { data: grad, error: gErr } = await sb
         .from("dojo_graduations")
         .insert({

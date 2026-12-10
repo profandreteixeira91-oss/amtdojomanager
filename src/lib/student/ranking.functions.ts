@@ -4,6 +4,60 @@ import { requireStudentAuth } from "@/integrations/supabase/student-auth-middlew
 
 import { fetchActiveStudent } from "./_me";
 
+export type RankingRow = { id: string; name: string; photo_url: string | null; count: number; rank: number; isMe: boolean };
+
+const TOP = 10;
+
+/** "Maria Souza Lima" → "Maria L." — o colega aparece só com o primeiro nome e a inicial do sobrenome. */
+function shortName(full: string | null | undefined): string {
+  const parts = String(full ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Aluno";
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
+}
+
+/**
+ * Ordena e numera o ranking no servidor e devolve só o top 10 e a linha do próprio aluno:
+ * a lista completa da academia (nomes, fotos e presenças de todos) não vai para o celular.
+ * Foto só de quem autorizou o uso de imagem.
+ */
+async function shapeRanking(
+  admin: any,
+  students: Array<{ id: string; full_name: string | null; photo_url: string | null }>,
+  counts: Record<string, number>,
+  meId: string,
+): Promise<{ rows: RankingRow[]; total: number }> {
+  const sorted = students
+    .map((s) => ({ ...s, count: counts[s.id] ?? 0 }))
+    .sort((a, b) => b.count - a.count || String(a.full_name ?? "").localeCompare(String(b.full_name ?? ""), "pt-BR"));
+  let lastCount: number | null = null;
+  let lastRank = 0;
+  const ranked = sorted.map((s, idx) => {
+    const rank = s.count === lastCount ? lastRank : idx + 1;
+    lastCount = s.count;
+    lastRank = rank;
+    return { ...s, rank };
+  });
+  const picked = ranked.filter((s, idx) => idx < TOP || s.id === meId);
+  const ids = picked.map((p) => p.id);
+  const consent = new Map<string, boolean>();
+  if (ids.length) {
+    const { data } = await admin.from("dojo_students").select("id, image_rights_consent").in("id", ids);
+    for (const r of (data ?? []) as any[]) consent.set(r.id, r.image_rights_consent === true);
+  }
+  return {
+    total: ranked.length,
+    rows: picked.map((s) => ({
+      id: s.id,
+      name: s.id === meId ? "Você" : shortName(s.full_name),
+      photo_url: s.id === meId || consent.get(s.id) ? s.photo_url ?? null : null,
+      count: s.count,
+      rank: s.rank,
+      isMe: s.id === meId,
+    })),
+  };
+}
+
 /**
  * Ranking do aluno (portal do aluno):
  * - Lista as turmas em que o aluno está matriculado
@@ -58,17 +112,8 @@ export const getMyClassRanking = createServerFn({ method: "GET" })
 
     // 4) Ranking geral da academia (todos os alunos ativos), sempre calculado para o resumo geral da tela.
     const academy = await computeAcademyRanking(supabaseAdmin, me.owner_id, data.period);
-    const overall = {
-      students: academy.students.map((s) => ({
-        id: s.id,
-        full_name: s.full_name,
-        photo_url: s.photo_url,
-        current_belt_id: s.current_belt_id,
-        current_degree: s.current_degree,
-      })),
-      counts: academy.counts,
-      total_students: academy.students.length,
-    };
+    const overallShaped = await shapeRanking(supabaseAdmin, academy.students as any[], academy.counts, me.id);
+    const overall = { rows: overallShaped.rows, total_students: overallShaped.total };
 
     // 5) Determina turma efetiva
     const requested = data.classId ?? null;
@@ -80,20 +125,21 @@ export const getMyClassRanking = createServerFn({ method: "GET" })
         me: { id: me.id, total_checkins: myTotal },
         classes: myClasses,
         classId: null as string | null,
-        students: [] as any[],
-        counts: {} as Record<string, number>,
+        rows: [] as RankingRow[],
+        total_students: 0,
         overall,
       };
     }
 
     // 6) Ranking da turma escolhida
     const ranking = await computeClassRanking(supabaseAdmin, effectiveClassId, data.period);
+    const classShaped = await shapeRanking(supabaseAdmin, ranking.students as any[], ranking.counts, me.id);
     return {
       me: { id: me.id, total_checkins: myTotal },
       classes: myClasses,
       classId: effectiveClassId,
-      students: ranking.students as any[],
-      counts: ranking.counts,
+      rows: classShaped.rows,
+      total_students: classShaped.total,
       overall,
     };
   });
