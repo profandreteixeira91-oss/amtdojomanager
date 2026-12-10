@@ -4,6 +4,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { requireStudentAuth } from "@/integrations/supabase/student-auth-middleware";
 import { fetchActiveStudent, getActiveStudentId } from "./_me";
 import { dayISO, eachDayISO, todayISO, weekdayISO } from "@/lib/dates";
+import { loadStudentCurrentBelts } from "@/lib/dojo/student-current-belts.server";
 
 // ============ Perfil / branding ============
 
@@ -41,6 +42,7 @@ export const getMyDigitalCard = createServerFn({ method: "GET" })
       }
     }
 
+    const beltsP = loadStudentCurrentBelts(context.supabase, student);
     const [{ data: belt }, { data: academy }, { data: unit }, { data: enrollment }] = await Promise.all([
       student.current_belt_id
         ? context.supabase
@@ -66,9 +68,12 @@ export const getMyDigitalCard = createServerFn({ method: "GET" })
         .maybeSingle(),
     ]);
 
+    // Uma faixa por modalidade (quem treina jiu-jitsu e muay thai vê as duas).
+    const belts = await beltsP;
     return {
       student: { ...student, checkin_pin: pin, qr_token: qr },
       belt,
+      belts,
       academy,
       unit,
       registration_number: student.id.slice(0, 8).toUpperCase(),
@@ -298,6 +303,7 @@ export const getMyHome = createServerFn({ method: "GET" })
     );
     if (!student) return null;
 
+    const beltsP = loadStudentCurrentBelts(context.supabase, student);
     const [{ data: belt }, { data: lastCheckin }, { data: lastGrad }, { data: openInvoices }, { data: unread }] =
       await Promise.all([
         student.current_belt_id
@@ -335,9 +341,11 @@ export const getMyHome = createServerFn({ method: "GET" })
           .is("read_at", null),
       ]);
 
+    const belts = await beltsP;
     return {
       student,
       belt,
+      belts,
       lastCheckin,
       lastGraduation: lastGrad,
       openInvoices: openInvoices ?? [],
@@ -631,8 +639,8 @@ export const getMyGraduations = createServerFn({ method: "GET" })
   .middleware([requireStudentAuth])
   .handler(async ({ context }) => {
     const _meId = await getActiveStudentId(context.supabase); const me = _meId ? (await context.supabase.from("dojo_students").select("id, current_belt_id, current_degree").eq("id", _meId).maybeSingle()).data : null;
-    if (!me) return { current: null, history: [] };
-    const [{ data: current }, { data: history }] = await Promise.all([
+    if (!me) return { current: null, belts: [], history: [] };
+    const [{ data: current }, { data: history }, belts] = await Promise.all([
       me.current_belt_id
         ? context.supabase.from("dojo_belts").select("id, name, color_hex, stripe_hex, modality, visual, variants, max_degrees").eq("id", me.current_belt_id).maybeSingle()
         : Promise.resolve({ data: null }),
@@ -642,6 +650,7 @@ export const getMyGraduations = createServerFn({ method: "GET" })
         .eq("student_id", me.id)
         .not("applied_at", "is", null)
         .order("graduation_date", { ascending: false }),
+      loadStudentCurrentBelts(context.supabase, me),
     ]);
     // Observações geradas pelo sistema (importação, cadastro, implantação) são internas da academia.
     const internalNote = /^(importa[cç][aã]o|cadastro inicial|registrado no cadastro|gradua[cç][aã]o de origem|faixa informada na implanta)/i;
@@ -649,7 +658,7 @@ export const getMyGraduations = createServerFn({ method: "GET" })
       ...g,
       notes: g.notes && !internalNote.test(String(g.notes).trim()) ? g.notes : null,
     }));
-    return { current: current ? { ...current, degree: me.current_degree ?? 0 } : null, history: cleaned };
+    return { current: current ? { ...current, degree: me.current_degree ?? 0 } : null, belts, history: cleaned };
   });
 
 // ============ Certificados ============

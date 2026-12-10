@@ -104,6 +104,12 @@ function StudentPerformancePage() {
 
   const s = overview.data?.student as any;
   const belt = overview.data?.belt as any;
+  // Uma faixa por modalidade, como no perfil do aluno.
+  const perfBelts: Array<{ modality: string; belt: any; degree: number }> = (overview.data as any)?.belts?.length
+    ? (overview.data as any).belts
+    : belt
+      ? [{ modality: belt.modality ?? "", belt, degree: Number(s?.current_degree ?? 0) }]
+      : [];
 
   if (home.isLoading || !id) {
     return (
@@ -142,7 +148,12 @@ function StudentPerformancePage() {
             </h1>
             <div className="mt-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/80 sm:text-xs">
               {age(s?.birth_date) != null && <span className="inline-flex items-center gap-1"><HeartPulse className="h-3.5 w-3.5 text-red-400" />{age(s?.birth_date)} anos</span>}
-              {belt && <span className="inline-flex items-center gap-1"><Award className="h-3.5 w-3.5 text-amber-400" />{formatBeltName(belt.name, belt.modality)} · {formatDegree(s?.current_degree ?? 0, belt.modality, belt.name)}</span>}
+              {perfBelts.map((e) => (
+                <span key={e.modality} className="inline-flex items-center gap-1">
+                  <Award className="h-3.5 w-3.5 text-amber-400" />
+                  {formatBeltName(e.belt?.name, e.belt?.modality ?? e.modality)} · {formatDegree(e.degree, e.belt?.modality ?? e.modality, e.belt?.name)}
+                </span>
+              ))}
             </div>
             {score.data && (
               <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur">

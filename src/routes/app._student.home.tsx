@@ -2,6 +2,7 @@ import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
 import { brDate } from "@/lib/format";
 import { useMemo } from "react";
 import { degreeSuffix, formatBeltName } from "@/lib/dojo/degree-label";
+import { modalityLabel } from "@/lib/dojo/modalities";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -75,6 +76,12 @@ function HomePage() {
   const config = cfgData?.config ?? DEFAULT_CONFIG;
   const student = homeData?.student;
   const belt = homeData?.belt;
+  // Uma faixa por modalidade (quem treina jiu-jitsu e muay thai vê as duas).
+  const belts: HomeBelt[] = (homeData as any)?.belts?.length
+    ? (homeData as any).belts
+    : belt
+      ? [{ modality: (belt as any).modality ?? "", belt, degree: Number(student?.current_degree ?? 0) }]
+      : [];
   const openInvoices = homeData?.openInvoices ?? [];
   const announcements = config.features.announcements !== false ? annData?.items ?? [] : [];
 
@@ -103,7 +110,7 @@ function HomePage() {
               block={block}
               config={config}
               student={student}
-              belt={belt}
+              belts={belts}
               openInvoices={openInvoices}
               lastCheckin={homeData?.lastCheckin}
               news={news ?? []}
@@ -233,11 +240,19 @@ function AnnouncementsWidget({ items }: { items: any[] }) {
   );
 }
 
+type HomeBelt = { modality: string; belt: any; degree: number };
+
+/** "Faixa Azul · 2 graus" (com a modalidade antes quando o aluno tem mais de uma). */
+function beltText(e: HomeBelt, withModality: boolean) {
+  const mod = e.belt?.modality ?? e.modality;
+  return `${withModality ? `${modalityLabel(e.modality)}: ` : ""}${formatBeltName(e.belt?.name, mod)}${degreeSuffix(e.degree, mod, " · ", e.belt?.name)}`;
+}
+
 function BlockRenderer({
   block,
   config,
   student,
-  belt,
+  belts,
   openInvoices,
   lastCheckin,
   news,
@@ -246,7 +261,7 @@ function BlockRenderer({
   block: HomeBlock;
   config: typeof DEFAULT_CONFIG;
   student: any;
-  belt: any;
+  belts: HomeBelt[];
   openInvoices: any[];
   lastCheckin: any;
   news: any[];
@@ -272,17 +287,23 @@ function BlockRenderer({
               <div className="truncate text-[20px] font-extrabold leading-tight tracking-tight" style={{ color: "var(--sa-title)" }}>
                 {firstName || (isLoading ? "…" : "Aluno")}
               </div>
-              {belt && (
-                <div className="mt-0.5 truncate text-[12.5px] font-semibold text-neutral-700">
-                  {formatBeltName(belt.name, belt?.modality)}
-                  {degreeSuffix(student?.current_degree, belt?.modality, " · ", belt?.name)}
+              {belts.map((e) => (
+                <div key={e.modality} className="mt-0.5 truncate text-[12.5px] font-semibold text-neutral-700">
+                  {beltText(e, belts.length > 1)}
                 </div>
-              )}
+              ))}
             </div>
           </div>
-          {belt && (
-            <Link to="/app/graduations" className="mt-3 block rounded-2xl bg-neutral-50 px-3 py-2.5">
-              <BeltAuto belt={belt} degree={Number(student?.current_degree ?? 0)} className="w-full" />
+          {belts.length > 0 && (
+            <Link to="/app/graduations" className="mt-3 block space-y-2 rounded-2xl bg-neutral-50 px-3 py-2.5">
+              {belts.map((e) => (
+                <div key={e.modality}>
+                  {belts.length > 1 && (
+                    <div className="mb-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-neutral-400">{modalityLabel(e.modality)}</div>
+                  )}
+                  <BeltAuto belt={e.belt} degree={e.degree} className="w-full" />
+                </div>
+              ))}
             </Link>
           )}
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -408,16 +429,19 @@ function BlockRenderer({
     }
 
     case "graduation":
-      if (!belt) return null;
+      if (belts.length === 0) return null;
       return (
         <Link to="/app/graduations" className="block">
-          <Card as="section" className="p-4">
-            <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-400">Sua faixa</div>
-            <div className="mt-1 text-[15px] font-bold text-neutral-900">
-              {formatBeltName(belt.name, belt?.modality)}
-              {degreeSuffix(student?.current_degree, belt?.modality, " · ", belt?.name)}
+          <Card as="section" className="space-y-3 p-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-neutral-400">
+              {belts.length > 1 ? "Suas faixas" : "Sua faixa"}
             </div>
-            <BeltAuto belt={belt} degree={Number(student?.current_degree ?? 0)} className="mt-2 w-full" />
+            {belts.map((e) => (
+              <div key={e.modality}>
+                <div className="text-[15px] font-bold text-neutral-900">{beltText(e, belts.length > 1)}</div>
+                <BeltAuto belt={e.belt} degree={e.degree} className="mt-2 w-full" />
+              </div>
+            ))}
           </Card>
         </Link>
       );

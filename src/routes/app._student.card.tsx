@@ -9,6 +9,7 @@ import { getMyCheckinOptions, getMyDigitalCard } from "@/lib/student/student.fun
 import { getStudentAppConfig } from "@/lib/student-app/config.functions";
 import { DEFAULT_CONFIG } from "@/lib/student-app/schema";
 import { Card, PageHeader } from "@/components/student/ui";
+import { modalityLabel } from "@/lib/dojo/modalities";
 
 export const Route = createFileRoute("/app/_student/card")({
   head: () => ({ meta: [{ title: "Carteirinha Digital — Portal do Aluno" }] }),
@@ -59,9 +60,10 @@ function DigitalCardPage() {
   }
 
   const s = data.student;
-  const beltName = data.belt?.name ?? "Sem faixa";
-  const beltColor = data.belt?.color_hex ?? "#000000";
-  const beltStripe = data.belt?.stripe_hex ?? null;
+  // Uma faixa por modalidade (quem treina jiu-jitsu e muay thai mostra as duas na carteirinha).
+  const cardBelts: Array<{ modality: string; belt: any; degree: number }> = (data as any).belts?.length
+    ? (data as any).belts
+    : [{ modality: data.belt?.modality ?? "", belt: data.belt, degree: Number(s.current_degree ?? 0) }];
   const academyName = data.academy?.trade_name || data.academy?.legal_name || "Academia";
   const logoUrl = data.academy?.logo_url ?? config.appearance.logo_url;
 
@@ -117,11 +119,17 @@ function DigitalCardPage() {
               <div className="text-[10px] uppercase tracking-wider opacity-70">Aluno</div>
               <div className="text-base font-bold leading-tight">{s.full_name}</div>
               {dc.show_belt && (
-                <div className="flex items-center gap-2">
-                  <BeltBadge color={beltColor} stripe={beltStripe} />
-                  <span className="text-[11px]">
-                    {beltName} {s.current_degree ? `· ${s.current_degree}º ${degreeUnit((s as any).belt?.modality ?? (data as any).belt?.modality)}` : ""}
-                  </span>
+                <div className="space-y-0.5">
+                  {cardBelts.map((e) => (
+                    <div key={e.modality || "faixa"} className="flex items-center gap-2">
+                      <BeltBadge color={e.belt?.color_hex ?? "#000000"} stripe={e.belt?.stripe_hex ?? null} />
+                      <span className="min-w-0 truncate text-[11px]">
+                        {cardBelts.length > 1 ? `${modalityLabel(e.modality)}: ` : ""}
+                        {e.belt?.name ?? "Sem faixa"}{" "}
+                        {e.degree ? `· ${e.degree}º ${degreeUnit(e.belt?.modality ?? e.modality)}` : ""}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
               {dc.show_unit_name && (data.unit?.name || data.academy) && (

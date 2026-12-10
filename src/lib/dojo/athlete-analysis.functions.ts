@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PRESENT_STATUSES, isPresentStatus, localDayISO, localWeekday } from "@/lib/dojo/attendance-status";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { loadStudentCurrentBelts } from "@/lib/dojo/student-current-belts.server";
 
 /**
  * Athlete Analysis — Fase 1
@@ -54,6 +55,8 @@ export const getAthleteOverview = createServerFn({ method: "GET" })
       .eq("id", data.studentId)
       .maybeSingle();
 
+    // Uma faixa por modalidade, como no perfil do aluno.
+    const beltsP = student ? loadStudentCurrentBelts(supabase, student) : Promise.resolve([]);
     const [{ data: belt }, { data: classes }, { data: lastAtt }, { data: lastEval }, { data: nextEval }, { data: lastPhys }] = await Promise.all([
       student?.current_belt_id
         ? supabase.from("dojo_belts").select("id, name, color_hex, modality, visual, variants").eq("id", student.current_belt_id).maybeSingle()
@@ -90,7 +93,7 @@ export const getAthleteOverview = createServerFn({ method: "GET" })
       Promise.resolve({ data: null }),
     ]);
 
-    return { student, belt, classes: classes ?? [], lastAtt, lastEval, nextEval, lastPhys };
+    return { student, belt, belts: await beltsP, classes: classes ?? [], lastAtt, lastEval, nextEval, lastPhys };
   });
 
 // -------- Attendance / Heatmap --------

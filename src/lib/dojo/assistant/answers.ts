@@ -1027,6 +1027,20 @@ A nova faixa já aparece no app do aluno. Graduação com data futura fica agend
     relacionadas: ["criterios-graduacao", "graduar-aluno"],
   },
   {
+    id: "faixas-varias-modalidades",
+    tema: "Faixas e graduações",
+    perguntas: [
+      "Aluno que treina duas modalidades tem duas faixas?",
+      "faixa de jiu-jitsu e de muay thai",
+      "graduação em mais de uma modalidade",
+      "app do aluno mostra só uma faixa",
+      "duas faixas na carteirinha",
+    ],
+    resposta: `Sim. Cada modalidade tem a própria faixa: a atual de cada uma é a da última graduação registrada nela. Gradue o aluno normalmente em [Graduações](/dojo/app/graduations), escolhendo a faixa da modalidade. O perfil do aluno mostra todas, e o app do aluno também: no Início, em Graduações (“Faixas atuais”, uma por modalidade, e a linha do tempo com a modalidade de cada graduação), na Carteirinha e em Desempenho.`,
+    tela: "/dojo/app/graduations",
+    relacionadas: ["graduar-aluno", "aptos-graduar"],
+  },
+  {
     id: "emitir-certificado",
     tema: "Certificados",
     perguntas: [
