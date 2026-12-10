@@ -35,6 +35,7 @@ import {
   Search,
   Bell,
   MessageCircleQuestion,
+  Sparkles,
   ChevronDown,
   UserCircle,
   CalendarDays,
@@ -81,6 +82,7 @@ import { UnitSwitcher } from "@/components/dojo/UnitSwitcher";
 import { DojoSplash } from "@/components/dojo/DojoSplash";
 import { DojoCommandPalette } from "@/components/dojo/DojoCommandPalette";
 import { AssistantLauncher, toggleAssistant } from "@/components/dojo/assistant/AssistantLauncher";
+import { WhatsNewDialog, openWhatsNew } from "@/components/dojo/WhatsNewDialog";
 import { attachPushRotationListener, subscriptionToPayload, syncPushSubscription } from "@/lib/pwa/push-client";
 import { getOwnerPushPublicKey, subscribeOwnerPush } from "@/lib/dojo/owner-push.functions";
 
@@ -144,8 +146,8 @@ type NavItem = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   exact?: boolean;
-  /** Item que executa uma ação em vez de navegar (ex.: abrir o Assistente virtual). */
-  action?: "assistant";
+  /** Item que executa uma ação em vez de navegar (ex.: abrir o Assistente virtual ou as Novidades). */
+  action?: "assistant" | "whats-new";
 };
 
 const nav: { label: string; items: NavItem[] }[] = [
@@ -231,6 +233,7 @@ const nav: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/dojo/app/tutorial", label: "Tutorial guiado", icon: Compass },
       { to: "#assistente", label: "Assistente virtual", icon: MessageCircleQuestion, action: "assistant" },
+      { to: "#novidades", label: "Novidades", icon: Sparkles, action: "whats-new" },
       { to: "/dojo/app/notifications", label: "App & Notificações", icon: Bell },
       { to: "/dojo/app/support", label: "Suporte", icon: LifeBuoy },
     ],
@@ -528,14 +531,15 @@ function DojoLayoutInner({
                     const Icon = item.icon;
                     const feature = featureForPath(item.to);
                     const locked = !!feature && !hasFeature(feature);
-                    if (item.action === "assistant") {
+                    if (item.action) {
                       return (
                         <SidebarMenuItem key={item.to}>
                           <SidebarMenuButton
                             tooltip={item.label}
                             onClick={() => {
                               if (isMobile) setOpenMobile(false);
-                              toggleAssistant();
+                              if (item.action === "assistant") toggleAssistant();
+                              else openWhatsNew();
                             }}
                           >
                             <Icon className="h-4 w-4" />
@@ -713,6 +717,7 @@ function DojoLayoutInner({
         </main>
       </SidebarInset>
       <AssistantLauncher pathname={pathname} />
+      <WhatsNewDialog pathname={pathname} />
     </>
   );
 }

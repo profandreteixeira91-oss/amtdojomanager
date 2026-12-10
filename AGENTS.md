@@ -68,6 +68,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   menus do painel (Implantação assistida, Tutorial guiado, Assistente virtual, QR do App, Assinatura AMT): ao renomear
   ou mudar o endereço de uma delas, atualize as mensagens e faça o deploy de `support-inbox`.
 - Formas de pagamento: a regra é por tipo de cobrança (Financeiro › Formas de pagamento), em `dojo_payment_settings.extras.charge_methods`, lida só por `src/lib/dojo/charge-methods.ts` e `loadChargeMethods`. O tipo da fatura é `dojo_invoices.charge_kind` (o banco deduz quando o código não grava). `dojo_plans.payment_methods` não decide mais nada: fica só para leitura antiga, implantação assistida e ponto de partida das mensalidades. Toda tela nova que oferece forma de pagamento ao aluno ou cliente usa essa regra; a baixa manual aceita qualquer forma.
+- Contas a receber (Financeiro) é a única tela das faturas `dojo_invoices`: mensalidades, taxas, vendas e filiais, com
+  filtro por tipo (`invoiceChargeKind` em `src/lib/dojo/invoice-kind.ts`) e visão Lista/Por aluno; o mês filtra pelo
+  vencimento. Não recrie abas separadas de Mensalidades ou Cobranças (os links `secao=tuition`/`charges` só redirecionam).
+- Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
+  `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
+  anterior a ele e fica em Ajuda › Novidades.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

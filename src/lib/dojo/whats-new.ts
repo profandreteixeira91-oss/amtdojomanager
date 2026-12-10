@@ -1,0 +1,168 @@
+/**
+ * Novidades do Dojo Manager para o dono (janela "Novidades", aberta uma vez por pacote e pelo item
+ * "Novidades" da sidebar, em Ajuda).
+ *
+ * Ao lançar recurso que o dono percebe, crie um pacote novo NO TOPO de `WHATS_NEW` com `id` novo (data do
+ * lançamento): a janela abre sozinha uma vez para cada dono cuja conta é anterior ao pacote. Só descreva o
+ * que já está em produção, com os nomes de tela e botão de hoje (como o Assistente virtual).
+ */
+
+export type WhatsNewItem = {
+  title: string;
+  text: string;
+  /** Tela do painel (rota) que o botão "Abrir" leva. */
+  to?: string;
+  search?: Record<string, string>;
+  /** Página pública (abre em nova aba). */
+  href?: string;
+  /** Destaque "Novo" (o que acabou de sair). */
+  fresh?: boolean;
+};
+
+export type WhatsNewSection = { title: string; items: WhatsNewItem[] };
+
+export type WhatsNewRelease = {
+  /** Identificador do pacote: a data do lançamento (AAAA-MM-DD). */
+  id: string;
+  title: string;
+  intro: string;
+  sections: WhatsNewSection[];
+};
+
+export const WHATS_NEW: WhatsNewRelease[] = [
+  {
+    id: "2026-12-10",
+    title: "Novidades de dezembro",
+    intro:
+      "Reunimos aqui tudo o que mudou no Dojo Manager neste mês. Os itens marcados como “Novo” acabaram de chegar.",
+    sections: [
+      {
+        title: "Financeiro",
+        items: [
+          {
+            title: "Contas a receber reúne todas as cobranças",
+            text: "Mensalidades e Cobranças viraram uma tela só. Filtre por tipo (mensalidades, taxas, vendas…), veja por aluno ou em lista e acompanhe Recebido, Em aberto e Vencido do mês.",
+            to: "/dojo/app/finance",
+            search: { secao: "receivables" },
+            fresh: true,
+          },
+          {
+            title: "Formas de pagamento por tipo de cobrança",
+            text: "Saíram dos Planos e foram para Financeiro › Formas de pagamento. Escolha o que aceitar em mensalidades, taxa de matrícula, taxa de graduação, vendas e outras cobranças.",
+            to: "/dojo/app/finance",
+            search: { secao: "formas-de-pagamento" },
+            fresh: true,
+          },
+          {
+            title: "Pagamento de contas com detalhes",
+            text: "Em Contas a pagar, “Pagar” registra a data, a forma, juros ou multa, desconto, a conta de onde saiu o dinheiro e o comprovante.",
+            to: "/dojo/app/finance",
+            search: { secao: "payables" },
+            fresh: true,
+          },
+          {
+            title: "Alertas de atraso levam às faturas",
+            text: "Na página inicial, os avisos de faturas em atraso abrem direto a lista das vencidas.",
+            to: "/dojo/app",
+            fresh: true,
+          },
+          {
+            title: "Corrigir recebimento e enviar cobrança pelo WhatsApp",
+            text: "Troque a forma ou a data de um recebimento registrado à mão. Com o WhatsApp da academia conectado, a cobrança sai pelo número do dojo, já com o link de pagamento.",
+            to: "/dojo/app/finance",
+            search: { secao: "receivables" },
+          },
+          {
+            title: "Relatórios por período",
+            text: "Escolha o período (atalhos ou De/Até) para todos os relatórios. Novo: Receita por plano.",
+            to: "/dojo/app/finance",
+            search: { secao: "reports" },
+          },
+        ],
+      },
+      {
+        title: "App do aluno",
+        items: [
+          {
+            title: "Visual novo e mais rápido no celular",
+            text: "Início com a próxima aula, Minhas turmas, vídeos no próprio app e telas redesenhadas, sem rolagem para os lados e com o topo fixo.",
+            to: "/dojo/app/student-app-qr",
+            fresh: true,
+          },
+          {
+            title: "Certificados e avisos",
+            text: "O aluno vê e baixa os certificados pelo app, agora bem mais rápido. Abrir um aviso já o marca como lido (menos os que pedem confirmação de leitura).",
+            to: "/dojo/app/announcements",
+            fresh: true,
+          },
+          {
+            title: "Check-in só pelas formas que você ligou",
+            text: "O app mostra apenas as formas de check-in ativas na academia, e agora existe limite diário de check-ins por aluno em Check-in › Configurações.",
+            to: "/dojo/app/checkin",
+          },
+          {
+            title: "Mais privacidade",
+            text: "Observações internas, rascunhos de contratos e anotações não aparecem para o aluno. O ranking mostra nome abreviado, e a foto só com autorização.",
+          },
+        ],
+      },
+      {
+        title: "Alunos, planos e graduações",
+        items: [
+          {
+            title: "Perfil do aluno reorganizado",
+            text: "Seis seções (Visão geral, Cadastro, Plano e financeiro, Evolução, Frequência e Anotações), com as mensalidades no próprio perfil: receber, corrigir, enviar e cobrança avulsa.",
+            to: "/dojo/app/students",
+          },
+          {
+            title: "Planos reformulados",
+            text: "Resumo de como o aluno é cobrado, duplicar plano, plano de bolsista e bloqueio por atraso corrigido: com a regra desligada, ninguém é bloqueado.",
+            to: "/dojo/app/plans",
+          },
+          {
+            title: "Graduações e avaliações",
+            text: "Filtros por turma e por critério cumprido, trava contra graduação duplicada e avaliações com nota por pesos e eliminatórios, com o resultado visível no app do aluno.",
+            to: "/dojo/app/graduations",
+          },
+        ],
+      },
+      {
+        title: "Equipe",
+        items: [
+          {
+            title: "Folha de pagamento completa",
+            text: "Holerite com INSS, IRRF e FGTS, ponto, férias, 13º salário e rescisão. Ao fechar a folha, salários e guias entram em Contas a pagar.",
+            to: "/dojo/app/team",
+          },
+          {
+            title: "Ficha do colaborador e Portal da Equipe",
+            text: "Ficha nova no padrão da ficha do aluno e permissões simples por módulo: Sem acesso, Consultar ou Registrar.",
+            to: "/dojo/app/team",
+          },
+        ],
+      },
+      {
+        title: "Ajuda e ferramentas",
+        items: [
+          {
+            title: "Assistente virtual na barra lateral",
+            text: "Tire dúvidas sobre qualquer tela em Ajuda › Assistente virtual, logo abaixo do Tutorial guiado.",
+          },
+          {
+            title: "Ferramentas gratuitas",
+            text: "Cronômetro de rounds (com modo TV), gerador de chaves de luta e grade de horários em imagem para story e feed.",
+            href: "/ferramentas/cronometro-de-rounds",
+          },
+          {
+            title: "Logo no tema escuro",
+            text: "No tema escuro, o logo do Dojo Manager agora tem fundo transparente e letras brancas.",
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+/** Pacote mais recente (o que a janela mostra). */
+export const LATEST_WHATS_NEW: WhatsNewRelease | undefined = WHATS_NEW[0];

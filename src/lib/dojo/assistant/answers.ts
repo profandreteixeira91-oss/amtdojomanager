@@ -1282,6 +1282,20 @@ Vale para a página da cobrança, a fatura no app do aluno, a matrícula (mensal
     relacionadas: ["dar-baixa", "amt-pay"],
   },
   {
+    id: "novidades",
+    tema: "Primeiros passos",
+    perguntas: [
+      "O que mudou no sistema?",
+      "novidades do dojo manager",
+      "atualizações do sistema",
+      "o que tem de novo",
+      "onde vejo as novidades",
+      "janela de novidades sumiu",
+    ],
+    resposta: `Na barra lateral, em **Ajuda › Novidades**, fica a lista do que mudou no Dojo Manager, separada por área (Financeiro, App do aluno, Alunos, Equipe…), com o botão “Abrir” para ir direto à tela. A janela abre sozinha uma vez quando sai um pacote novo; depois de clicar em “Entendi”, ela só volta pelo item Novidades.`,
+    relacionadas: ["contas-a-receber"],
+  },
+  {
     id: "contas-a-receber",
     tema: "Financeiro",
     perguntas: [
