@@ -14917,6 +14917,9 @@ export type Database = {
           last_message_at: string | null
           last_message_from_me: boolean | null
           last_message_preview: string | null
+          lead_origin: string | null
+          lead_origin_at: string | null
+          lead_origin_detail: Json | null
           name: string | null
           phone_normalized: string | null
           remote_jid: string
@@ -14939,6 +14942,9 @@ export type Database = {
           last_message_at?: string | null
           last_message_from_me?: boolean | null
           last_message_preview?: string | null
+          lead_origin?: string | null
+          lead_origin_at?: string | null
+          lead_origin_detail?: Json | null
           name?: string | null
           phone_normalized?: string | null
           remote_jid: string
@@ -14960,6 +14966,9 @@ export type Database = {
           last_message_at?: string | null
           last_message_from_me?: boolean | null
           last_message_preview?: string | null
+          lead_origin?: string | null
+          lead_origin_at?: string | null
+          lead_origin_detail?: Json | null
           name?: string | null
           phone_normalized?: string | null
           remote_jid?: string
@@ -15733,6 +15742,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      support_leads_tick: { Args: Record<PropertyKey, never>; Returns: number }
       support_wa_normalize_phone: { Args: { p: string }; Returns: string }
     }
     Enums: {
