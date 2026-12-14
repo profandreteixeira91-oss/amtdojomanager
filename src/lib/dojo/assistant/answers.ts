@@ -257,7 +257,7 @@ As mensalidades passam a ser geradas sozinhas (Financeiro › Contas a receber).
       "mudar dia de vencimento do aluno",
     ],
     resposta: `Abra o perfil do aluno em [Alunos](/dojo/app/students) › “Plano e financeiro” › “Plano” e clique em “Trocar plano”. Escolha o novo plano, o valor (opcional), o dia de vencimento e o início da nova vigência. O novo valor entra na próxima cobrança.
-Para só mudar o valor ou o dia de vencimento do plano atual, use “Editar” no mesmo cartão.`,
+Para só mudar o valor ou o dia de vencimento do plano atual, use “Editar” no mesmo cartão. O dia novo vale já para a próxima mensalidade, e as mensalidades em aberto que ainda não venceram mudam para ele no mesmo mês (se o dia novo deste mês já passou, a deste mês fica na data atual). Faturas lançadas à mão não mudam: ajuste em Contas a receber.`,
     tela: "/dojo/app/students",
     relacionadas: ["matricular-plano", "criar-plano"],
   },

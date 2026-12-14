@@ -72,14 +72,24 @@ export function EnrollmentPanel({
     if (!(edit.due_day >= 1 && edit.due_day <= 31)) return void toast.error("Dia de vencimento entre 1 e 31");
     setSavingEdit(true);
     try {
-      await saveFn({
+      const res: any = await saveFn({
         data: {
           id: edit.id || undefined, student_id: studentId, plan_id: edit.plan_id,
           custom_amount: parseAmountBR(edit.custom_amount), due_day: Number(edit.due_day),
           start_date: edit.start_date, status: edit.status as any,
         },
       });
-      toast.success(edit.id ? "Matrícula atualizada" : "Plano cadastrado");
+      const due = res?.dueDayChange;
+      if (due) {
+        const parts = [
+          due.nextDueDate ? `Próxima mensalidade: ${brDate(due.nextDueDate)}.` : "",
+          due.movedInvoices ? `${due.movedInvoices} mensalidade(s) em aberto mudaram para o dia ${edit.due_day}.` : "",
+          due.keptInvoices ? `${due.keptInvoices} em aberto continuam na data atual; se precisar, ajuste em Contas a receber.` : "",
+        ].filter(Boolean);
+        toast.success(`Vencimento alterado para o dia ${edit.due_day}`, parts.length ? { description: parts.join(" ") } : undefined);
+      } else {
+        toast.success(edit.id ? "Matrícula atualizada" : "Plano cadastrado");
+      }
       setEdit(null);
       onChanged();
     } catch (e: any) {
@@ -209,7 +219,9 @@ export function EnrollmentPanel({
           <DialogHeader>
             <DialogTitle>{edit?.id ? "Editar matrícula" : "Cadastrar plano"}</DialogTitle>
             <DialogDescription>
-              {edit?.id ? "Mudanças de valor valem para as próximas mensalidades." : "A primeira mensalidade é gerada a partir da data de início."}
+              {edit?.id
+                ? "Mudanças de valor valem para as próximas mensalidades. Um novo dia de vencimento vale já para a próxima, e as em aberto que ainda não venceram mudam para ele."
+                : "A primeira mensalidade é gerada a partir da data de início."}
             </DialogDescription>
           </DialogHeader>
           {edit && (

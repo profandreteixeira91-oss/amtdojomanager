@@ -71,6 +71,10 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - Contas a receber (Financeiro) é a única tela das faturas `dojo_invoices`: mensalidades, taxas, vendas e filiais, com
   filtro por tipo (`invoiceChargeKind` em `src/lib/dojo/invoice-kind.ts`) e visão Lista/Por aluno; o mês filtra pelo
   vencimento. Não recrie abas separadas de Mensalidades ou Cobranças (os links `secao=tuition`/`charges` só redirecionam).
+- Mensalidades automáticas (`generate-dojo-invoices`): o dia do vencimento é sempre o `due_day` atual da matrícula;
+  `next_run_at` só diz o ciclo (mês). Toda data de mensalidade sai de `src/lib/dojo/due-schedule.ts` (sem `addMonthsISO`,
+  que escorrega o dia 31 para 28). A troca do dia na ficha passa por `applyEnrollmentDueDayChange`, que realinha
+  `next_run_at` e as mensalidades em aberto ainda não vencidas (também no AMT Pay).
 - Indique e ganhe (`/dojo/app/indicacao`, item abaixo de Painel): cada dono tem um código (`dojo_referral_codes`) e o
   link `amtdojomanager.com.br/?indicacao=CODIGO`; o `DojoVisitTracker` guarda o código no navegador (`referral-client.ts`)
   e todo caminho que cria dono manda `referralCode` (como `origin`), gravado por `attachReferral` antes da assinatura.

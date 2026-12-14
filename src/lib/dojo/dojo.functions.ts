@@ -947,12 +947,27 @@ export const saveDojoEnrollment = createServerFn({ method: "POST" })
     const { id, ...rest } = data;
     const patch: any = { ...rest };
     let enrollmentId = id;
+    let dueDayChange: import("@/lib/dojo/due-day-change.server").DueDayChangeResult | null = null;
     if (id) {
-      const { data: prev } = await context.supabase.from("dojo_enrollments").select("status").eq("id", id).maybeSingle();
+      const { data: prev } = await context.supabase
+        .from("dojo_enrollments")
+        .select("status, due_day, next_run_at, owner_id")
+        .eq("id", id)
+        .maybeSingle();
       if (data.status === "paused" && (prev as any)?.status !== "paused") patch.paused_from = todayISO();
       if (data.status && data.status !== "paused") { patch.paused_from = null; patch.paused_until = null; }
       const { error } = await context.supabase.from("dojo_enrollments").update(patch).eq("id", id);
       if (error) throw new Error(error.message);
+      // Novo dia de vencimento: a próxima mensalidade (e as já geradas que
+      // ainda não venceram) passam para o dia novo.
+      if (prev && Number((prev as any).due_day) !== data.due_day) {
+        const { applyEnrollmentDueDayChange } = await import("@/lib/dojo/due-day-change.server");
+        dueDayChange = await applyEnrollmentDueDayChange(
+          context.supabase,
+          { id, owner_id: (prev as any).owner_id, next_run_at: (prev as any).next_run_at ?? null },
+          data.due_day,
+        );
+      }
     } else {
       if (data.status === "paused") patch.paused_from = todayISO();
       const { data: row, error } = await context.supabase.from("dojo_enrollments").insert({ ...patch, owner_id: ownerId(context) }).select("id").single();
@@ -960,7 +975,12 @@ export const saveDojoEnrollment = createServerFn({ method: "POST" })
       enrollmentId = row.id;
     }
     await syncStudentWithEnrollmentStatus(context.supabase, data.student_id, enrollmentId as string, data.status);
-    return { id: enrollmentId as string };
+    return {
+      id: enrollmentId as string,
+      dueDayChange: dueDayChange
+        ? { nextDueDate: dueDayChange.nextDueDate, movedInvoices: dueDayChange.movedInvoices, keptInvoices: dueDayChange.keptInvoices }
+        : null,
+    };
   });
 
 /**

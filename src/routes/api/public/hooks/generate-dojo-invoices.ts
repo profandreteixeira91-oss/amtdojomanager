@@ -7,8 +7,9 @@ import {
   planCycleMonths,
   planInstallments,
 } from "@/lib/dojo/payment-methods";
-import { addDaysISO, addMonthsISO, todayISO as brToday, utcCalendarISO } from "@/lib/dates";
+import { addDaysISO, todayISO as brToday, utcCalendarISO } from "@/lib/dates";
 import { isBillableStudentStatus } from "@/lib/dojo/student-status";
+import { dueDateInMonth, nextCycleDueDate, scheduledDueDate } from "@/lib/dojo/due-schedule";
 
 /**
  * Cron diário de geração de mensalidades.
@@ -21,6 +22,9 @@ import { isBillableStudentStatus } from "@/lib/dojo/student-status";
  * - A periodicidade vem do plano (`frequency`/`custom_months`) e o nº de
  *   parcelas (`installments`) define quantas cobranças são geradas dentro do
  *   ciclo: intervalo = ciclo / parcelas e valor = valor do ciclo / parcelas.
+ * - O dia do vencimento é sempre o `due_day` atual da matrícula; `next_run_at`
+ *   diz só o ciclo (mês). Trocar o dia na ficha vale para a próxima
+ *   mensalidade (`src/lib/dojo/due-schedule.ts`).
  * - Idempotente por (enrollment, mês do vencimento).
  * - Faturas nascem `pending` com vencimento futuro → o app do aluno mostra
  *   "A vencer".
@@ -110,25 +114,17 @@ export const Route = createFileRoute("/api/public/hooks/generate-dojo-invoices")
           const intervalMonths = planChargeIntervalMonths(cycleMonths, installments);
           const advanceDays = planAdvanceDays(rules);
 
-          // Vencimento alvo: agenda existente ou `due_day` do mês corrente.
-          const dueDayRaw = Number(e.due_day ?? 5);
-          let dueDate: string;
-          if (e.next_run_at) {
-            dueDate = String(e.next_run_at).slice(0, 10);
-          } else {
-            const [cy, cm] = todayISO.split("-").map(Number);
-            const daysInMonth = new Date(Date.UTC(cy, cm, 0)).getUTCDate();
-            const day = Math.min(Math.max(1, dueDayRaw), daysInMonth);
-            dueDate = `${cy}-${String(cm).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-          }
+          // Vencimento alvo: mês agendado (ou o corrente) no dia de vencimento
+          // ATUAL da matrícula — a troca do dia na ficha vale já no próximo ciclo.
+          const dueDay = e.due_day;
+          let dueDate = e.next_run_at
+            ? scheduledDueDate(String(e.next_run_at), dueDay, todayISO)
+            : dueDateInMonth(todayISO, dueDay);
           // Nunca gerar antes do início da matrícula.
           if (e.start_date && dueDate < String(e.start_date).slice(0, 10)) {
             const start = String(e.start_date).slice(0, 10);
-            const [sy, sm] = start.split("-").map(Number);
-            const daysInMonth = new Date(Date.UTC(sy, sm, 0)).getUTCDate();
-            const day = Math.min(Math.max(1, dueDayRaw), daysInMonth);
-            const candidate = `${sy}-${String(sm).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-            dueDate = candidate >= start ? candidate : addMonthsISO(candidate, 1);
+            const candidate = dueDateInMonth(start, dueDay);
+            dueDate = candidate >= start ? candidate : nextCycleDueDate(candidate, 1, dueDay);
           }
 
           // Antecedência configurada no plano.
@@ -150,7 +146,7 @@ export const Route = createFileRoute("/api/public/hooks/generate-dojo-invoices")
             // Já existe fatura para o ciclo: avança agenda para não travar.
             await supabaseAdmin
               .from("dojo_enrollments")
-              .update({ next_run_at: addMonthsISO(dueDate, intervalMonths) } as never)
+              .update({ next_run_at: nextCycleDueDate(dueDate, intervalMonths, dueDay) } as never)
               .eq("id", e.id);
             skipped++;
             continue;
@@ -166,7 +162,7 @@ export const Route = createFileRoute("/api/public/hooks/generate-dojo-invoices")
               .from("dojo_enrollments")
               .update({
                 last_run_at: dueDate,
-                next_run_at: addMonthsISO(dueDate, intervalMonths),
+                next_run_at: nextCycleDueDate(dueDate, intervalMonths, dueDay),
               } as never)
               .eq("id", e.id);
             skipped++;
@@ -203,7 +199,7 @@ export const Route = createFileRoute("/api/public/hooks/generate-dojo-invoices")
             .update({
               installments_generated: (e.installments_generated ?? 0) + 1,
               last_run_at: dueDate,
-              next_run_at: addMonthsISO(dueDate, intervalMonths),
+              next_run_at: nextCycleDueDate(dueDate, intervalMonths, dueDay),
             } as never)
             .eq("id", e.id);
 
