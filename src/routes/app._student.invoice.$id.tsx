@@ -12,6 +12,7 @@ import {
   syncMyInvoicePayment,
 } from "@/lib/student/payments.functions";
 import { getNativeBillingForInvoice } from "@/lib/dojo/native-billing.functions";
+import { ProofUpload } from "@/components/dojo/ProofUpload";
 import { buildPixBrCode, normalizePixKey } from "@/lib/pix/brcode";
 import { ListSkeleton, brl } from "@/components/student/ui";
 
@@ -227,10 +228,14 @@ function InvoicePage() {
                     </div>
                   </div>
                 )}
-                <div className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-800 ring-1 ring-amber-100">
-                  <Info className="mr-1 inline h-3 w-3 -translate-y-0.5" />
-                  Após pagar, o professor confirmará manualmente o recebimento.
-                </div>
+                <ProofUpload
+                  invoiceId={invoice.id}
+                  source="student_app"
+                  onPaid={() => {
+                    void refetch();
+                    qc.invalidateQueries({ queryKey: ["student"] });
+                  }}
+                />
               </div>
             </div>
           )}

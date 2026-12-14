@@ -170,3 +170,18 @@ export async function evolutionSendText(instanceName: string, number: string, te
     await evo("POST", `/message/sendText/${enc(instanceName)}`, { number, textMessage: { text } });
   }
 }
+
+/** Foto ou PDF recebido numa conversa, em base64 (comprovante de PIX). */
+export async function evolutionGetMediaBase64(
+  instanceName: string,
+  // Mensagem como veio no webhook (key + message): a Evolution acha a mídia por ela.
+  message: { key: { id: string; remoteJid?: string; fromMe?: boolean }; message?: unknown },
+): Promise<{ base64: string; mimetype: string | null } | null> {
+  const res = await evo<any>("POST", `/chat/getBase64FromMediaMessage/${enc(instanceName)}`, {
+    message: { key: message.key, ...(message.message ? { message: message.message } : {}) },
+    convertToMp4: false,
+  });
+  const base64 = typeof res?.base64 === "string" ? res.base64.replace(/^data:[^,]+,/, "") : "";
+  if (!base64) return null;
+  return { base64, mimetype: typeof res?.mimetype === "string" ? res.mimetype : null };
+}

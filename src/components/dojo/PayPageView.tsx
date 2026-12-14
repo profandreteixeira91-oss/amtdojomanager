@@ -15,6 +15,8 @@ import {
   payInvoiceWithCard,
   pollInvoiceStatus,
 } from "@/lib/dojo/public-payment.functions";
+import { ProofUpload } from "@/components/dojo/ProofUpload";
+import { qrToDataURL } from "@/lib/qrcode-lazy";
 
 const brl = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n || 0);
@@ -194,6 +196,12 @@ export function PayPageView({ invoiceId }: { invoiceId: string }) {
               <div className="text-sm text-muted-foreground text-center py-4">
                 Esta cobrança foi cancelada. Entre em contato com {identity.name}.
               </div>
+            ) : state.data.nativePix ? (
+              <NativePixPanel
+                invoiceId={invoiceId}
+                pix={state.data.nativePix}
+                onPaid={() => setPaid(true)}
+              />
             ) : !state.data.payment.anyOnline ? (
               <OfflineOnlyPanel
                 identityName={identity.name}
@@ -302,6 +310,59 @@ function PaymentTabs(props: TabsProps) {
           </ul>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// ---------------- PIX na chave da academia ----------------
+function NativePixPanel({
+  invoiceId,
+  pix,
+  onPaid,
+}: {
+  invoiceId: string;
+  pix: { copypaste: string; holderName: string; keyType: string; key: string };
+  onPaid: () => void;
+}) {
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    qrToDataURL(pix.copypaste, { width: 320, margin: 1, errorCorrectionLevel: "M" })
+      .then((url) => alive && setQr(url))
+      .catch(() => alive && setQr(null));
+    return () => {
+      alive = false;
+    };
+  }, [pix.copypaste]);
+
+  function copy() {
+    void navigator.clipboard.writeText(pix.copypaste);
+    toast.success("Código PIX copiado");
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-3 text-center">
+        <p className="text-sm font-medium">Pague com PIX pelo app do seu banco</p>
+        {qr ? (
+          <img src={qr} alt="QR Code PIX" className="mx-auto h-56 w-56 rounded-xl border bg-white" />
+        ) : (
+          <div className="mx-auto grid h-56 w-56 place-items-center rounded-xl border bg-muted/30">
+            <QrCode className="h-8 w-8 text-muted-foreground" />
+          </div>
+        )}
+        <Button type="button" className="w-full" onClick={copy}>
+          <Copy className="mr-2 h-4 w-4" /> Copiar PIX copia e cola
+        </Button>
+        {pix.holderName ? (
+          <p className="text-xs text-muted-foreground">
+            Recebedor: <b className="text-foreground">{pix.holderName}</b>
+          </p>
+        ) : null}
+      </div>
+      <div className="border-t pt-4">
+        <ProofUpload invoiceId={invoiceId} source="pay_page" onPaid={onPaid} />
+      </div>
     </div>
   );
 }

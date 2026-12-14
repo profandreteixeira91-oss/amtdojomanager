@@ -70,7 +70,41 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
       }
     }
 
+    // PIX direto na chave da academia (qualquer banco), quando não há pagamento
+    // online: QR e copia e cola com o valor, e o comprovante enviado aqui dá baixa.
+    let nativePix: { copypaste: string; holderName: string; keyType: string; key: string } | null = null;
+    if (!amtPayActive && planAllowsPix && (inv as any).status !== "paid") {
+      const { data: settings } = await supabaseAdmin
+        .from("dojo_payment_settings")
+        .select("extras")
+        .eq("owner_id", (inv as any).owner_id)
+        .maybeSingle();
+      const { readNativeBilling } = await import("@/lib/dojo/native-billing.functions");
+      const nb = readNativeBilling((settings as any)?.extras?.native_billing);
+      if (nb.pix_enabled && nb.pix_key) {
+        try {
+          const { buildPixBrCode } = await import("@/lib/pix/brcode");
+          nativePix = {
+            copypaste: buildPixBrCode({
+              pixKey: nb.pix_key,
+              pixKeyType: nb.pix_key_type,
+              merchantName: nb.pix_holder_name || "RECEBEDOR",
+              merchantCity: "BRASIL",
+              amount: Number((inv as any).amount) || 0,
+              txid: String((inv as any).id).replace(/-/g, "").slice(0, 25),
+            }),
+            holderName: nb.pix_holder_name,
+            keyType: nb.pix_key_type,
+            key: nb.pix_key,
+          };
+        } catch {
+          nativePix = null;
+        }
+      }
+    }
+
     return {
+      nativePix,
       invoice: {
         id: (inv as any).id,
         description: (inv as any).description,

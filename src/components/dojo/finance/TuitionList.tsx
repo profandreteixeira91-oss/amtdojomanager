@@ -111,6 +111,11 @@ export function TuitionRow({
                 {inv.asaas_subscription_id ? "Assinatura Asaas" : "Asaas"}
               </Badge>
             )}
+            {provider === "comprovante" && (
+              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 gap-1" title="Baixa pelo comprovante de PIX enviado pelo aluno ou responsável">
+                Comprovante
+              </Badge>
+            )}
           </div>
           <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
             {showKind && (

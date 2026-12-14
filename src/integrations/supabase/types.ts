@@ -6774,6 +6774,81 @@ export type Database = {
         }
         Relationships: []
       }
+      dojo_payment_proofs: {
+        Row: {
+          amount: number | null
+          checks: NonNullable<Json>
+          created_at: string
+          e2e_id: string | null
+          file_path: string | null
+          id: string
+          invoice_ids: string[]
+          mime_type: string | null
+          owner_id: string
+          paid_at: string | null
+          reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sender_phone: string | null
+          source: string
+          source_ref: string | null
+          status: string
+          student_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          checks?: NonNullable<Json>
+          created_at?: string
+          e2e_id?: string | null
+          file_path?: string | null
+          id?: string
+          invoice_ids?: string[]
+          mime_type?: string | null
+          owner_id: string
+          paid_at?: string | null
+          reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sender_phone?: string | null
+          source: string
+          source_ref?: string | null
+          status?: string
+          student_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number | null
+          checks?: NonNullable<Json>
+          created_at?: string
+          e2e_id?: string | null
+          file_path?: string | null
+          id?: string
+          invoice_ids?: string[]
+          mime_type?: string | null
+          owner_id?: string
+          paid_at?: string | null
+          reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sender_phone?: string | null
+          source?: string
+          source_ref?: string | null
+          status?: string
+          student_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_payment_proofs_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dojo_payment_settings: {
         Row: {
           boleto_fee_fixed: number
@@ -10746,7 +10821,9 @@ export type Database = {
           attempts: number
           category: string | null
           created_at: string
+          follow_up: string | null
           id: string
+          invoice_ids: string[] | null
           last_error: string | null
           message: string
           next_attempt_at: string
@@ -10761,7 +10838,9 @@ export type Database = {
           attempts?: number
           category?: string | null
           created_at?: string
+          follow_up?: string | null
           id?: string
+          invoice_ids?: string[] | null
           last_error?: string | null
           message: string
           next_attempt_at?: string
@@ -10775,7 +10854,9 @@ export type Database = {
           attempts?: number
           category?: string | null
           created_at?: string
+          follow_up?: string | null
           id?: string
+          invoice_ids?: string[] | null
           last_error?: string | null
           message?: string
           next_attempt_at?: string
@@ -15449,7 +15530,9 @@ export type Database = {
           attempts: number
           category: string | null
           created_at: string
+          follow_up: string | null
           id: string
+          invoice_ids: string[] | null
           last_error: string | null
           message: string
           next_attempt_at: string

@@ -5,7 +5,9 @@
 // Eventos tratados:
 // - connection.update: mantém o status da conexão no painel;
 // - messages.upsert: resposta SAIR/PARAR desliga o WhatsApp do aluno (ou do
-//   responsável); VOLTAR religa.
+//   responsável); VOLTAR religa. Foto ou PDF de quem tem cobrança em aberto
+//   passa pela leitura de comprovante de PIX (payment-proofs.server.ts): o
+//   que confere dá baixa e o responsável recebe a confirmação.
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "crypto";
 
@@ -25,6 +27,15 @@ function textOf(message: any): string {
       message?.ephemeralMessage?.message?.extendedTextMessage?.text ??
       "",
   );
+}
+
+/** Foto ou PDF da mensagem (também dentro de mensagens temporárias ou com legenda). */
+function mediaOf(message: any): { mimetype: string } | null {
+  const m = message?.ephemeralMessage?.message ?? message?.viewOnceMessage?.message ?? message ?? {};
+  const doc = m.documentMessage ?? m.documentWithCaptionMessage?.message?.documentMessage;
+  if (m.imageMessage) return { mimetype: String(m.imageMessage.mimetype ?? "image/jpeg").split(";")[0] };
+  if (doc && /pdf|image\//i.test(String(doc.mimetype ?? ""))) return { mimetype: String(doc.mimetype).split(";")[0] };
+  return null;
 }
 
 /** Telefone de quem mandou a mensagem (ignora grupos e ids @lid sem número). */
@@ -85,6 +96,8 @@ export const Route = createFileRoute("/api/public/hooks/evolution")({
         if (event === "messages.upsert") {
           const msg = Array.isArray(data?.messages) ? data.messages[0] : data;
           if (msg?.key?.fromMe) return Response.json({ ignored: true });
+          const media = mediaOf(msg?.message);
+          if (media) return handleProof(db, inst, instanceName, msg, media.mimetype);
           const word = textOf(msg?.message).trim().toUpperCase().replace(/[^A-Z]/g, "");
           const optOut = OPT_OUT.has(word);
           const optIn = OPT_IN.has(word);
@@ -132,3 +145,62 @@ export const Route = createFileRoute("/api/public/hooks/evolution")({
     },
   },
 });
+
+/**
+ * Comprovante de PIX recebido no WhatsApp da academia: quem mandou precisa ser
+ * aluno ou responsável com cobrança em aberto. Responde só quando leu.
+ */
+async function handleProof(db: any, inst: any, instanceName: string, msg: any, mimetype: string) {
+  const from = senderPhone(msg);
+  const { phoneKey } = await import("@/lib/whatsapp/dojo-whatsapp.server");
+  const key = phoneKey(from);
+  if (!from || !key || !msg?.key?.id) return Response.json({ ignored: true, reason: "no-phone" });
+  const { data: students } = await db
+    .from("dojo_students")
+    .select("id, phone, guardian_phone")
+    .eq("owner_id", inst.owner_id);
+  const ids = ((students ?? []) as any[])
+    .filter((s) => phoneKey(s.phone) === key || phoneKey(s.guardian_phone) === key)
+    .map((s) => s.id as string);
+  if (ids.length === 0) return Response.json({ ignored: true, reason: "unknown-sender" });
+
+  try {
+    const { evolutionGetMediaBase64, evolutionSendText } = await import("@/lib/whatsapp/evolution.server");
+    const { processPaymentProof, proofReplyText } = await import("@/lib/dojo/payment-proofs.server");
+    // Antes de baixar: sem cobrança em aberto, a foto é só conversa.
+    const { count } = await db
+      .from("dojo_invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", inst.owner_id)
+      .in("student_id", ids)
+      .in("status", ["pending", "overdue"]);
+    if (!count) return Response.json({ ignored: true, reason: "nothing-open" });
+
+    const media = await evolutionGetMediaBase64(instanceName, {
+      key: { id: String(msg.key.id), remoteJid: msg.key.remoteJid, fromMe: false },
+      message: msg.message,
+    });
+    if (!media) return Response.json({ ignored: true, reason: "no-media" });
+    const result = await processPaymentProof(db, {
+      ownerId: inst.owner_id,
+      source: "whatsapp",
+      studentIds: ids,
+      senderPhone: from,
+      sourceRef: `wa:${msg.key.id}`,
+      file: { bytes: new Uint8Array(Buffer.from(media.base64, "base64")), mime: media.mimetype ?? mimetype },
+    });
+    if (result.status !== "ignored") {
+      const { data: profile } = await db
+        .from("dojo_academy_profile")
+        .select("trade_name, legal_name")
+        .eq("owner_id", inst.owner_id)
+        .maybeSingle();
+      const reply = proofReplyText(result, profile?.trade_name || profile?.legal_name || null);
+      if (reply) await evolutionSendText(instanceName, from, reply).catch(() => undefined);
+    }
+    return Response.json({ ok: true, proof: result.status });
+  } catch (err: any) {
+    console.warn("[evolution-webhook] comprovante:", err?.message ?? err);
+    return Response.json({ ok: false });
+  }
+}

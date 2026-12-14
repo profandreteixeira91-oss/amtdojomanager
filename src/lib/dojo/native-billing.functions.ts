@@ -18,6 +18,12 @@ export type NativeBillingConfig = {
   payment_link_url: string;
   payment_link_label: string;
   instructions: string;
+  /**
+   * Comprovante de PIX que confere com a cobrança (valor, recebedor, ID da
+   * transação) dá baixa sozinho. Desligado: todo comprovante espera o dono em
+   * Financeiro › Comprovantes.
+   */
+  proof_auto_approve: boolean;
 };
 
 export const DEFAULT_NATIVE_BILLING: NativeBillingConfig = {
@@ -29,6 +35,7 @@ export const DEFAULT_NATIVE_BILLING: NativeBillingConfig = {
   payment_link_url: "",
   payment_link_label: "",
   instructions: "",
+  proof_auto_approve: true,
 };
 
 const schema = z.object({
@@ -40,6 +47,7 @@ const schema = z.object({
   payment_link_url: z.string().max(500),
   payment_link_label: z.string().max(120),
   instructions: z.string().max(1000),
+  proof_auto_approve: z.boolean().optional().default(true),
 });
 
 async function ensureRow(supabase: any, ownerId: string) {
@@ -56,6 +64,11 @@ async function ensureRow(supabase: any, ownerId: string) {
     .single();
   if (error) throw new Error(error.message);
   return created;
+}
+
+/** Configuração gravada em `extras.native_billing`, já normalizada. */
+export function readNativeBilling(raw: any): NativeBillingConfig {
+  return normalize(raw);
 }
 
 function normalize(raw: any): NativeBillingConfig {

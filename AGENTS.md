@@ -75,6 +75,13 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `next_run_at` só diz o ciclo (mês). Toda data de mensalidade sai de `src/lib/dojo/due-schedule.ts` (sem `addMonthsISO`,
   que escorrega o dia 31 para 28). A troca do dia na ficha passa por `applyEnrollmentDueDayChange`, que realinha
   `next_run_at` e as mensalidades em aberto ainda não vencidas (também no AMT Pay).
+- Comprovantes de PIX (Financeiro › Comprovantes): PIX direto na chave da academia (`extras.native_billing`), de qualquer
+  banco, sem gateway. O lembrete no WhatsApp leva o copia e cola em `dojo_whatsapp_outbox.follow_up` (irmãos do mesmo
+  responsável juntam em `invoice_ids`); o comprovante chega pelo webhook da Evolution, pela página da cobrança ou pelo
+  app e passa por `payment-proofs.server.ts`. O modelo de visão (OpenRouter, `PIX_PROOF_OCR_MODEL`) só transcreve; quem
+  decide a baixa é a função pura `src/lib/dojo/pix-proof.ts` (valor, recebedor, ID end-to-end único, data). Baixa
+  automática só com `proof_auto_approve`; o resto fica em `dojo_payment_proofs` "A conferir". Arquivos no bucket
+  privado `dojo-payment-proofs`, lidos só pelo servidor.
 - Indique e ganhe (`/dojo/app/indicacao`, item abaixo de Painel): cada dono tem um código (`dojo_referral_codes`) e o
   link `amtdojomanager.com.br/?indicacao=CODIGO`; o `DojoVisitTracker` guarda o código no navegador (`referral-client.ts`)
   e todo caminho que cria dono manda `referralCode` (como `origin`), gravado por `attachReferral` antes da assinatura.

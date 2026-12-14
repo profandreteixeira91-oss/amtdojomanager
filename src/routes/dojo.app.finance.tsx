@@ -11,6 +11,7 @@ import {
   Settings2,
   Landmark,
   CreditCard,
+  Receipt,
 } from "lucide-react";
 import { FinanceDashboard } from "@/components/dojo/finance/Dashboard";
 import { FinanceReceivables, type ReceivableKindFilter } from "@/components/dojo/finance/Receivables";
@@ -23,6 +24,7 @@ import {
 } from "@/components/dojo/finance/Config";
 import { FinanceReports } from "@/components/dojo/finance/Reports";
 import { FinancePaymentMethods } from "@/components/dojo/finance/PaymentMethods";
+import { FinanceProofs } from "@/components/dojo/finance/Proofs";
 import { PinGate } from "@/components/dojo/PinGate";
 import {
   FinanceMonthPicker,
@@ -34,6 +36,7 @@ import { DojoPageHero, subnavButtonClass } from "@/components/dojo/DojoPageHero"
 export const Route = createFileRoute("/dojo/app/finance")({
   head: () => ({ meta: [{ title: "Financeiro — AMT Dojo Manager" }] }),
   // ?secao=formas-de-pagamento abre direto a seção (links de Planos, Vendas e do Assistente).
+  // ?secao=comprovantes abre a fila de comprovantes de PIX a conferir.
   // ?secao=receivables&filtro=vencidas abre Contas a receber só com as vencidas, de todos os meses (cards da página inicial).
   // ?tipo=tuition (ou outro tipo de cobrança) abre Contas a receber já filtrada.
   // Mensalidades e Cobranças viraram Contas a receber: secao=tuition e secao=charges continuam abrindo a tela certa.
@@ -56,6 +59,7 @@ type SectionId =
   | "cashflow"
   | "receivables"
   | "payables"
+  | "proofs"
   | "categories"
   | "reports"
   | "reconciliation"
@@ -74,6 +78,7 @@ const sections: Section[] = [
 
   { id: "receivables", label: "Contas a receber", icon: ArrowDownRight, group: "Movimentações" },
   { id: "payables", label: "Contas a pagar", icon: ArrowUpRight, group: "Movimentações" },
+  { id: "proofs", label: "Comprovantes", icon: Receipt, group: "Movimentações" },
 
   { id: "cashflow", label: "Fluxo de caixa", icon: Wallet, group: "Consolidados" },
 
@@ -91,6 +96,8 @@ function FinancePage() {
   const [active, setActive] = useState<SectionId>(() =>
     secao === "formas-de-pagamento"
       ? "payment-methods"
+      : secao === "comprovantes"
+      ? "proofs"
       : secao === "tuition" || secao === "charges"
       ? "receivables"
       : sections.some((s) => s.id === secao)
@@ -109,6 +116,8 @@ function FinancePage() {
         return <FinanceReceivables initialOverdue={filtro === "vencidas"} initialKind={initialKind} />;
       case "payables":
         return <FinancePayables />;
+      case "proofs":
+        return <FinanceProofs />;
       case "cashflow":
         return <FinanceCashflow />;
       case "categories":

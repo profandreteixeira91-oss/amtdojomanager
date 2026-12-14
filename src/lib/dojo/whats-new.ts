@@ -165,6 +165,33 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-14",
+    title: "Novidade: baixa automática pelo comprovante do PIX",
+    intro:
+      "Chega de conferir pagamento um por um: quem paga no PIX da academia manda o comprovante e a mensalidade fica paga sozinha.",
+    sections: [
+      {
+        title: "Cobrança e baixa",
+        items: [
+          {
+            title: "PIX copia e cola no lembrete do WhatsApp",
+            text: "Com o WhatsApp da academia conectado e a chave PIX cadastrada, o lembrete de mensalidade leva o PIX copia e cola com o valor, numa mensagem separada para copiar com um toque. Irmãos com o mesmo responsável recebem uma mensagem só, com o total num PIX só.",
+            to: "/dojo/app/finance",
+            search: { secao: "formas-de-pagamento" },
+            fresh: true,
+          },
+          {
+            title: "Comprovante dá baixa sozinho",
+            text: "Quem pagou responde o lembrete com o comprovante (ou envia pela página da cobrança ou pelo app do aluno). O sistema confere valor, recebedor e o ID da transação e dá baixa na hora. O que não confere fica em Financeiro › Comprovantes para você aprovar ou recusar com um toque.",
+            to: "/dojo/app/finance",
+            search: { secao: "comprovantes" },
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     // Segundo pacote do mesmo dia: o sufixo mantém a comparação com a data da conta.
     id: "2026-12-10-indicacao",
     title: "Novidade: Indique e ganhe",

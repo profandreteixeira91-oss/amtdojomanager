@@ -1371,10 +1371,33 @@ O Fluxo de caixa e o Painel continuam contando o recebido no dia do pagamento.`,
 3. Na linha da cobrança, clique em “Receber”.
 4. Informe a data e a forma de pagamento e clique em “Confirmar recebimento”.
 
-Pagamentos pelo AMT Pay dão baixa sozinhos.`,
+Pagamentos pelo AMT Pay dão baixa sozinhos. PIX na chave da academia dá baixa sozinho quando o aluno ou responsável manda o comprovante (veja “comprovante do PIX”).`,
     tela: "/dojo/app/finance",
     tutorial: "baixar-pagamento",
-    relacionadas: ["inadimplencia", "pin-financeiro"],
+    relacionadas: ["comprovante-pix", "inadimplencia", "pin-financeiro"],
+  },
+  {
+    id: "comprovante-pix",
+    tema: "Financeiro",
+    perguntas: [
+      "Como funciona a baixa pelo comprovante do PIX?",
+      "aluno mandou comprovante no whatsapp",
+      "baixa automática do pix",
+      "conferir comprovante",
+      "pai mandou comprovante",
+      "pix copia e cola no lembrete",
+      "comprovante a conferir",
+    ],
+    resposta: `Com a chave PIX da academia cadastrada em [Financeiro › Formas de pagamento](/dojo/app/finance?secao=formas-de-pagamento) › “Chave PIX da academia”:
+
+1. O lembrete de mensalidade no WhatsApp (com o WhatsApp da academia conectado) leva o PIX copia e cola com o valor, numa mensagem separada. Irmãos com o mesmo responsável recebem uma mensagem só, com o total.
+2. Quem pagou responde a mensagem com o comprovante (foto ou PDF), ou usa “Já paguei: enviar comprovante” na página da cobrança ou no app do aluno.
+3. O sistema confere o valor (uma cobrança em aberto ou a soma das de irmãos), o recebedor (sua chave ou o titular), o ID da transação (que não pode ser repetido) e a data. Tudo certo: a cobrança fica paga, com a etiqueta “Comprovante”, e quem pagou recebe a confirmação.
+4. O que não confere vai para [Financeiro › Comprovantes](/dojo/app/finance?secao=comprovantes) › “A conferir”: veja a imagem, marque as cobranças e clique em “Aprovar e dar baixa”, “Recusar” (quem mandou pelo WhatsApp é avisado) ou “Não é comprovante”.
+
+Para conferir tudo você mesmo, desligue “Baixa automática pelo comprovante” no mesmo cartão da chave PIX.`,
+    tela: "/dojo/app/finance",
+    relacionadas: ["dar-baixa", "inadimplencia"],
   },
   {
     id: "inadimplencia",

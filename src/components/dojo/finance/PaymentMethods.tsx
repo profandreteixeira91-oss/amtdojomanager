@@ -292,8 +292,9 @@ export function FinancePaymentMethods() {
 
       <div className="rounded-xl border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
         <b className="text-foreground">PIX e link da academia</b>: valem para todas as cobranças que aceitam PIX ou link. Na cobrança, o aluno vê
-        a chave PIX (com QR Code) e/ou o link abaixo, paga por fora, e você marca como recebido em Financeiro. Com o AMT Pay ativo, o pagamento
-        online dá baixa sozinho.
+        o PIX da academia (QR Code e copia e cola com o valor) e/ou o link abaixo e paga no app do banco. Com o comprovante do PIX enviado
+        pelo WhatsApp, pela página da cobrança ou pelo app, a baixa sai sozinha (veja abaixo); no link e no presencial, você marca como recebido
+        em Financeiro.
       </div>
 
       <SectionCard title="Chave PIX da academia" icon={QrCode} right={<Switch checked={nb.pix_enabled} onCheckedChange={(v) => patchNb({ pix_enabled: v })} />}>
@@ -321,6 +322,16 @@ export function FinancePaymentMethods() {
             </Field>
             <div className="md:col-span-2">
               <PixKeyCheck pixKey={nb.pix_key} keyType={nb.pix_key_type} holder={nb.pix_holder_name} />
+            </div>
+            <div className="flex items-start justify-between gap-3 rounded-lg border bg-muted/20 p-3 md:col-span-2">
+              <div className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                <b className="text-foreground">Baixa automática pelo comprovante</b>
+                <br />
+                O lembrete no WhatsApp leva o PIX copia e cola, e quem paga responde com o comprovante (ou envia pela página da
+                cobrança ou pelo app). Se o valor, o recebedor (esta chave ou o titular) e o ID da transação conferem, a cobrança é
+                paga sozinha. Desligado, todo comprovante espera você em Financeiro › Comprovantes.
+              </div>
+              <Switch checked={nb.proof_auto_approve} onCheckedChange={(v) => patchNb({ proof_auto_approve: v })} />
             </div>
           </div>
         ) : (

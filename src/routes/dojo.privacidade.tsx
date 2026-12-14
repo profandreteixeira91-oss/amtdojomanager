@@ -84,6 +84,7 @@ function PrivacyPage() {
         <li>Infraestrutura em nuvem e banco de dados (Supabase e Cloudflare).</li>
         <li>Instituições de pagamento, para a assinatura e o AMT Pay (Mercado Pago e Asaas).</li>
         <li>Envio de e-mails (Resend) e de mensagens de WhatsApp.</li>
+        <li>Leitura automática dos comprovantes de PIX enviados à academia (OpenRouter), usada só para conferir o pagamento.</li>
         <li>Autoridades, quando houver obrigação legal ou ordem judicial.</li>
       </ul>
       <p>Alguns desses fornecedores podem armazenar dados fora do Brasil, com as garantias previstas na LGPD.</p>

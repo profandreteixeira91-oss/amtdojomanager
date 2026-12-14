@@ -8,10 +8,14 @@
 // - aluno menor de idade com telefone de responsável recebe no responsável;
 //   quem respondeu SAIR (whatsapp_opt_out) não recebe;
 // - o envio sai pelo cron (whatsapp-dispatch), até 25 por minuto por academia,
-//   com intervalo entre mensagens para não sobrecarregar o número do dono.
+//   com intervalo entre mensagens para não sobrecarregar o número do dono;
+// - lembrete de cobrança (invoice_due_soon/invoice_overdue) leva o PIX copia e
+//   cola da academia numa segunda mensagem (`follow_up`), sozinho, para copiar
+//   com um toque, e pede o comprovante como resposta. Irmãos com o mesmo
+//   responsável viram uma mensagem só, com o total num PIX só.
 
 import type { PushPayload } from "@/lib/push/push-core.server";
-import { buildWhatsAppVars, renderWhatsAppTemplate } from "./templates";
+import { WHATSAPP_OPT_OUT_FOOTER, buildWhatsAppVars, renderWhatsAppTemplate } from "./templates";
 
 export type WhatsAppInstanceRow = {
   owner_id: string;
@@ -38,6 +42,7 @@ type OutboxRow = {
   message: string;
   status: string;
   attempts: number;
+  follow_up?: string | null;
 };
 
 export const INSTANCES_TABLE = "dojo_whatsapp_instances";
@@ -193,6 +198,24 @@ export async function enqueueStudentWhatsApp(
       const key = `${s.owner_id}|${to.phone}|${message}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      const invoiceId = typeof payload.data?.invoiceId === "string" ? payload.data.invoiceId : null;
+      if (invoiceId && category && INVOICE_CATEGORIES.has(category)) {
+        const handled = await enqueueInvoiceMessage(db, {
+          ownerId: s.owner_id,
+          studentId: s.id,
+          phone: to.phone,
+          guardian: to.guardian,
+          academyName: academyName.get(s.owner_id) ?? null,
+          template: templateOf.get(s.owner_id) ?? null,
+          category,
+          invoiceId,
+          message,
+        }).catch((err: any) => {
+          console.warn("[whatsapp] lembrete com PIX falhou, segue sem:", err?.message ?? err);
+          return false;
+        });
+        if (handled) continue;
+      }
       rows.push({ owner_id: s.owner_id, student_id: s.id, phone: to.phone, category: category ?? null, message });
     }
     if (rows.length === 0) return 0;
@@ -207,6 +230,167 @@ export async function enqueueStudentWhatsApp(
     console.warn("[whatsapp] enfileiramento falhou:", err?.message ?? err);
     return 0;
   }
+}
+
+const INVOICE_CATEGORIES = new Set(["invoice_due_soon", "invoice_overdue"]);
+
+const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
+const brDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+type OpenInvoice = {
+  id: string;
+  amount: number;
+  description: string | null;
+  due_date: string;
+  charge_kind: string | null;
+  student_name: string | null;
+};
+
+async function loadOpenInvoices(db: any, ownerId: string, ids: string[]): Promise<OpenInvoice[]> {
+  const { data } = await db
+    .from("dojo_invoices")
+    .select("id, amount, description, due_date, charge_kind, status, asaas_charge_id, student:dojo_students(full_name)")
+    .eq("owner_id", ownerId)
+    .in("id", ids)
+    .in("status", ["pending", "overdue"])
+    .is("asaas_charge_id", null)
+    .order("due_date", { ascending: true });
+  return ((data ?? []) as any[]).map((r) => ({
+    id: r.id,
+    amount: Number(r.amount),
+    description: r.description ?? null,
+    due_date: String(r.due_date).slice(0, 10),
+    charge_kind: r.charge_kind ?? null,
+    student_name: r.student?.full_name ?? null,
+  }));
+}
+
+/** PIX copia e cola da academia para o valor, se ela recebe PIX nessas cobranças. */
+async function academyPixCode(
+  db: any,
+  ownerId: string,
+  invoices: OpenInvoice[],
+): Promise<{ code: string; autoApprove: boolean } | null> {
+  const { data } = await db.from("dojo_payment_settings").select("extras").eq("owner_id", ownerId).maybeSingle();
+  const { readNativeBilling } = await import("@/lib/dojo/native-billing.functions");
+  const cfg = readNativeBilling((data as any)?.extras?.native_billing);
+  if (!cfg.pix_enabled || !cfg.pix_key) return null;
+  const { loadChargeMethods } = await import("@/lib/dojo/charge-methods.server");
+  const { methodsForKind } = await import("@/lib/dojo/charge-methods");
+  const methods = await loadChargeMethods(db, ownerId);
+  if (!invoices.every((i) => methodsForKind(methods, i.charge_kind as any).includes("pix"))) return null;
+  const { buildPixBrCode } = await import("@/lib/pix/brcode");
+  const total = invoices.reduce((s, i) => s + i.amount, 0);
+  const code = buildPixBrCode({
+    pixKey: cfg.pix_key,
+    pixKeyType: cfg.pix_key_type,
+    merchantName: cfg.pix_holder_name || "RECEBEDOR",
+    merchantCity: "BRASIL",
+    amount: Math.round(total * 100) / 100,
+    txid: invoices[0].id.replace(/-/g, "").slice(0, 25),
+  });
+  return { code, autoApprove: cfg.proof_auto_approve };
+}
+
+function withPixParagraph(message: string, total: number, autoApprove: boolean): string {
+  const para =
+    `💠 O PIX copia e cola de ${brl(total)} vai na próxima mensagem: é só copiar e colar no app do seu banco.\n` +
+    (autoApprove
+      ? "Depois de pagar, responda aqui com o comprovante que a baixa sai na hora."
+      : "Depois de pagar, responda aqui com o comprovante para a academia confirmar.");
+  const footer = `\n\n${WHATSAPP_OPT_OUT_FOOTER}`;
+  return message.endsWith(footer)
+    ? `${message.slice(0, -footer.length)}\n\n${para}${footer}`
+    : `${message}\n\n${para}`;
+}
+
+/**
+ * Lembrete de cobrança com o PIX da academia. Mesmo responsável com outra
+ * cobrança na fila (irmão): junta tudo numa mensagem e num PIX só. Devolve
+ * `false` quando não há PIX a mandar (segue o aviso comum).
+ */
+async function enqueueInvoiceMessage(
+  db: any,
+  o: {
+    ownerId: string;
+    studentId: string;
+    phone: string;
+    guardian: boolean;
+    academyName: string | null;
+    template: string | null;
+    category: string;
+    invoiceId: string;
+    message: string;
+  },
+): Promise<boolean> {
+  const [invoice] = await loadOpenInvoices(db, o.ownerId, [o.invoiceId]);
+  if (!invoice) return false;
+
+  if (o.guardian) {
+    const since = new Date(Date.now() - 12 * 3_600_000).toISOString();
+    const { data: queued } = await db
+      .from(OUTBOX_TABLE)
+      .select("id, invoice_ids")
+      .eq("owner_id", o.ownerId)
+      .eq("phone", o.phone)
+      .eq("status", "pending")
+      .in("category", Array.from(INVOICE_CATEGORIES))
+      .not("invoice_ids", "is", null)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const prev = (queued ?? [])[0] as { id: string; invoice_ids: string[] } | undefined;
+    if (prev) {
+      if (prev.invoice_ids.includes(o.invoiceId)) return true;
+      const all = await loadOpenInvoices(db, o.ownerId, [...prev.invoice_ids, o.invoiceId]);
+      const pix = all.length ? await academyPixCode(db, o.ownerId, all) : null;
+      if (pix) {
+        const total = all.reduce((s, i) => s + i.amount, 0);
+        const { todayISO } = await import("@/lib/dates");
+        const overdue = all.some((i) => i.due_date < todayISO());
+        const lines = all.map(
+          (i) =>
+            `• ${[i.student_name?.split(" ")[0], i.description].filter(Boolean).join(" — ")}: ${brl(i.amount)} (vence ${brDay(i.due_date)})`,
+        );
+        const message = buildWhatsAppMessage({
+          payload: {
+            title: overdue ? "Mensalidades em aberto" : "Mensalidades a vencer",
+            body: `${lines.join("\n")}\nTotal: ${brl(total)}`,
+          },
+          studentName: null,
+          guardian: true,
+          academyName: o.academyName,
+          category: o.category,
+          template: o.template,
+        });
+        const { data: updated } = await db
+          .from(OUTBOX_TABLE)
+          .update({
+            message: withPixParagraph(message, total, pix.autoApprove),
+            follow_up: pix.code,
+            invoice_ids: all.map((i) => i.id),
+          })
+          .eq("id", prev.id)
+          .eq("status", "pending")
+          .select("id");
+        if ((updated ?? []).length) return true;
+      }
+    }
+  }
+
+  const pix = await academyPixCode(db, o.ownerId, [invoice]);
+  if (!pix) return false;
+  const { error } = await db.from(OUTBOX_TABLE).insert({
+    owner_id: o.ownerId,
+    student_id: o.studentId,
+    phone: o.phone,
+    category: o.category,
+    message: withPixParagraph(o.message, invoice.amount, pix.autoApprove),
+    follow_up: pix.code,
+    invoice_ids: [invoice.id],
+  });
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -268,6 +452,13 @@ export async function dispatchWhatsAppOutbox(): Promise<{ claimed: number; sent:
         }
         try {
           await evolutionSendText(inst.instance_name, row.phone, row.message);
+          if (row.follow_up) {
+            // O PIX copia e cola vai sozinho: falha aqui não reenvia a mensagem principal.
+            await sleep(GAP_MS);
+            await evolutionSendText(inst.instance_name, row.phone, row.follow_up).catch((err: any) =>
+              console.warn("[whatsapp] PIX copia e cola não enviado:", row.id, err?.message ?? err),
+            );
+          }
           result.sent++;
           await finish([row.id], { status: "sent", sent_at: new Date().toISOString(), last_error: null });
         } catch (err: any) {
