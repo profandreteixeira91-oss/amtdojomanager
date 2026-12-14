@@ -116,13 +116,15 @@ export const Route = createFileRoute("/api/public/hooks/evolution")({
           if (ids.length) {
             await db.from("dojo_students").update({ whatsapp_opt_out: optOut }).in("id", ids);
             if (optOut) {
-              // tira da fila o que ainda não saiu para esse número
+              // tira da fila o que ainda não saiu para esse número, menos as cobranças (obrigatórias)
+              const { MANDATORY_WHATSAPP_CATEGORIES } = await import("@/lib/whatsapp/templates");
               await db
                 .from("dojo_whatsapp_outbox")
                 .update({ status: "skipped", last_error: "Aluno respondeu SAIR" })
                 .eq("owner_id", inst.owner_id)
                 .in("student_id", ids)
-                .eq("status", "pending");
+                .eq("status", "pending")
+                .or(`category.is.null,category.not.in.(${[...MANDATORY_WHATSAPP_CATEGORIES].join(",")})`);
             }
           }
           try {
@@ -131,7 +133,7 @@ export const Route = createFileRoute("/api/public/hooks/evolution")({
               instanceName,
               from,
               optOut
-                ? "Pronto! Você não vai mais receber as notificações da academia por WhatsApp. Para voltar a receber, responda VOLTAR."
+                ? "Pronto! Você não vai mais receber os avisos da academia por WhatsApp (aulas, comunicados e outros). Os avisos de cobrança das mensalidades continuam chegando. Para voltar a receber tudo, responda VOLTAR."
                 : "Pronto! Você voltou a receber as notificações da academia por WhatsApp.",
             );
           } catch (err: any) {

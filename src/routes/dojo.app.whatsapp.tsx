@@ -34,6 +34,7 @@ import {
   WHATSAPP_TEMPLATE_MAX,
   WHATSAPP_TEMPLATE_VARS,
   buildWhatsAppVars,
+  isMandatoryWhatsApp,
   renderWhatsAppTemplate,
   unknownTemplateVars,
 } from "@/lib/whatsapp/templates";
@@ -299,7 +300,8 @@ function ConnectCard({ onConnected }: { onConnected: () => void }) {
 
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-relaxed text-amber-900">
             <b>Dica:</b> use um número só do dojo (de preferência WhatsApp Business). As mensagens saem aos poucos para
-            proteger o número, e cada aluno pode responder <b>SAIR</b> para parar de receber.
+            proteger o número, e cada aluno pode responder <b>SAIR</b> para parar de receber os avisos. As cobranças das
+            mensalidades continuam chegando mesmo assim.
           </div>
         </CardContent>
       </Card>
@@ -411,7 +413,8 @@ function ConnectedCard({
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
           <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Quem responder SAIR deixa de receber.
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Quem responder SAIR deixa de receber os avisos; as
+            cobranças continuam.
           </span>
           <Button variant="outline" size="sm" onClick={() => setConfirm(true)} className="text-red-700 hover:bg-red-50 hover:text-red-800">
             <Unplug className="mr-1.5 h-4 w-4" /> Desconectar
@@ -674,6 +677,7 @@ function TemplateDialog({
       body: sample.body,
       category: key,
     }),
+    key,
   );
   const tooLong = text.length > WHATSAPP_TEMPLATE_MAX;
   const unknown = unknownTemplateVars(text);
@@ -738,8 +742,9 @@ function TemplateDialog({
               </div>
             </div>
             <p className="text-[11px] leading-relaxed text-neutral-500">
-              O aviso “responda SAIR” vai sempre no final, para proteger o número do dojo. Links não são enviados por
-              padrão.
+              {isMandatoryWhatsApp(key)
+                ? "Cobrança é obrigatória: sai mesmo para quem respondeu SAIR e não leva o aviso “responda SAIR”. Links não são enviados por padrão."
+                : "O aviso “responda SAIR” vai sempre no final, para proteger o número do dojo. Links não são enviados por padrão."}
             </p>
           </div>
         </div>

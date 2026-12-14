@@ -1,7 +1,8 @@
 // Texto das mensagens de WhatsApp aos alunos (usado no servidor e na tela de
 // personalização). Por padrão nenhuma mensagem leva link: o aluno é convidado
 // a abrir o app com uma frase de acordo com o tipo de aviso. O dono pode trocar
-// o modelo de cada tipo; o rodapé do SAIR é sempre acrescentado.
+// o modelo de cada tipo; o rodapé do SAIR é sempre acrescentado, menos nas
+// cobranças, que são obrigatórias (saem mesmo para quem respondeu SAIR).
 
 export const WHATSAPP_ACTIONS: Record<string, string> = {
   class_reminder: "ver os detalhes da sua aula",
@@ -24,6 +25,18 @@ export const DEFAULT_WHATSAPP_TEMPLATE =
   "{saudacao}\n\n*{titulo}*\n{mensagem}\n\nAcesse o app do aluno para {acao}.\n\n_{academia}_";
 
 export const WHATSAPP_OPT_OUT_FOOTER = "_Para não receber mais mensagens, responda SAIR._";
+
+/**
+ * Cobranças: lembrete de vencimento, aviso de atraso e a cobrança enviada na hora pela academia. Saem mesmo para
+ * quem respondeu SAIR (o SAIR desliga só os demais avisos) e não levam o rodapé do SAIR.
+ */
+export const MANDATORY_WHATSAPP_CATEGORIES: ReadonlySet<string> = new Set([
+  "invoice_due_soon",
+  "invoice_overdue",
+  "invoice_manual",
+]);
+export const isMandatoryWhatsApp = (category: string | null | undefined) =>
+  !!category && MANDATORY_WHATSAPP_CATEGORIES.has(category);
 
 export const WHATSAPP_TEMPLATE_MAX = 1000;
 
@@ -93,7 +106,11 @@ export function buildWhatsAppVars(opts: {
  * Preenche o modelo e limpa o que ficou vazio (ex.: academia sem nome deixando
  * só "__"). Variável desconhecida não vai na mensagem (o editor avisa o dono).
  */
-export function renderWhatsAppTemplate(template: string | null | undefined, vars: WhatsAppTemplateVars): string {
+export function renderWhatsAppTemplate(
+  template: string | null | undefined,
+  vars: WhatsAppTemplateVars,
+  category?: string | null,
+): string {
   const tpl = (template ?? "").trim() || DEFAULT_WHATSAPP_TEMPLATE;
   const filled = tpl
     .replace(/\{([^{}\s]+)\}/g, (_all, key: string) => (key in vars ? (vars as Record<string, string>)[key] : ""))
@@ -103,7 +120,7 @@ export function renderWhatsAppTemplate(template: string | null | undefined, vars
     .map((l) => l.replace(/[ \t]+$/g, ""))
     .filter((l) => l === "" || !/^[\s*_~]+$/.test(l));
   const text = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return `${text}\n\n${WHATSAPP_OPT_OUT_FOOTER}`;
+  return isMandatoryWhatsApp(category) ? text : `${text}\n\n${WHATSAPP_OPT_OUT_FOOTER}`;
 }
 
 /** Normaliza o que o dono salvou: só tipos conhecidos, texto não vazio e com limite. */

@@ -6,7 +6,8 @@
 // - só academias com WhatsApp conectado e ligado, e categoria não desligada
 //   no WhatsApp (categoria ausente = ligada);
 // - aluno menor de idade com telefone de responsável recebe no responsável;
-//   quem respondeu SAIR (whatsapp_opt_out) não recebe;
+//   quem respondeu SAIR (whatsapp_opt_out) não recebe, menos as cobranças
+//   (MANDATORY_WHATSAPP_CATEGORIES), que saem sempre e sem o rodapé do SAIR;
 // - o envio sai pelo cron (whatsapp-dispatch), até 25 por minuto por academia,
 //   com intervalo entre mensagens para não sobrecarregar o número do dono;
 // - lembrete de cobrança (invoice_due_soon/invoice_overdue) leva o PIX copia e
@@ -15,7 +16,7 @@
 //   responsável viram uma mensagem só, com o total num PIX só.
 
 import type { PushPayload } from "@/lib/push/push-core.server";
-import { WHATSAPP_OPT_OUT_FOOTER, buildWhatsAppVars, renderWhatsAppTemplate } from "./templates";
+import { WHATSAPP_OPT_OUT_FOOTER, buildWhatsAppVars, isMandatoryWhatsApp, renderWhatsAppTemplate } from "./templates";
 
 export type WhatsAppInstanceRow = {
   owner_id: string;
@@ -113,7 +114,7 @@ export function recipientFor(s: StudentContact): { phone: string; guardian: bool
 
 /**
  * Mensagem final do aluno: modelo da academia para o tipo de aviso (ou o
- * padrão), sem links, sempre com o rodapé do SAIR.
+ * padrão), sem links, com o rodapé do SAIR (menos nas cobranças).
  */
 export function buildWhatsAppMessage(opts: {
   payload: PushPayload;
@@ -131,7 +132,7 @@ export function buildWhatsAppMessage(opts: {
     body: opts.payload.body,
     category: opts.category,
   });
-  return renderWhatsAppTemplate(opts.template, vars);
+  return renderWhatsAppTemplate(opts.template, vars, opts.category);
 }
 
 function categoryOn(categories: Record<string, boolean> | null | undefined, category: string | undefined): boolean {
@@ -184,7 +185,9 @@ export async function enqueueStudentWhatsApp(
     const rows: Array<Record<string, unknown>> = [];
     const seen = new Set<string>();
     for (const s of students as StudentContact[]) {
-      if (!activeOwners.has(s.owner_id) || s.whatsapp_opt_out) continue;
+      if (!activeOwners.has(s.owner_id)) continue;
+      // SAIR desliga os avisos, não as cobranças.
+      if (s.whatsapp_opt_out && !isMandatoryWhatsApp(category)) continue;
       const to = recipientFor(s);
       if (!to) continue;
       const message = buildWhatsAppMessage({

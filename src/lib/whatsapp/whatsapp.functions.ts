@@ -329,7 +329,7 @@ export const getWhatsAppSendReady = createServerFn({ method: "GET" })
 /**
  * Envia a cobrança (ou o comprovante, se já paga) pelo WhatsApp da academia, na hora, com o link de pagamento.
  * Mensagem individual pedida pelo dono/equipe — por isso leva o link (as notificações automáticas não levam).
- * Respeita quem respondeu SAIR e envia ao responsável quando o aluno é menor de idade. Fica registrada em
+ * Cobrança é obrigatória: sai mesmo para quem respondeu SAIR, sem o rodapé do SAIR. Envia ao responsável quando o aluno é menor de idade. Fica registrada em
  * "Últimas mensagens" (WhatsApp). Erro "WHATSAPP_OFF" = academia sem WhatsApp conectado (a tela abre o wa.me).
  */
 export const sendInvoiceWhatsApp = createServerFn({ method: "POST" })
@@ -356,7 +356,6 @@ export const sendInvoiceWhatsApp = createServerFn({ method: "POST" })
     if (inv.status === "cancelled") throw new Error("Esta cobrança está cancelada.");
     const student = inv.student as any;
     if (!student) throw new Error("Esta cobrança não tem aluno vinculado.");
-    if (student.whatsapp_opt_out) throw new Error("O aluno pediu para não receber mensagens por WhatsApp (respondeu SAIR).");
     const to = s.recipientFor(student);
     if (!to) throw new Error("O aluno não tem celular cadastrado (nem o responsável).");
 
@@ -383,8 +382,7 @@ export const sendInvoiceWhatsApp = createServerFn({ method: "POST" })
     } else {
       body = `Segue a cobrança${about} de *${brl(inv.amount)}*${what}, com vencimento em ${brDate(inv.due_date)}.\n\nPara pagar com segurança: ${link}`;
     }
-    const { WHATSAPP_OPT_OUT_FOOTER } = await import("./templates");
-    const message = `${hello}\n\n${body}\n\n${WHATSAPP_OPT_OUT_FOOTER}`;
+    const message = `${hello}\n\n${body}`;
 
     try {
       await s.evolutionSendText(row.instance_name, to.phone, message);
