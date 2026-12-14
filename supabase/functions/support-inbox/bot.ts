@@ -1,10 +1,14 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { originText, trialLink } from "./origin.ts";
 
 // Assistente Virtual AMT Sistemas: atendimento por regras no WhatsApp do suporte (sem IA).
 //
 // Responde a toda conversa nova com um menu numerado e faz um diagnóstico curto: recomenda o plano do Dojo Manager
 // ou do OptiOne pelos limites do catálogo (API pública de planos do site), coleta o pedido de projeto sob medida ou
-// o problema do cliente e passa para um atendente quando pedem ou quando não entende. Regras:
+// o problema do cliente e passa para um atendente quando pedem ou quando não entende.
+// Dojo Manager (tráfego pago): quem escolhe academia, ou já chega falando em teste grátis, valores ou no anúncio, recebe
+// na hora o link do teste, os preços e o passo a passo do cadastro (dojoTrial); a sequência de leads.ts acompanha
+// até a conta ser criada. Regras:
 // - fica quieto quando um atendente escreveu na conversa nas últimas 24 h (pelo /admin ou pelo celular);
 // - fica quieto por 24 h depois de passar a conversa para um atendente;
 // - pausa manual por conversa no /admin (bot_paused_until) e liga/desliga geral (app_settings 'support_whatsapp_bot');
@@ -35,7 +39,7 @@ const AMT_PUBLIC_KEY = "sb_publishable_jK7lhco6DQLlfjYm8LGS3g_sGBkVtK2";
 type Path = "dojo" | "optione" | "sob_medida" | "cliente";
 type Step =
   | "menu"
-  | "dojo_apresentacao" | "dojo_alunos" | "dojo_unidades" | "dojo_recursos"
+  | "dojo_trial" | "dojo_apresentacao" | "dojo_alunos" | "dojo_unidades" | "dojo_recursos"
   | "opt_apresentacao" | "opt_usuarios" | "opt_computadores" | "opt_whatsapp"
   | "sm_tipo" | "sm_detalhe" | "sm_prazo"
   | "cli_sistema" | "cli_descricao"
@@ -45,7 +49,7 @@ export type BotState = { step: Step; path?: Path; answers: Record<string, string
 
 type ChatRow = {
   id: string; remote_jid: string; phone_normalized: string | null; name: string | null; unread_count: number;
-  bot_state: BotState | null; bot_handoff_at: string | null; bot_paused_until: string | null;
+  academy_owner_id: string | null; lead_origin: string | null; lead_origin_detail: Record<string, any> | null; bot_state: BotState | null; bot_handoff_at: string | null; bot_paused_until: string | null;
 };
 type Incoming = { id: string; message_id: string; type: string; body: string | null; sent_at: string };
 
@@ -87,7 +91,7 @@ const FALLBACK: Record<"amt-dojo-manager" | "amt-optione", Catalog> = {
 const catalogCache = new Map<string, { at: number; data: Catalog }>();
 
 /** Planos e preços vivos do catálogo do site (mesma fonte do /admin); se o site não responder, usa os valores fixos. */
-async function catalog(slug: "amt-dojo-manager" | "amt-optione"): Promise<Catalog> {
+export async function catalog(slug: "amt-dojo-manager" | "amt-optione"): Promise<Catalog> {
   const hit = catalogCache.get(slug);
   if (hit && Date.now() - hit.at < PLANS_CACHE_MS) return hit.data;
   try {
@@ -101,6 +105,13 @@ async function catalog(slug: "amt-dojo-manager" | "amt-optione"): Promise<Catalo
   } catch {
     return FALLBACK[slug];
   }
+}
+
+/** Plano mais barato do Dojo Manager (mensagem de valor da sequência de leads). */
+export async function cheapestDojoPlan(): Promise<{ name: string; price: number }> {
+  const { plans } = await catalog("amt-dojo-manager");
+  const p = [...plans].sort((a, b) => a.preco_mensal - b.preco_mensal)[0];
+  return { name: p.nome, price: p.preco_mensal };
 }
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -146,7 +157,7 @@ function greeting(name: string | null, again: boolean): OutMessage {
   return { text: `${hello}\n${MENU_Q.text}\n\n${MENU}`, buttons: MENU_Q.short! };
 }
 
-const Q: Record<Exclude<Step, "menu" | "done" | "sm_detalhe" | "cli_descricao" | "dojo_apresentacao" | "opt_apresentacao">, Question> = {
+const Q: Record<Exclude<Step, "menu" | "done" | "sm_detalhe" | "cli_descricao" | "dojo_trial" | "dojo_apresentacao" | "opt_apresentacao">, Question> = {
   dojo_alunos: { text: "Ótimo! Vou te ajudar a escolher o plano ideal do *AMT Dojo Manager*.\n\nQuantos alunos ativos a academia tem hoje?", options: ["Até 100", "De 100 a 300", "Mais de 300"], short: ["Até 100", "100 a 300", "Mais de 300"] },
   dojo_unidades: { text: "A academia tem mais de uma unidade (filiais)?", options: ["Não, só uma", "Sim, mais de uma"], short: ["Só uma", "Mais de uma"] },
   dojo_recursos: { text: "Você precisa de avaliações, certificados, competições, contratos ou controle de equipe?", options: ["Sim", "Não, só o básico (alunos, agenda, check-in e financeiro)"], short: ["Sim, preciso", "Só o básico"] },
@@ -246,6 +257,16 @@ const wantsHuman =(t: string) => /\b(atendente|humano|pessoa|falar com alguem|fa
 const THANKS = /^(obrigad[oa]s?|obg|valeu|vlw|ok|okay|blz|beleza|show|perfeito|certo|top|otimo|joia|tmj|grato|grata)( .*)?$/;
 const wantsMenu =(t: string) => /^(0|menu|inicio|voltar|recomecar)$/.test(normalize(t));
 
+/**
+ * Primeira mensagem de quem vem do anúncio do Dojo Manager (texto pronto do anúncio, "quanto custa", "quero testar"):
+ * vai direto para o teste grátis. Ótica e cliente da AMT ficam de fora.
+ */
+function wantsDojoTrial(text: string): boolean {
+  const t = normalize(text);
+  if (/\b(otica|optione|oculos|lente|lentes)\b/.test(t)) return false;
+  return /\b(teste|testar|gratis|gratuito|valor|valores|preco|precos|quanto custa|quanto sai|quanto e|planos?|anuncio|dojo ?manager|amt dojo|mais informacoes|saber mais|como funciona)\b/.test(t);
+}
+
 /** Atalho pelo texto livre no menu (ex.: "quero um sistema para academia"). */
 function menuByKeyword(text: string): number | null {
   const t = normalize(text);
@@ -296,7 +317,7 @@ async function runBot(sb: SupabaseClient, chatId: string, messageId: string, dep
 
   const { data: chatRow } = await sb
     .from("support_wa_chats")
-    .select("id, remote_jid, phone_normalized, name, unread_count, bot_state, bot_handoff_at, bot_paused_until")
+    .select("id, remote_jid, phone_normalized, name, unread_count, academy_owner_id, lead_origin, lead_origin_detail, bot_state, bot_handoff_at, bot_paused_until")
     .eq("id", chatId).maybeSingle();
   const chat = chatRow as ChatRow | null;
   if (!chat) return;
@@ -409,7 +430,11 @@ export async function decide(sb: SupabaseClient, chat: ChatRow, state: BotState,
 
   if (fresh) {
     // Primeira mensagem: se já disse o que quer, pula direto para o caminho.
-    const shortcut = text ? menuByKeyword(text) : null;
+    // Cliente da AMT (conversa ligada a uma academia) não cai no atalho do anúncio. Quem clicou num anúncio vai direto
+    // para o teste do Dojo, menos anúncio da ótica.
+    const ad = chat.lead_origin === "meta_ad" ? chat.lead_origin_detail ?? {} : null;
+    const adShortcut = ad ? (/otica|optione|oculos/i.test(`${ad.ad_title ?? ""} ${ad.ad_body ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "")) ? 2 : 1) : null;
+    const shortcut = (text ? menuByKeyword(text) : null) ?? (chat.academy_owner_id ? null : adShortcut ?? (text && wantsDojoTrial(text) ? 1 : null));
     if (shortcut && shortcut !== 5) {
       const opened = await openPath(sb, chat, { step: "menu", answers: {}, updated_at: state.updated_at }, shortcut);
       return { ...opened, messages: [`Olá${chat.name ? `, ${chat.name.split(/\s+/)[0]}` : ""}! 👋 Eu sou o *${BOT_NAME}*.`, ...opened.messages] };
@@ -437,6 +462,21 @@ export async function decide(sb: SupabaseClient, chat: ChatRow, state: BotState,
       if (!c) return invalid(MENU_Q);
       if (c === 5) return handoff("Pediu para falar com um atendente");
       return openPath(sb, chat, state, c);
+    }
+
+    case "dojo_trial": {
+      // Depois do link do teste: 1 mostra o sistema, 2 faz o diagnóstico do plano; pergunta vai para a equipe.
+      if (!text || !normalize(text) || THANKS.test(normalize(text))) return { messages: [], state };
+      const c = choice(text, 2);
+      if (c === 1) {
+        return {
+          messages: [...GUIDE.dojo.slice(1), `Quando quiser, é só criar a conta e testar grátis:\n${trialLink(DOJO_PLANS_URL, chat.lead_origin, "assistente")}\n\n${CLOSING}`],
+          state: { ...state, step: "done", invalid: 0 },
+        };
+      }
+      if (c === 2) return step(ok({ ...state }), "dojo_alunos");
+      await registerLead(chat, "amt-dojo-manager", [`Pergunta depois do link do teste: ${text.slice(0, 300)}`]);
+      return handoff(`Lead do Dojo com dúvida: ${text.slice(0, 120)}`, "Boa pergunta! Já chamei o Sensei André, da equipe AMT, e ele te responde por aqui. 🙂");
     }
 
     case "dojo_apresentacao":
@@ -505,13 +545,40 @@ function step(state: BotState, next: keyof typeof Q): Outcome {
   return { messages: [ask(Q[next])], state: { ...state, step: next } };
 }
 
-async function openPath(_sb: SupabaseClient, _chat: ChatRow, state: BotState, option: number): Promise<Outcome> {
+async function openPath(_sb: SupabaseClient, chat: ChatRow, state: BotState, option: number): Promise<Outcome> {
   const base = { ...state, answers: {}, invalid: 0 };
   // Dojo e OptiOne: primeiro o guia de apresentação, depois o convite para o diagnóstico (venda).
-  if (option === 1) return { messages: [...GUIDE.dojo, ask(NEXT_Q("AMT Dojo Manager"))], state: { ...base, path: "dojo", step: "dojo_apresentacao" } };
+  if (option === 1) return dojoTrial(chat, { ...base, path: "dojo" });
   if (option === 2) return { messages: [...GUIDE.optione, ask(NEXT_Q("AMT OptiOne"))], state: { ...base, path: "optione", step: "opt_apresentacao" } };
   if (option === 3) return step({ ...base, path: "sob_medida" }, "sm_tipo");
   return step({ ...base, path: "cliente" }, "cli_sistema");
+}
+
+/** Direto para o teste grátis: o que é, preços, link e o passo a passo do cadastro. */
+async function dojoTrial(chat: ChatRow, state: BotState): Promise<Outcome> {
+  const { trial, plans } = await catalog("amt-dojo-manager");
+  const limit = (p: Plan) => {
+    const n = p.limites?.alunos;
+    return typeof n === "number" ? `até ${n} alunos` : "alunos ilimitados";
+  };
+  const prices = [...plans].sort((a, b) => a.preco_mensal - b.preco_mensal).map((p) => `• *${p.nome}* · ${brl(p.preco_mensal)}/mês · ${limit(p)}`).join("\n");
+  const origin = originText(chat.lead_origin, chat.lead_origin_detail);
+  const adTitle = chat.lead_origin === "meta_ad" && chat.lead_origin_detail?.ad_title ? ` (${chat.lead_origin_detail.ad_title})` : "";
+  await registerLead(chat, "amt-dojo-manager", [
+    `Recebeu direto o link do teste grátis (atalho do anúncio / menu Academia).${origin ? ` Origem: ${origin}${adTitle}.` : ""}`,
+  ]);
+  return {
+    messages: [
+      {
+        image: `${MEDIA}/dojo-dashboard.jpg`,
+        caption:
+          `*AMT Dojo Manager* é o sistema de gestão para academias de artes marciais: alunos, mensalidades, check-in, graduações e app do aluno, no computador e no celular. 🥋\n\n✅ *Teste grátis de ${trial} dias*, sem cartão de crédito\n✅ *Implantação gratuita*: a nossa equipe cadastra os seus alunos, planos e turmas`,
+      },
+      `💰 *Planos* (depois do teste)\n${prices}\nSem fidelidade e sem multa.\n\n👉 *Crie a sua conta agora* (leva 2 minutos):\n${trialLink(DOJO_PLANS_URL, chat.lead_origin, "assistente")}\n\n1. Toque em *Testar grátis* no plano que combina com a sua academia\n2. Preencha nome, e-mail, WhatsApp e uma senha\n3. Toque em *Receber código no WhatsApp*\n4. Digite o código de 6 números e toque em *Confirmar e entrar*`,
+      "Ficou alguma dúvida? Responda com o número:\n*1* Ver como o sistema funciona (1 minuto)\n*2* Descobrir o plano ideal (3 perguntas)\n\nOu escreva a sua pergunta que o Sensei André, da equipe AMT, te responde por aqui.",
+    ],
+    state: { ...state, step: "dojo_trial", answers: {}, invalid: 0 },
+  };
 }
 
 async function recommendDojo(_sb: SupabaseClient, chat: ChatRow, state: BotState, a: Record<string, string>): Promise<Outcome> {
@@ -529,7 +596,7 @@ async function recommendDojo(_sb: SupabaseClient, chat: ChatRow, state: BotState
   return {
     messages: [
       `Recomendo o plano ${planText(plan)}\n\nEle é o mais indicado ${why}.`,
-      `✅ *Comece agora o seu teste grátis de ${trial} dias* no plano ${plan.nome}, sem cartão de crédito:\n${DOJO_PLANS_URL}?plan=${plan.slug}\n\nLeva cerca de 2 minutos: você cadastra a academia e já começa a usar, com todos os recursos do plano.`,
+      `✅ *Comece agora o seu teste grátis de ${trial} dias* no plano ${plan.nome}, sem cartão de crédito:\n${trialLink(`${DOJO_PLANS_URL}?plan=${plan.slug}`, chat.lead_origin, "assistente")}\n\nLeva cerca de 2 minutos: você cadastra a academia e já começa a usar, com todos os recursos do plano.`,
       CLOSING,
     ],
     state: { ...state, step: "done", answers: { ...a, plano: plan.slug } },

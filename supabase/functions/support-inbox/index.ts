@@ -1,11 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { adminClient, assertControlCenterAdmin, corsHeaders, errorResponse, HttpError, json, withCors } from "../_shared/control-center.ts";
-import { BOT_SETTINGS_KEY, type BotDeps, botSettings, scheduleBot } from "./bot.ts";
+import { BOT_SETTINGS_KEY, type BotDeps, botSettings, cheapestDojoPlan, scheduleBot } from "./bot.ts";
 import {
   type FollowupDeps, followupExtend, followupOnInbound, followupOverview, followupResume, followupStop,
   runFollowups, saveFollowupSettings,
 } from "./followup.ts";
+import { LEAD_ORIGINS, detectOrigin } from "./origin.ts";
+import { leadOnInbound, leadResume, leadsOverview, leadStop, runLeads, saveLeadSettings } from "./leads.ts";
 import {
   onboardingOnInbound, onboardingOverview, onboardingResume, onboardingStop, runOnboarding, saveOnboardingSettings,
 } from "./onboarding.ts";
@@ -38,6 +40,9 @@ import {
 // professor que criou o sistema, sobre a implantação assistida e os primeiros passos. pg_cron chama
 // POST ?cron=followup de hora em hora com x-cron-secret (o mesmo segredo 'cron_secret' do Vault usado pelos crons do
 // Dojo, conferido pela função support_cron_secret_ok) e as duas sequências rodam.
+// Leads do Dojo Manager (leads.ts): quem recebeu o link do teste grátis e não criou a conta recebe mensagens a cada
+// 30 min (e depois no dia seguinte e 2 dias depois), cruzando o telefone com o cadastro a cada passada. pg_cron chama
+// POST ?cron=leads a cada 10 min (função support_leads_tick).
 //
 // Deploy: npx supabase functions deploy support-inbox --project-ref gudjmkiyprgwgxmzbgji --use-api --no-verify-jwt
 
@@ -441,10 +446,16 @@ async function handleEvent(sb: SupabaseClient, payload: any) {
       // Mensagem nova do cliente (não reentrega): resposta a um follow-up do teste para a sequência;
       // senão, o Assistente Virtual decide se responde.
       if (inserted && !p.from_me) {
+        try {
+          await recordOrigin(sb, chatId, raw, p.body);
+        } catch (err) {
+          console.error("support-inbox: origem do contato", err instanceof Error ? err.message : err);
+        }
         let handled = false;
         try {
           const deps = followupDeps(sb);
-          handled = (await onboardingOnInbound(sb, chatId, p.body, deps)) || (await followupOnInbound(sb, chatId, p.body, deps));
+          handled = (await onboardingOnInbound(sb, chatId, p.body, deps)) || (await followupOnInbound(sb, chatId, p.body, deps)) ||
+            (await leadOnInbound(sb, chatId, p.body, deps));
         } catch (err) {
           console.error("support-inbox: follow-up na resposta", err instanceof Error ? err.message : err);
         }
@@ -458,6 +469,21 @@ async function handleEvent(sb: SupabaseClient, payload: any) {
       if (id && status) await updateStatus(sb, String(id), status);
     }
   }
+}
+
+/**
+ * De onde veio o contato (origin.ts): anúncio de clique para WhatsApp sempre grava (vale o último anúncio); o resto só
+ * na 1ª mensagem de uma conversa nova. Conversa antiga sem origem fica sem (contato de antes do registro).
+ */
+async function recordOrigin(sb: SupabaseClient, chatId: string, raw: any, body: string | null) {
+  const found = detectOrigin(raw, body);
+  const save = () =>
+    sb.from("support_wa_chats").update({ lead_origin: found.origin, lead_origin_detail: found.detail, lead_origin_at: new Date().toISOString() }).eq("id", chatId);
+  if (found.origin === "meta_ad") return void (await save());
+  const { data: chat } = await sb.from("support_wa_chats").select("lead_origin").eq("id", chatId).maybeSingle();
+  if (chat?.lead_origin) return;
+  const { count } = await sb.from("support_wa_messages").select("id", { count: "exact", head: true }).eq("chat_id", chatId).eq("from_me", false);
+  if ((count ?? 0) <= 1) await save();
 }
 
 /** Envio feito pelo painel: grava a mensagem e aprende o telefone da conversa (@lid). */
@@ -479,13 +505,14 @@ async function recordOutgoing(sb: SupabaseClient, to: string, res: any, fallback
 /* ------------------------------- Painel -------------------------------- */
 
 const CHAT_COLUMNS =
-  "id, remote_jid, phone_normalized, name, academy_owner_id, last_message_at, last_message_preview, last_message_from_me, unread_count, tags, archived, follow_up_at, follow_up_note, bot_handoff_at, bot_paused_until";
+  "id, remote_jid, phone_normalized, name, academy_owner_id, last_message_at, last_message_preview, last_message_from_me, unread_count, tags, archived, follow_up_at, follow_up_note, bot_handoff_at, bot_paused_until, lead_origin, lead_origin_detail";
 
 type Chat = {
   id: string; remote_jid: string; phone_normalized: string | null; name: string | null; academy_owner_id: string | null;
   last_message_at: string | null; last_message_preview: string | null; last_message_from_me: boolean | null; unread_count: number;
   tags: string[]; archived: boolean; follow_up_at: string | null; follow_up_note: string | null;
   bot_handoff_at: string | null; bot_paused_until: string | null;
+  lead_origin: string | null; lead_origin_detail: Record<string, unknown> | null;
 };
 
 async function academyNames(sb: SupabaseClient, ownerIds: string[]): Promise<Map<string, string>> {
@@ -641,6 +668,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       if (filter === "academias") q = q.not("academy_owner_id", "is", null);
       if (filter === "sem_academia") q = q.is("academy_owner_id", null);
       if (filter === "retorno") q = q.not("follow_up_at", "is", null);
+      if (filter === "anuncios") q = q.eq("lead_origin", "meta_ad");
       const { data, error } = await q;
       if (error) throw new Error(error.message);
       return await withAcademy(sb, (data ?? []) as Chat[]);
@@ -717,6 +745,12 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       if (typeof body.bot_paused === "boolean") {
         patch.bot_paused_until = body.bot_paused ? "2999-12-31T00:00:00Z" : null;
         if (!body.bot_paused) Object.assign(patch, { bot_handoff_at: null, bot_state: null });
+      }
+      // Origem marcada à mão (ex.: veio pelo direct do Instagram); null limpa.
+      if (body.lead_origin !== undefined) {
+        const origin = body.lead_origin ? String(body.lead_origin) : null;
+        if (origin && !(LEAD_ORIGINS as readonly string[]).includes(origin)) throw new HttpError(400, "Origem inválida.");
+        Object.assign(patch, { lead_origin: origin, lead_origin_detail: origin ? { manual: true } : null, lead_origin_at: origin ? new Date().toISOString() : null });
       }
       if (body.academy_owner_id !== undefined) {
         const owner = body.academy_owner_id ? String(body.academy_owner_id) : null;
@@ -807,6 +841,21 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
     }
     case "onboarding_run":
       return await runOnboarding(sb, followupDeps(sb));
+    case "leads_overview":
+      return await leadsOverview(sb, followupDeps(sb), cheapestDojoPlan, config()?.ownPhone ?? null);
+    case "leads_settings_save":
+      return await saveLeadSettings(sb, typeof body.enabled === "boolean" ? { enabled: body.enabled } : {});
+    case "leads_stop":
+    case "leads_resume": {
+      const chatId = String(body.chat_id ?? "");
+      if (!UUID_RE.test(chatId)) throw new HttpError(400, "Conversa inválida.");
+      if (action === "leads_stop") await leadStop(sb, chatId);
+      else await leadResume(sb, chatId);
+      return { ok: true };
+    }
+    case "leads_run":
+      // "Verificar agora": cruza com o cadastro e envia o que estiver na vez (das 8h às 21h).
+      return await runLeads(sb, followupDeps(sb), cheapestDojoPlan, { ownPhone: config()?.ownPhone ?? null });
     case "counters": {
       // Contadores do menu do /admin: conversas com mensagem não lida e chamados com mensagem nova.
       const [chats, tickets] = await Promise.all([
@@ -987,10 +1036,13 @@ async function site(req: Request, sb: SupabaseClient, body: Record<string, unkno
     const { data: byPhone } = await sb.from("support_wa_chats").select("id").eq("phone_normalized", phone)
       .order("last_message_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
     const chatId = byPhone?.id ?? await upsertChat(sb, jid, { phone, name });
-    const { data: chat } = await sb.from("support_wa_chats").select("tags, name").eq("id", chatId).maybeSingle();
+    const { data: chat } = await sb.from("support_wa_chats").select("tags, name, lead_origin").eq("id", chatId).maybeSingle();
+    const page = str(body.page, 200) || null;
     await sb.from("support_wa_chats").update({
       tags: [...new Set([...(chat?.tags ?? []), "Site"])],
       ...(chat?.name ? {} : { name }),
+      // Origem: chat do site (com a página), se a conversa ainda não tinha uma.
+      ...(chat?.lead_origin ? {} : { lead_origin: "site_chat", lead_origin_detail: { page }, lead_origin_at: new Date().toISOString() }),
     }).eq("id", chatId);
 
     const siteMessageId = `site-${crypto.randomUUID()}`;
@@ -1063,13 +1115,21 @@ async function webhook(req: Request): Promise<Response> {
 }
 
 /** Cron do follow-up: segredo 'cron_secret' do Vault, conferido no banco (não há cópia dele na função). */
-async function cron(req: Request): Promise<Response> {
+async function cron(req: Request, kind: "followup" | "leads"): Promise<Response> {
   if (req.method !== "POST") return json({ ok: false }, 405);
   const provided = (req.headers.get("x-cron-secret") ?? "").trim();
   if (provided.length < 32) return json({ ok: false }, 401);
   const sb = adminClient();
   const { data: ok, error } = await sb.rpc("support_cron_secret_ok", { p_secret: provided });
   if (error || ok !== true) return json({ ok: false }, 401);
+  if (kind === "leads") {
+    try {
+      return json({ ok: true, ...(await runLeads(sb, followupDeps(sb), cheapestDojoPlan, { ownPhone: config()?.ownPhone ?? null })) });
+    } catch (err) {
+      console.error("support-inbox: cron dos leads", err instanceof Error ? err.message : err);
+      return json({ ok: false }, 500);
+    }
+  }
   try {
     const followup = await runFollowups(sb, followupDeps(sb));
     let onboarding: unknown;
@@ -1087,7 +1147,8 @@ async function cron(req: Request): Promise<Response> {
 }
 
 Deno.serve(async (req: Request) => {
-  if (new URL(req.url).searchParams.get("cron") === "followup") return cron(req);
+  const cronKind = new URL(req.url).searchParams.get("cron");
+  if (cronKind === "followup" || cronKind === "leads") return cron(req, cronKind);
   if (new URL(req.url).searchParams.get("hook") === "1") {
     return req.method === "POST" ? webhook(req) : json({ ok: true, service: "support-inbox-webhook" });
   }

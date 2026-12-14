@@ -67,6 +67,19 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   separados por `system`, e ligam/desligam no Control Center (WhatsApp › Follow-up do teste). Os textos citam telas e
   menus do painel (Implantação assistida, Tutorial guiado, Assistente virtual, QR do App, Assinatura AMT): ao renomear
   ou mudar o endereço de uma delas, atualize as mensagens e faça o deploy de `support-inbox`.
+- Leads do Dojo Manager (tráfego pago, `support-inbox/leads.ts`): o Assistente virtual manda direto o link do teste
+  (`dojoTrial` em `bot.ts`) a quem chega falando em teste, valores ou no anúncio; quem recebeu o link
+  (`/dojo/planos` ou `/dojo/auth`) e não criou a conta recebe 4 mensagens a cada 30 min, uma no dia seguinte e uma
+  2 dias depois, assinadas "Sensei André, equipe AMT" (oferta: teste grátis de 14 dias + implantação gratuita, sem
+  desconto). A cada 10 min (`support_leads_tick` → `?cron=leads`) o telefone é cruzado com `dojo_signup_codes`, os
+  donos novos e `dojo_academy_profile`: criou a conta, para e alerta a equipe. Mesmas tabelas, `system = 'dojo_lead'`
+  e `owner_id` = id da conversa; liga em `app_settings` `dojo_lead_followup` (Control Center › Follow-up do teste ›
+  Leads). Os textos citam os botões do cadastro: ao renomeá-los, atualize `leads.ts` e `bot.ts`.
+  A origem do contato (`support-inbox/origin.ts` → `support_wa_chats.lead_origin`: anúncio de clique para WhatsApp pelos
+  dados `externalAdReply`, chat do site, Instagram/Facebook/Google/site/indicação pela frase do link, ou direto) é
+  gravada na 1ª mensagem, muda a abertura da mensagem 1, vai no link do teste como UTM (`utm_source=whatsapp`,
+  `utm_campaign` = origem) e aparece por origem no Control Center. Link de WhatsApp novo num canal leva um texto pronto
+  que `originFromText` reconheça.
 - Formas de pagamento: a regra é por tipo de cobrança (Financeiro › Formas de pagamento), em `dojo_payment_settings.extras.charge_methods`, lida só por `src/lib/dojo/charge-methods.ts` e `loadChargeMethods`. O tipo da fatura é `dojo_invoices.charge_kind` (o banco deduz quando o código não grava). `dojo_plans.payment_methods` não decide mais nada: fica só para leitura antiga, implantação assistida e ponto de partida das mensalidades. Toda tela nova que oferece forma de pagamento ao aluno ou cliente usa essa regra; a baixa manual aceita qualquer forma.
 - Contas a receber (Financeiro) é a única tela das faturas `dojo_invoices`: mensalidades, taxas, vendas e filiais, com
   filtro por tipo (`invoiceChargeKind` em `src/lib/dojo/invoice-kind.ts`) e visão Lista/Por aluno; o mês filtra pelo
@@ -75,6 +88,9 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `next_run_at` só diz o ciclo (mês). Toda data de mensalidade sai de `src/lib/dojo/due-schedule.ts` (sem `addMonthsISO`,
   que escorrega o dia 31 para 28). A troca do dia na ficha passa por `applyEnrollmentDueDayChange`, que realinha
   `next_run_at` e as mensalidades em aberto ainda não vencidas (também no AMT Pay).
+- Cobrança no WhatsApp da academia é obrigatória: `MANDATORY_WHATSAPP_CATEGORIES` (`src/lib/whatsapp/templates.ts`:
+  lembrete de vencimento, atraso e a cobrança enviada na hora) sai mesmo para quem respondeu SAIR e sem o rodapé do
+  SAIR; o SAIR desliga só os demais avisos. Categoria nova de cobrança entra nesse conjunto.
 - Comprovantes de PIX (Financeiro › Comprovantes): PIX direto na chave da academia (`extras.native_billing`), de qualquer
   banco, sem gateway. O lembrete no WhatsApp leva o copia e cola em `dojo_whatsapp_outbox.follow_up` (irmãos do mesmo
   responsável juntam em `invoice_ids`); o comprovante chega pelo webhook da Evolution, pela página da cobrança ou pelo
