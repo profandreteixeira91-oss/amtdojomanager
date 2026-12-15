@@ -30,6 +30,7 @@ import { currentBeltEntries, rankedBelts, beltLabel, beltEntryKey } from "@/lib/
 import { useUnitScope } from "@/components/dojo/UnitScope";
 import { useFinanceRealtime } from "@/components/dojo/finance/month";
 import { SetupWizardModal } from "@/components/dojo/onboarding/SetupWizardModal";
+import { RadarCard } from "@/components/dojo/RadarCard";
 import {
   Users,
   TrendingUp,
@@ -404,6 +405,9 @@ function DojoDashboard() {
         academyName={meQ.data?.academyName ?? null}
         logoUrl={meQ.data?.logoUrl ?? null}
       />
+
+      {/* Radar da Academia: o que pede atenção hoje (atrasos, alunos sumidos, contas vencendo...) */}
+      <RadarCard unitId={unitId ?? null} />
 
       {/* Bento grid */}
       <section className="grid gap-3 md:gap-4 grid-cols-1 md:grid-cols-6 auto-rows-[minmax(140px,auto)]">

@@ -94,6 +94,30 @@ Envie para a AMT: a equipe confere, cadastra tudo e você recebe um aviso quando
     relacionadas: ["comecar", "app-aluno-recursos", "busca-rapida"],
   },
   {
+    id: "radar",
+    tema: "Sobre o sistema",
+    perguntas: [
+      "O que é o Radar da Academia?",
+      "onde vejo tudo o que está pendente na academia",
+      "aluno faltando muito nos treinos",
+      "quem parou de treinar",
+      "como vejo os alunos sumidos",
+      "quais contas vencem esta semana",
+      "quem faz aniversário esta semana",
+      "o que preciso resolver hoje na academia",
+      "alertas da página inicial",
+    ],
+    resposta: `O **Radar da Academia** fica no topo da [página inicial](/dojo/app), logo abaixo da saudação, e mostra o que pede atenção hoje:
+- **Mensalidades em atraso**: alunos com fatura vencida antes de hoje, com o valor e há quantos dias.
+- **Contas a pagar atrasadas** e **nos próximos 7 dias**.
+- **Alunos sumidos**: alunos ativos há 14 dias ou mais sem check-in (só aparece se a academia usa o check-in; quem se matriculou há menos de 14 dias não entra).
+- **Comprovantes de PIX a conferir**, **mensalidades vencendo** nos próximos 3 dias, **experimentais para matricular** (há 3 dias ou mais), **contratos sem assinatura**, quem **volta do trancamento** e os **aniversariantes da semana**.
+
+Toque no nome do aluno para abrir a ficha, ou em “Ver” para ir à tela que resolve. Com uma unidade escolhida no topo, o radar mostra só essa unidade. Quando não há nada pendente, aparece “Tudo em dia”.`,
+    tela: "/dojo/app",
+    relacionadas: ["inadimplencia", "visao-geral"],
+  },
+  {
     id: "busca-rapida",
     tema: "Sobre o sistema",
     perguntas: [

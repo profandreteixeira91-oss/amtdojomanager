@@ -165,6 +165,25 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-15",
+    title: "Novidade: Radar da Academia",
+    intro:
+      "A página inicial agora mostra, logo no topo, o que pede a sua atenção hoje, com os nomes e o atalho para resolver.",
+    sections: [
+      {
+        title: "Página inicial",
+        items: [
+          {
+            title: "Radar da Academia",
+            text: "Mensalidades em atraso, alunos sumidos há 14 dias ou mais, contas a pagar atrasadas e dos próximos 7 dias, comprovantes de PIX a conferir, experimentais para matricular, contratos sem assinatura e os aniversariantes da semana. Toque no nome para abrir a ficha do aluno.",
+            to: "/dojo/app",
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-14",
     title: "Novidade: baixa automática pelo comprovante do PIX",
     intro:

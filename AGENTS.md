@@ -128,6 +128,11 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   do ciclo na rotina diária (`dojo_use_subscription_credit`). Crédito nunca qualifica indicação. No cartão a AMT aplica
   e marca no Control Center (`platform-overview`, ação `credit_applied`). Textos do teste não citam "14 dias" fixo
   quando podem ser 30 (use a data de fim).
+- Radar da Academia (card no topo da página inicial do painel do dono, `src/components/dojo/RadarCard.tsx`): as regras
+  dos alertas (atraso, alunos sumidos, contas a pagar, comprovantes, experimentais, contratos, trancamento,
+  aniversários) ficam só na função pura `src/lib/dojo/radar.ts`; `radar.functions.ts` só busca as linhas (dono logado e
+  unidade escolhida). Alerta novo entra em `buildRadar`, ganha ícone e atalho no card e atualiza a entrada `radar` do
+  Assistente virtual.
 - Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
   `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
   anterior a ele e fica em Ajuda › Novidades.
