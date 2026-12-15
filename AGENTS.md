@@ -61,6 +61,9 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `dojo_funnel_visits`, sem IP, cookie nem quem tem sessão aberta; a primeira origem (UTM/site) fica no navegador
   (`funnel-origin.ts`) e vai no cadastro do dono para `dojo_signup_attribution`. Todo caminho novo que cria dono
   precisa mandar `origin`. Os agregados saem de `platform_dojo_funnel` pela Edge Function `platform-overview`.
+- Ritmo das mensagens automáticas do WhatsApp do suporte (`support-inbox/pacing.ts`): no máximo UMA mensagem das
+  sequências (boas-vindas do teste, follow-up depois do teste e leads) a cada 2 dias para o mesmo celular, somando as
+  três; várias no mesmo dia irritam o cliente. Respostas a quem escreveu não contam. Sequência nova passa por essa trava.
 - WhatsApp automático do teste grátis (número do suporte, Edge Function `support-inbox`): as boas-vindas durante o
   teste (`onboarding.ts`, 5 mensagens assinadas pelo professor que criou o sistema, sobre a implantação assistida e os
   primeiros passos) e o follow-up depois do teste (`followup.ts`) usam `trial_followups`/`trial_followup_state`,
@@ -69,8 +72,8 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   ou mudar o endereço de uma delas, atualize as mensagens e faça o deploy de `support-inbox`.
 - Leads do Dojo Manager (tráfego pago, `support-inbox/leads.ts`): o Assistente virtual manda direto o link do teste
   (`dojoTrial` em `bot.ts`) a quem chega falando em teste, valores ou no anúncio; quem recebeu o link
-  (`/dojo/planos` ou `/dojo/auth`) e não criou a conta recebe 4 mensagens a cada 30 min, uma no dia seguinte e uma
-  2 dias depois, assinadas "Sensei André, equipe AMT" (oferta: teste grátis de 14 dias + implantação gratuita, sem
+  (`/dojo/planos` ou `/dojo/auth`) e não criou a conta recebe 6 mensagens, a 1ª 30 min depois do link e as outras a
+  cada 2 dias, assinadas "Sensei André, equipe AMT" (oferta: teste grátis de 14 dias + implantação gratuita, sem
   desconto). A cada 10 min (`support_leads_tick` → `?cron=leads`) o telefone é cruzado com `dojo_signup_codes`, os
   donos novos e `dojo_academy_profile`: criou a conta, para e alerta a equipe. Mesmas tabelas, `system = 'dojo_lead'`
   e `owner_id` = id da conversa; liga em `app_settings` `dojo_lead_followup` (Control Center › Follow-up do teste ›

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { autoBlocked, loadAutoSends, markAutoSend } from "./pacing.ts";
 
 // Follow-up do teste grátis pelo WhatsApp do suporte (instância amt-suporte).
 //
@@ -200,6 +201,8 @@ export async function runFollowups(sb: SupabaseClient, deps: FollowupDeps, opts:
   const ids = subs.map((s) => s.owner_id);
   const [states, sentMap] = await Promise.all([loadStates(sb, ids), loadSent(sb, ids)]);
   const today = brDay(new Date());
+  // Uma mensagem automática a cada 2 dias por celular, contando as outras sequências (pacing.ts).
+  const autoSends = await loadAutoSends(sb);
 
   for (const sub of subs) {
     const prev = states.get(sub.owner_id);
@@ -227,6 +230,7 @@ export async function runFollowups(sb: SupabaseClient, deps: FollowupDeps, opts:
       result.stopped++;
       continue;
     }
+    if (autoBlocked(autoSends, contact.phone)) continue;
     const text = followupMessage(plan.step, {
       firstName: contact.firstName,
       academy: contact.academy,
@@ -238,6 +242,7 @@ export async function runFollowups(sb: SupabaseClient, deps: FollowupDeps, opts:
       const res = await deps.sendText(contact.phone, text);
       const chatId = await deps.recordOutgoing(contact.phone, res, text);
       await sb.from("trial_followups").upsert({ ...row, status: "sent", error: null, chat_id: chatId, sent_at: new Date().toISOString() }, { onConflict: "system,owner_id,cycle,step" });
+      markAutoSend(autoSends, contact.phone);
       if (chatId) {
         // A conversa é desta academia e quem responde é a equipe (o assistente fica quieto).
         await sb.from("support_wa_chats").update({

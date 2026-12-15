@@ -3,6 +3,7 @@ import {
   type FollowupDeps, OPT_OUT, SYSTEM as FOLLOWUP_SYSTEM, addDays, brDate, brDay, contactOf, daysBetween, followupStop,
   isBusinessHours,
 } from "./followup.ts";
+import { AUTO_GAP_MS, autoBlocked, loadAutoSends, markAutoSend } from "./pacing.ts";
 
 // Boas-vindas do teste grátis pelo WhatsApp do suporte (instância amt-suporte), assinadas pelo professor que criou o
 // AMT Dojo Manager. Para quem acabou de começar o teste de 14 dias: implantação assistida e orientações de uso.
@@ -45,10 +46,13 @@ const LINKS = {
 
 /** Espera depois do cadastro antes da primeira mensagem (o dono ainda está entrando no painel). */
 const FIRST_DELAY_MS = 15 * 60_000;
-/** Intervalo mínimo entre duas mensagens. */
-const MIN_GAP_MS = 18 * 3600_000;
-/** Cadastro mais antigo que isto (dias) não começa a sequência: não incomodar contas antigas. */
-const START_WINDOW_DAYS = 2;
+/** Intervalo mínimo entre duas mensagens: uma a cada 2 dias, somando as outras sequências (pacing.ts). */
+const MIN_GAP_MS = AUTO_GAP_MS;
+/**
+ * Cadastro mais antigo que isto (dias) não começa a sequência: não incomodar contas antigas. Folga para quem recebeu
+ * uma mensagem de lead pouco antes de criar a conta (as boas-vindas esperam os 2 dias).
+ */
+const START_WINDOW_DAYS = 4;
 /** Academia com pelo menos isto de alunos já se virou sozinha: não recebe o passo da implantação. */
 const FEW_STUDENTS = 5;
 const BOT_PAUSE_DAYS = 10;
@@ -56,8 +60,8 @@ const MAX_SENDS_PER_RUN = 15;
 
 export const ONBOARDING_STEPS = [
   { step: 1, label: "Boas-vindas e implantação", when: "No dia do cadastro" },
-  { step: 2, label: "O que separar para a implantação", when: "1 dia depois" },
-  { step: 3, label: "Primeiros passos no painel", when: "3 dias depois" },
+  { step: 2, label: "O que separar para a implantação", when: "2 dias depois" },
+  { step: 3, label: "Primeiros passos no painel", when: "4 dias depois" },
   { step: 4, label: "App do Aluno", when: "7 dias antes do fim do teste" },
   { step: 5, label: "Teste acabando", when: "3 dias antes do fim do teste" },
 ] as const;
@@ -134,12 +138,12 @@ export function planOnboarding(input: OnboardingInput): OnboardingPlan {
     case 2:
       if (pending || impl?.status === "concluida") return { kind: "skip", step: 2, reason: "implementation" };
       if (input.students >= FEW_STUDENTS) return { kind: "skip", step: 2, reason: "has_students" };
-      if (age > 3) return { kind: "skip", step: 2, reason: "expired" };
-      return when(addDays(signupDay, 1), impl?.status === "rascunho" ? "draft" : "default");
+      if (age > 4) return { kind: "skip", step: 2, reason: "expired" };
+      return when(addDays(signupDay, 2), impl?.status === "rascunho" ? "draft" : "default");
     case 3:
       if (pending) return { kind: "skip", step: 3, reason: "implementation" };
-      if (age > 6) return { kind: "skip", step: 3, reason: "expired" };
-      return when(addDays(signupDay, 3), impl?.status === "concluida" ? "implemented" : "default");
+      if (age > 7) return { kind: "skip", step: 3, reason: "expired" };
+      return when(addDays(signupDay, 4), impl?.status === "concluida" ? "implemented" : "default");
     case 4:
     case 5: {
       if (pending && impl!.hold) return { kind: "wait", step: next, day: null };
@@ -302,6 +306,8 @@ export async function runOnboarding(sb: SupabaseClient, deps: FollowupDeps, opts
   if (error) throw new Error(error.message);
   const subs = (subsData ?? []) as Sub[];
   const data = await loadData(sb, subs.map((s) => s.owner_id));
+  // Uma mensagem automática a cada 2 dias por celular, contando as outras sequências (pacing.ts).
+  const autoSends = await loadAutoSends(sb);
 
   outer: for (const sub of subs) {
     if (data.states.get(sub.owner_id)?.stopped_at) continue;
@@ -331,6 +337,7 @@ export async function runOnboarding(sb: SupabaseClient, deps: FollowupDeps, opts
         result.stopped++;
         break;
       }
+      if (autoBlocked(autoSends, contact.phone)) break;
       const text = onboardingMessage(plan.step, plan.variant, {
         firstName: contact.firstName,
         endDay: sub.trial_ends_at ? brDay(sub.trial_ends_at) : null,
@@ -340,6 +347,7 @@ export async function runOnboarding(sb: SupabaseClient, deps: FollowupDeps, opts
         const res = await deps.sendText(contact.phone, text);
         const chatId = await deps.recordOutgoing(contact.phone, res, text);
         await saveRecord(sb, { ...row, status: "sent", error: null, chat_id: chatId, sent_at: new Date().toISOString() });
+        markAutoSend(autoSends, contact.phone);
         if (chatId) {
           // A conversa é desta academia e quem responde é a equipe (o assistente fica quieto).
           await sb.from("support_wa_chats").update({

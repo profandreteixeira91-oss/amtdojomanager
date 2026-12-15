@@ -1,17 +1,23 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { type FollowupDeps, OPT_OUT } from "./followup.ts";
 import { ORIGIN_LABEL, type OriginDetail, originText, trialLink } from "./origin.ts";
+import { autoBlocked, loadAutoSends, markAutoSend, phoneKey } from "./pacing.ts";
+
+export { phoneKey };
 
 // Follow-up dos leads do Dojo Manager (tráfego pago): quem chamou o WhatsApp do suporte, recebeu o link do teste
 // grátis e ainda não criou a conta. Assinado pelo Sensei André, equipe AMT; a oferta é o teste grátis de 14 dias e a
 // implantação gratuita (sem desconto).
 //
-//   1. Conseguiu criar a conta? (ou: começou o cadastro e não confirmou o código) — 30 min depois
-//   2. Implantação gratuita (objeção: "não tenho tempo de cadastrar") — 30 min depois
-//   3. Valor, sem fidelidade e sem multa (objeção: preço) — 30 min depois
-//   4. Cobrança no automático (objeção: "já me viro com planilha") — 30 min depois
-//   5. Oferta de ajuda passo a passo — no dia seguinte
+//   1. Conseguiu criar a conta? (ou: começou o cadastro e não confirmou o código) — 30 min depois do link
+//   2. Implantação gratuita (objeção: "não tenho tempo de cadastrar") — 2 dias depois
+//   3. Valor, sem fidelidade e sem multa (objeção: preço) — 2 dias depois
+//   4. Cobrança no automático (objeção: "já me viro com planilha") — 2 dias depois
+//   5. Oferta de ajuda passo a passo — 2 dias depois
 //   6. Último contato — 2 dias depois
+//
+// No máximo uma mensagem automática a cada 2 dias para o mesmo celular, somando as outras sequências (pacing.ts,
+// decidido pelo dono em 15/12/2026).
 //
 // Quem entra: conversa em que a equipe ou o Assistente Virtual mandou o link do teste (amtdojomanager.com.br/dojo/planos
 // ou /dojo/auth) nos últimos 2 dias. O intervalo conta da última mensagem da conversa (do cliente, da equipe ou do
@@ -56,10 +62,10 @@ const ACK_TEXT = "Recebi! Já te respondo por aqui.";
 
 export const LEAD_STEPS = [
   { step: 1, label: "Conseguiu criar a conta?", gapMin: 30, when: "30 min depois do link" },
-  { step: 2, label: "Implantação gratuita", gapMin: 30, when: "30 min depois" },
-  { step: 3, label: "Valor sem fidelidade", gapMin: 30, when: "30 min depois" },
-  { step: 4, label: "Cobrança no automático", gapMin: 30, when: "30 min depois" },
-  { step: 5, label: "Ajuda passo a passo", gapMin: 18 * 60, when: "No dia seguinte" },
+  { step: 2, label: "Implantação gratuita", gapMin: 48 * 60, when: "2 dias depois" },
+  { step: 3, label: "Valor sem fidelidade", gapMin: 48 * 60, when: "2 dias depois" },
+  { step: 4, label: "Cobrança no automático", gapMin: 48 * 60, when: "2 dias depois" },
+  { step: 5, label: "Ajuda passo a passo", gapMin: 48 * 60, when: "2 dias depois" },
   { step: 6, label: "Último contato", gapMin: 48 * 60, when: "2 dias depois" },
 ] as const;
 
@@ -207,17 +213,6 @@ export async function saveLeadSettings(sb: SupabaseClient, patch: Partial<LeadSe
 }
 
 /* ------------------------------ Telefones ------------------------------ */
-
-/**
- * Chave para comparar celulares: DDD + 8 últimos dígitos. O WhatsApp de alguns números vem sem o 9 da frente
- * (5582 8888-7777) e o cadastro grava com ele (5582 98888-7777).
- */
-export function phoneKey(raw: string | null | undefined): string | null {
-  let d = (raw ?? "").replace(/\D/g, "");
-  if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
-  if (d.length < 10 || d.length > 11) return null;
-  return d.slice(0, 2) + d.slice(-8);
-}
 
 /* --------------------------------- Dados --------------------------------- */
 
@@ -496,9 +491,12 @@ export async function runLeads(
   if (!opts.ignoreHours && !isLeadHours(now)) return { ...result, skipped: "fora do horário (8h às 21h)" };
 
   const cheap = due.length ? await cheapest() : { name: "Essencial", price: 99.9 };
+  // Uma mensagem automática a cada 2 dias por celular, contando as outras sequências (pacing.ts).
+  const autoSends = due.length ? await loadAutoSends(sb) : new Map<string, number>();
   for (const { lead, step } of due) {
     if (result.sent + result.failed >= MAX_SENDS_PER_RUN) break;
     const to = lead.chat.phone_normalized ?? lead.chat.remote_jid;
+    if (autoBlocked(autoSends, lead.chat.phone_normalized ?? to)) continue;
     const text = leadMessage(step, {
       firstName: firstNameOf(lead.chat.name),
       signupStarted: lead.signupStarted,
@@ -512,6 +510,7 @@ export async function runLeads(
       const res = await deps.sendText(to, text);
       await deps.recordOutgoing(to, res, text);
       await saveRecord(sb, { ...row, status: "sent", error: null, sent_at: new Date().toISOString() });
+      markAutoSend(autoSends, lead.chat.phone_normalized ?? to);
       await saveState(sb, lead.chat.id, { phone: lead.chat.phone_normalized });
       result.sent++;
       await new Promise((r) => setTimeout(r, 2500)); // ritmo humano entre envios
