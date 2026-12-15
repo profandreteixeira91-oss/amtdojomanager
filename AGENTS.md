@@ -139,7 +139,8 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `dojo-demo-reseed`; o gerador fica fora do Git e a função vive na migration). Nada é salvo: o trigger
   `zz_dojo_demo_guard` em toda tabela do `public` recusa gravação com o token da demonstração (tabela nova precisa do
   trigger), e `src/lib/dojo/demo.ts` barra gravações nos clientes do Supabase (navegador, middleware e admin durante um
-  pedido da demonstração). A conta fica fora dos relatórios do Control Center (`platform-overview` e funil). Só o
+  pedido da demonstração). Como o PIN de segurança também não pode ser criado, o `PinGate` abre os módulos
+  direto para a conta de demonstração (só para ela). A conta fica fora dos relatórios do Control Center (`platform-overview` e funil). Só o
   painel do dono; o App do Aluno não tem demonstração.
 - Check-in › Lista de presença e Ausências: P/F por dia de aula saem só de `src/lib/dojo/attendance-sheet.ts`, e a
   lista de "faltando muito" usa `findAbsentStudents` do `radar.ts` (a mesma regra do Radar);

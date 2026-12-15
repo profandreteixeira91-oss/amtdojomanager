@@ -11,12 +11,10 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  InputOTP,
-  InputOTPGroup,
-} from "@/components/ui/input-otp";
+import { InputOTP, InputOTPGroup } from "@/components/ui/input-otp";
 import { OTPInputContext } from "input-otp";
 import { cn } from "@/lib/utils";
+import { isDemoUser } from "@/lib/dojo/demo";
 import { toast } from "sonner";
 
 const MaskedOTPSlot = React.forwardRef<
@@ -85,21 +83,27 @@ export function clearAllPinUnlocks() {
   keys.forEach((k) => window.localStorage.removeItem(k));
 }
 
-function useCurrentUserId() {
-  const [uid, setUid] = useState<string | null>(null);
+// A demonstração aberta não grava nada (nem o PIN), então ela abre os módulos sem PIN.
+function useCurrentUser() {
+  const [user, setUser] = useState<{ uid: string | null; demo: boolean }>({
+    uid: null,
+    demo: false,
+  });
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
+    supabase.auth
+      .getUser()
+      .then(({ data }) => setUser({ uid: data.user?.id ?? null, demo: isDemoUser(data.user) }));
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         clearAllPinUnlocks();
-        setUid(null);
+        setUser({ uid: null, demo: false });
         return;
       }
-      setUid(session?.user?.id ?? null);
+      setUser({ uid: session?.user?.id ?? null, demo: isDemoUser(session?.user) });
     });
     return () => sub.subscription.unsubscribe();
   }, []);
-  return uid;
+  return user;
 }
 
 export function PinGate({
@@ -111,15 +115,19 @@ export function PinGate({
   description?: string;
   children: React.ReactNode;
 }) {
-  const userId = useCurrentUserId();
+  const { uid: userId, demo } = useCurrentUser();
   const statusFn = useServerFn(getSecurityPinStatus);
   const createFn = useServerFn(createSecurityPin);
   const verifyFn = useServerFn(verifySecurityPin);
 
-  const { data: status, isLoading, refetch } = useQuery({
+  const {
+    data: status,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["dojo", "security-pin", "status", userId],
     queryFn: () => statusFn(),
-    enabled: !!userId,
+    enabled: !!userId && !demo,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -135,11 +143,12 @@ export function PinGate({
   const [submitting, setSubmitting] = useState(false);
 
   const mode: "loading" | "create" | "unlock" | "open" = useMemo(() => {
-    if (isLoading || !userId) return "loading";
-    if (unlocked) return "open";
+    if (!userId) return "loading";
+    if (demo || unlocked) return "open";
+    if (isLoading) return "loading";
     if (!status?.hasPin) return "create";
     return "unlock";
-  }, [isLoading, userId, unlocked, status?.hasPin]);
+  }, [isLoading, userId, demo, unlocked, status?.hasPin]);
 
   async function handleCreate() {
     if (pin.length !== 6 || confirm.length !== 6) {
@@ -218,7 +227,9 @@ export function PinGate({
           ) : mode === "create" ? (
             <>
               <div className="space-y-2">
-                <label className="text-xs font-medium text-muted-foreground">Novo PIN (6 dígitos)</label>
+                <label className="text-xs font-medium text-muted-foreground">
+                  Novo PIN (6 dígitos)
+                </label>
                 <div className="flex justify-center">
                   <InputOTP maxLength={6} value={pin} onChange={setPin} disabled={submitting}>
                     <InputOTPGroup>
@@ -232,7 +243,12 @@ export function PinGate({
               <div className="space-y-2">
                 <label className="text-xs font-medium text-muted-foreground">Confirme o PIN</label>
                 <div className="flex justify-center">
-                  <InputOTP maxLength={6} value={confirm} onChange={setConfirm} disabled={submitting}>
+                  <InputOTP
+                    maxLength={6}
+                    value={confirm}
+                    onChange={setConfirm}
+                    disabled={submitting}
+                  >
                     <InputOTPGroup>
                       {Array.from({ length: 6 }).map((_, i) => (
                         <MaskedOTPSlot key={i} index={i} />
@@ -250,7 +266,8 @@ export function PinGate({
                 Criar PIN e desbloquear
               </Button>
               <p className="text-[11px] text-muted-foreground text-center">
-                Guarde este PIN em local seguro. Ele protege dados financeiros e cadastrais da sua rede.
+                Guarde este PIN em local seguro. Ele protege dados financeiros e cadastrais da sua
+                rede.
               </p>
             </>
           ) : (
