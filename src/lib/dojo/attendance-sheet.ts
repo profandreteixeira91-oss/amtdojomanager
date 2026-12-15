@@ -7,7 +7,7 @@
  * - Dias de aula = dias do período no dia da semana de algum horário da turma (`dojo_class_schedules.weekday`,
  *   0 = domingo). Uma presença numa data fora da grade também abre a coluna (aula extra, reposição).
  * - P: o aluno tem check-in naquele dia nessa turma; check-in sem turma conta para as turmas do aluno que têm aula
- *   no dia. F: dia de aula da grade já passado (até hoje) sem check-in; na aula extra, quem não foi fica com "–". Antes da entrada na turma: "–". Dia futuro: vazio
+ *   no dia. F: dia de aula da grade já passado (antes de hoje) sem check-in; na aula extra, quem não foi fica com "–". Antes da entrada na turma: "–". Hoje (sem presença ainda) e dias futuros: vazio
  *   (a lista impressa serve também para marcar à mão).
  * - Alunos: os vínculos ativos da turma (`dojo_class_students`), mais quem fez check-in na turma no período sem
  *   estar matriculado nela (marcado como avulso). Alunos inativos ou trancados ficam de fora, salvo se têm
@@ -29,7 +29,7 @@ export type SheetRow = {
   cells: SheetCell[];
   present: number;
   absent: number;
-  /** Frequência em % (presenças / dias de aula já passados desde a entrada), ou null sem aula no período. */
+  /** Frequência em % (presenças / (presenças + faltas)), ou null sem aula no período. */
   rate: number | null;
 };
 
@@ -122,7 +122,8 @@ export function buildAttendanceSheet(input: SheetInput): SheetTable[] {
           p += 1;
           return "P";
         }
-        if (d > today) return "";
+        // Hoje e depois: a aula pode não ter acontecido ainda (só vira falta a partir de amanhã).
+        if (d >= today) return "";
         // Aula extra (dia fora da grade aberto por uma presença): quem não foi não leva falta.
         if (!weekdays.has(weekdayOf(d))) return "-";
         if (!isEnrolled || (since && d < since)) return "-";

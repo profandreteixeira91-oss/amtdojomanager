@@ -941,7 +941,7 @@ A frequência de cada aluno fica no perfil dele › “Frequência” (calendár
 2. Escolha a turma ou deixe “Todas as turmas” (cada turma sai na própria página).
 3. Clique em “Gerar PDF / imprimir” e, na janela que abrir, em “Imprimir / PDF” (para salvar, escolha “Salvar como PDF”).
 
-Cada coluna é um dia de aula da turma (os dias da semana dos horários dela): **P** = presente, **F** = falta, **–** = antes de o aluno entrar na turma, em branco = aula que ainda não aconteceu (dá para imprimir antes e marcar à mão). No fim de cada linha ficam as presenças, as faltas e a frequência em %. Check-in sem turma conta para as turmas do aluno que têm aula no dia; quem treinou sem estar na turma aparece como “avulso”. A lista respeita a unidade escolhida no topo.`,
+Cada coluna é um dia de aula da turma (os dias da semana dos horários dela): **P** = presente, **F** = falta, **–** = antes de o aluno entrar na turma, em branco = aula de hoje (enquanto não há presença) ou futura (dá para imprimir antes e marcar à mão). No fim de cada linha ficam as presenças, as faltas e a frequência em %. Check-in sem turma conta para as turmas do aluno que têm aula no dia; quem treinou sem estar na turma aparece como “avulso”. A lista respeita a unidade escolhida no topo.`,
     tela: "/dojo/app/checkin",
     relacionadas: ["presencas", "ausencias", "checkin-manual"],
   },

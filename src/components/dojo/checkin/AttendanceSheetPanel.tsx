@@ -54,9 +54,9 @@ function periodTitle(kind: SheetPeriodKind, from: string, to: string): string {
 }
 
 const CELL_CLS: Record<string, string> = {
-  P: "bg-emerald-50 font-bold text-emerald-700",
-  F: "bg-red-50 font-bold text-red-600",
-  "-": "text-neutral-300",
+  P: "bg-emerald-500/10 font-bold text-emerald-600",
+  F: "bg-red-500/10 font-bold text-red-600",
+  "-": "text-muted-foreground/50",
   "": "",
 };
 
@@ -112,7 +112,7 @@ export function AttendanceSheetPanel() {
       branding,
       title: `Lista de presença — ${title}`,
       subtitle: `${PERIOD_LABEL[kind]} · ${tables.length === 1 ? tables[0].className : `${tables.length} turmas`} · emitida em ${formatBR(today)}`,
-      bodyHtml: `${SHEET_STYLE}${body}<p class="legend">P = presente · F = falta · – = antes da entrada na turma ou aluno avulso · em branco = aula ainda não aconteceu.</p>`,
+      bodyHtml: `${SHEET_STYLE}${body}<p class="legend">P = presente · F = falta · – = antes da entrada na turma ou aluno avulso · em branco = aula de hoje ou futura, ainda sem presença.</p>`,
       orientation: "landscape",
       marginMm: 8,
       showPageNumbers: true,
@@ -261,9 +261,9 @@ function SheetPreview({ table }: { table: SheetTable }) {
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full border-collapse text-xs">
-            <thead className="bg-neutral-50">
+            <thead className="bg-muted/60">
               <tr>
-                <th className="sticky left-0 z-10 min-w-[180px] border-b bg-neutral-50 px-2 py-1.5 text-left font-semibold">
+                <th className="sticky left-0 z-10 min-w-[180px] border-b bg-card px-2 py-1.5 text-left font-semibold">
                   Aluno
                 </th>
                 {table.days.map((d) => (
@@ -284,8 +284,8 @@ function SheetPreview({ table }: { table: SheetTable }) {
             </thead>
             <tbody>
               {table.rows.map((r) => (
-                <tr key={r.studentId} className="odd:bg-white even:bg-neutral-50/60">
-                  <td className="sticky left-0 z-10 border-b bg-inherit px-2 py-1">
+                <tr key={r.studentId} className="even:bg-muted/30">
+                  <td className="sticky left-0 z-10 border-b bg-card px-2 py-1">
                     {r.name}
                     {r.guest && (
                       <span className="ml-1 text-[10px] text-muted-foreground">(avulso)</span>

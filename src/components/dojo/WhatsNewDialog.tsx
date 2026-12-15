@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isDemoUser } from "@/lib/dojo/demo";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -58,7 +59,10 @@ export function WhatsNewDialog({ pathname }: { pathname: string }) {
       try {
         if (window.localStorage.getItem(seenKey(release.id, user.id))) return;
         // Conta criada depois do pacote: já conheceu o sistema assim, não há novidade a mostrar.
-        if (user.created_at && user.created_at.slice(0, 10) >= release.id) {
+        // Demonstração aberta: o visitante não é dono e a conta é recriada todo dia.
+        if (isDemoUser(user)) return;
+        // id = data do pacote (um segundo pacote no mesmo dia leva sufixo: compara só a data).
+        if (user.created_at && user.created_at.slice(0, 10) >= release.id.slice(0, 10)) {
           window.localStorage.setItem(seenKey(release.id, user.id), "new-account");
           return;
         }

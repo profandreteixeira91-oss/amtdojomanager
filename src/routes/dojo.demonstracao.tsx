@@ -32,7 +32,16 @@ type State =
   | { kind: "own-account"; email: string | null }
   | { kind: "error"; message: string };
 
-async function enterDemo(): Promise<string | null> {
+// Uma entrada por vez nesta aba (o efeito pode rodar duas vezes).
+let entering: Promise<string | null> | null = null;
+function enterDemo(): Promise<string | null> {
+  entering ??= openSession().finally(() => {
+    entering = null;
+  });
+  return entering;
+}
+
+async function openSession(): Promise<string | null> {
   const res = await fetch("/api/public/dojo/demonstracao", { method: "POST" });
   const body = (await res.json().catch(() => ({}))) as {
     access_token?: string;

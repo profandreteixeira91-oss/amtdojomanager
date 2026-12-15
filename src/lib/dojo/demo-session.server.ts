@@ -2,11 +2,11 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /**
- * Abre uma sessão na conta da demonstração aberta (/dojo/demonstracao), sem senha nem e-mail enviado:
- * o admin gera um link mágico e o próprio servidor o troca por uma sessão.
+ * Abre uma sessão na conta da demonstração aberta (/dojo/demonstracao), sem e-mail enviado: o próprio
+ * servidor entra com a senha da conta (derivada de um segredo dele) e devolve a sessão.
  *
- * A conta é compartilhada por todos os visitantes. Antes de cada entrada o e-mail e o sinal `demo` são
- * conferidos (e repostos), para um visitante não conseguir tomar a conta (o navegador já barra a troca, mas o token permite
+ * A conta é compartilhada por todos os visitantes. Se a entrada falhar ou o sinal `demo` sumir, e-mail, senha e sinal
+ * são repostos, para um visitante não conseguir tomar a conta (o navegador já barra a troca, mas o token permite
  * chamar o Auth direto).
  */
 async function demoAccount(): Promise<{ id: string; email: string }> {
@@ -21,34 +21,44 @@ async function demoAccount(): Promise<{ id: string; email: string }> {
   return { id: value.owner_id, email: value.email ?? "demonstracao@amtdojomanager.com.br" };
 }
 
+/**
+ * Senha da conta de demonstração, derivada da chave de serviço (segredo que só o servidor tem): não precisa de
+ * segredo novo e não aparece em lugar nenhum. Entrar com senha não derruba quem já está dentro (um link mágico
+ * novo invalidaria o do visitante que entrou no mesmo instante).
+ */
+async function demoPassword(): Promise<string> {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) throw new Error("Demonstração indisponível.");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`dojo-demo:${secret}`),
+  );
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function openDemoSession(): Promise<{ access_token: string; refresh_token: string }> {
   const account = await demoAccount();
-  const current = await supabaseAdmin.auth.admin.getUserById(account.id);
-  if (current.error || !current.data.user) throw new Error("Demonstração indisponível.");
-  const user = current.data.user;
-  if (user.email !== account.email || user.user_metadata?.demo !== true) {
-    const reset = await supabaseAdmin.auth.admin.updateUserById(account.id, {
-      email: account.email,
-      email_confirm: true,
-      user_metadata: { demo: true, full_name: "Visitante da demonstração" },
-    });
-    if (reset.error) throw new Error("Demonstração indisponível.");
-  }
-
-  const link = await supabaseAdmin.auth.admin.generateLink({
-    type: "magiclink",
-    email: account.email,
-  });
-  const tokenHash = link.data?.properties?.hashed_token;
-  if (link.error || !tokenHash) throw new Error("Demonstração indisponível.");
-
+  const password = await demoPassword();
   const url = process.env.SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new Error("Demonstração indisponível.");
   const client = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await client.auth.verifyOtp({ type: "magiclink", token_hash: tokenHash });
+  const signIn = () => client.auth.signInWithPassword({ email: account.email, password });
+
+  let { data, error } = await signIn();
+  if (error || !data.session || data.user?.user_metadata?.demo !== true) {
+    // Primeira entrada, ou um visitante trocou e-mail, senha ou o sinal "demo": repõe e tenta de novo.
+    const reset = await supabaseAdmin.auth.admin.updateUserById(account.id, {
+      email: account.email,
+      email_confirm: true,
+      password,
+      user_metadata: { demo: true, full_name: "Visitante da demonstração" },
+    });
+    if (reset.error) throw new Error("Demonstração indisponível.");
+    ({ data, error } = await signIn());
+  }
   if (error || !data.session) throw new Error("Demonstração indisponível.");
   return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
 }

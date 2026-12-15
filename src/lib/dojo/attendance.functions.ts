@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PRESENT_STATUSES } from "@/lib/dojo/attendance-status";
 import { brDayStart, dayISO, monthStartISO, todayISO } from "@/lib/dates";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 
 
 function randomPin() {
@@ -188,10 +189,14 @@ export const listAttendance = createServerFn({ method: "GET" })
       .parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
+    // Filtra pela academia: só com a RLS, o banco varria as presenças de todas as academias até achar as desta
+    // (academia com pouco movimento recente estourava o tempo da consulta e o Histórico ficava carregando).
+    const { ownerId } = await resolveDojoIdentity(context);
     const build = () => {
       let q = context.supabase
         .from("dojo_attendance")
         .select("*, dojo_students(id, full_name), dojo_units(id, name)")
+        .eq("owner_id", ownerId)
         .order("checked_in_at", { ascending: false })
         .order("id", { ascending: false });
       if (data.unitId) q = q.eq("unit_id", data.unitId);
