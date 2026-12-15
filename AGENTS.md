@@ -81,8 +81,8 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `utm_campaign` = origem) e aparece por origem no Control Center. Link de WhatsApp novo num canal leva um texto pronto
   que `originFromText` reconheça.
 - Viva Rota dos Milagres no WhatsApp do suporte: mensagem que cita "Viva Rota"/"Rota dos Milagres" (`wantsVivaRota` em
-  `support-inbox/bot.ts`) nunca recebe o teste do Dojo nem o menu: ganha o link do cadastro do anunciante
-  (vivarota.amtsistemas.com.br/anunciante) e vai para a equipe. Texto pronto de divulgação do Viva Rota sempre cita o nome.
+  `support-inbox/bot.ts`) nunca recebe o teste do Dojo nem o menu: ganha o endereço do app
+  (vivarota.amtsistemas.com.br, que abre a instalação; o anunciante entra por "Quero anunciar") e vai para a equipe. Texto pronto de divulgação do Viva Rota sempre cita o nome.
 - WhatsApp do Control Center com dois números (`support-inbox`): o do suporte (`SUPPORT_WHATSAPP_INSTANCE`, anúncios,
   chat do site, clientes, assistente e sequências) e o da prospecção do AMT Social (`SUPPORT_PROSPECT_INSTANCE`, padrão
   `amtdojomanager`), que só grava as conversas para a equipe ler e responder. Cada conversa guarda o número em

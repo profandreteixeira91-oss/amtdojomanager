@@ -262,7 +262,8 @@ const wantsMenu =(t: string) => /^(0|menu|inicio|voltar|recomecar)$/.test(normal
  * Rota dos Milagres): nunca recebe o teste do Dojo nem o menu; ganha o link do cadastro do anunciante e vai para a
  * equipe. Textos prontos da divulgação sempre citam "Viva Rota".
  */
-const VIVA_ROTA_URL = "https://vivarota.amtsistemas.com.br/anunciante";
+// Sempre o endereço do app (abre a janela de instalação); o anunciante entra pelo botão "Quero anunciar" do app.
+const VIVA_ROTA_URL = "https://vivarota.amtsistemas.com.br";
 function wantsVivaRota(text: string): boolean {
   return /\b(viva ?rota|vivarota|rota dos milagres)\b/.test(normalize(text));
 }
@@ -441,7 +442,8 @@ export async function decide(sb: SupabaseClient, chat: ChatRow, state: BotState,
     return handoff(
       "Viva Rota dos Milagres: comerciante quer anunciar",
       `Olá${chat.name ? `, ${chat.name.split(/\s+/)[0]}` : ""}! 👋 Que bom que você quer anunciar no *Viva Rota dos Milagres*.\n\n` +
-        `Para criar o seu anúncio:\n1. Abra ${VIVA_ROTA_URL}\n2. Entre com o seu celular (o código chega aqui no WhatsApp)\n` +
+        `Para criar o seu anúncio:\n1. Abra ${VIVA_ROTA_URL} no celular e instale o app (o próprio site mostra como)\n` +
+        `2. No app, toque em *Quero anunciar* e entre com o seu celular (o código chega aqui no WhatsApp)\n` +
         `3. Monte o anúncio com fotos, horário e endereço e publique\n\nOs primeiros *30 dias são grátis*. ` +
         `Já avisei a nossa equipe: uma pessoa continua a conversa por aqui para te ajudar no cadastro. 🙂`,
     );
