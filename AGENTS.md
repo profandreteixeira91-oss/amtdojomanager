@@ -80,6 +80,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   gravada na 1ª mensagem, muda a abertura da mensagem 1, vai no link do teste como UTM (`utm_source=whatsapp`,
   `utm_campaign` = origem) e aparece por origem no Control Center. Link de WhatsApp novo num canal leva um texto pronto
   que `originFromText` reconheça.
+- WhatsApp do Control Center com dois números (`support-inbox`): o do suporte (`SUPPORT_WHATSAPP_INSTANCE`, anúncios,
+  chat do site, clientes, assistente e sequências) e o da prospecção do AMT Social (`SUPPORT_PROSPECT_INSTANCE`, padrão
+  `amtdojomanager`), que só grava as conversas para a equipe ler e responder. Cada conversa guarda o número em
+  `support_wa_chats.instance` (único por número + contato) e o envio do painel sai pelo número da conversa. As caixas
+  (Anúncios, Leads, Prospecção, Clientes, Outros) vêm de `inBox`; assistente, origem e sequências nunca rodam no número
+  da prospecção, e a campanha da prospecção continua só no AMT Social.
 - Formas de pagamento: a regra é por tipo de cobrança (Financeiro › Formas de pagamento), em `dojo_payment_settings.extras.charge_methods`, lida só por `src/lib/dojo/charge-methods.ts` e `loadChargeMethods`. O tipo da fatura é `dojo_invoices.charge_kind` (o banco deduz quando o código não grava). `dojo_plans.payment_methods` não decide mais nada: fica só para leitura antiga, implantação assistida e ponto de partida das mensalidades. Toda tela nova que oferece forma de pagamento ao aluno ou cliente usa essa regra; a baixa manual aceita qualquer forma.
 - Contas a receber (Financeiro) é a única tela das faturas `dojo_invoices`: mensalidades, taxas, vendas e filiais, com
   filtro por tipo (`invoiceChargeKind` em `src/lib/dojo/invoice-kind.ts`) e visão Lista/Por aluno; o mês filtra pelo

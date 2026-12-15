@@ -14914,6 +14914,8 @@ export type Database = {
           follow_up_at: string | null
           follow_up_note: string | null
           id: string
+          instance: string
+          last_inbound_at: string | null
           last_message_at: string | null
           last_message_from_me: boolean | null
           last_message_preview: string | null
@@ -14939,6 +14941,8 @@ export type Database = {
           follow_up_at?: string | null
           follow_up_note?: string | null
           id?: string
+          instance?: string
+          last_inbound_at?: string | null
           last_message_at?: string | null
           last_message_from_me?: boolean | null
           last_message_preview?: string | null
@@ -14963,6 +14967,8 @@ export type Database = {
           follow_up_at?: string | null
           follow_up_note?: string | null
           id?: string
+          instance?: string
+          last_inbound_at?: string | null
           last_message_at?: string | null
           last_message_from_me?: boolean | null
           last_message_preview?: string | null

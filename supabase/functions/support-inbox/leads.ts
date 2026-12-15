@@ -338,7 +338,10 @@ function conversionOf(chat: Chat, signups: Signups): { converted: Lead["converte
 }
 
 /** Conversas com o link do teste nos últimos 7 dias, já cruzadas com o cadastro do Dojo Manager. */
-async function loadLeads(sb: SupabaseClient, deps: FollowupDeps, now: Date, opts: { ownPhone?: string | null; chatIds?: string[] } = {}): Promise<Lead[]> {
+async function loadLeads(
+  sb: SupabaseClient, deps: FollowupDeps, now: Date,
+  opts: { ownPhone?: string | null; chatIds?: string[]; instance?: string | null } = {},
+): Promise<Lead[]> {
   const since = new Date(now.getTime() - LOOKBACK_MS).toISOString();
   let q = sb
     .from("support_wa_messages")
@@ -360,7 +363,10 @@ async function loadLeads(sb: SupabaseClient, deps: FollowupDeps, now: Date, opts
   if (!ids.length) return [];
 
   const [chatsRes, statesRes, recordsRes, msgsRes, signups] = await Promise.all([
-    sb.from("support_wa_chats").select("id, remote_jid, phone_normalized, name, academy_owner_id, bot_handoff_at, lead_origin, lead_origin_detail").in("id", ids),
+    // Só o número do suporte: o link mandado pela prospecção do AMT Social não abre a sequência.
+    (opts.instance
+      ? sb.from("support_wa_chats").select("id, remote_jid, phone_normalized, name, academy_owner_id, bot_handoff_at, lead_origin, lead_origin_detail").in("id", ids).eq("instance", opts.instance)
+      : sb.from("support_wa_chats").select("id, remote_jid, phone_normalized, name, academy_owner_id, bot_handoff_at, lead_origin, lead_origin_detail").in("id", ids)),
     sb.from("trial_followup_state").select("owner_id, stopped_at, stop_reason, chat_id, phone").eq("system", LEADS_SYSTEM).in("owner_id", ids),
     sb.from("trial_followups").select("owner_id, step, status, sent_at").eq("system", LEADS_SYSTEM).in("owner_id", ids).order("sent_at"),
     sb.from("support_wa_messages").select("chat_id, from_me, source, body, sent_at").in("chat_id", ids).eq("hidden", false).gte("sent_at", since).order("sent_at", { ascending: false }).limit(5000),
@@ -467,12 +473,12 @@ export async function runLeads(
   sb: SupabaseClient,
   deps: FollowupDeps,
   cheapest: CheapestFn,
-  opts: { ignoreHours?: boolean; ownPhone?: string | null } = {},
+  opts: { ignoreHours?: boolean; ownPhone?: string | null; instance?: string | null } = {},
 ) {
   const result = { checked: 0, sent: 0, failed: 0, converted: 0, stopped: 0, skipped: "" };
   if (!(await leadSettings(sb)).enabled) return { ...result, skipped: "desligado" };
   const now = new Date();
-  const leads = await loadLeads(sb, deps, now, { ownPhone: opts.ownPhone });
+  const leads = await loadLeads(sb, deps, now, { ownPhone: opts.ownPhone, instance: opts.instance });
   const due: { lead: Lead; step: number }[] = [];
   for (const lead of leads) {
     if (lead.state?.stopped_at) continue;
@@ -531,9 +537,9 @@ export async function runLeads(
  *   a sequência espera a equipe responder.
  * Antes da 1ª mensagem da sequência, o assistente continua cuidando da conversa.
  */
-export async function leadOnInbound(sb: SupabaseClient, chatId: string, text: string | null, deps: FollowupDeps): Promise<boolean> {
+export async function leadOnInbound(sb: SupabaseClient, chatId: string, text: string | null, deps: FollowupDeps, instance?: string): Promise<boolean> {
   if (!(await leadSettings(sb)).enabled) return false;
-  const [lead] = await loadLeads(sb, deps, new Date(), { chatIds: [chatId] });
+  const [lead] = await loadLeads(sb, deps, new Date(), { chatIds: [chatId], instance });
   if (!lead || lead.state?.stopped_at) return false;
   const to = lead.chat.phone_normalized ?? lead.chat.remote_jid;
   const say = async (reply: string) => {
@@ -592,10 +598,10 @@ const REASON_LABEL: Record<string, string> = {
   send_failed: "Envio falhando (número sem WhatsApp?)",
 };
 
-export async function leadsOverview(sb: SupabaseClient, deps: FollowupDeps, cheapest: CheapestFn, ownPhone?: string | null) {
+export async function leadsOverview(sb: SupabaseClient, deps: FollowupDeps, cheapest: CheapestFn, ownPhone?: string | null, instance?: string | null) {
   const settings = await leadSettings(sb);
   const now = new Date();
-  const leads = await loadLeads(sb, deps, now, { ownPhone });
+  const leads = await loadLeads(sb, deps, now, { ownPhone, instance });
   const items = leads.map((lead) => {
     const plan = planLead(inputOf(lead, now));
     const stopReason = lead.state?.stopped_at ? lead.state.stop_reason ?? "manual" : plan.kind === "stopped" ? plan.reason : null;

@@ -24,9 +24,16 @@ import {
 //   mensagem; o número do suporte manda uma confirmação para o WhatsApp dele e a conversa segue no WhatsApp
 //   (celular do suporte e /admin), com a janela do site mostrando a conversa ao vivo.
 //
+// Dois números: o do suporte (SUPPORT_WHATSAPP_INSTANCE, onde caem os anúncios, o chat do site e os clientes, com o
+// Assistente Virtual e as sequências) e o da prospecção do Dojo Manager feita pelo AMT Social (SUPPORT_PROSPECT_INSTANCE,
+// padrão amtdojomanager). O AMT Social continua enviando a campanha e a automação dele; aqui as conversas desse número
+// só chegam pelo webhook (ou pela importação) para a equipe ler e responder, sem assistente nem sequência. Cada conversa
+// guarda o número em support_wa_chats.instance e o envio do painel sai sempre pelo número da conversa.
+//
 // Segredos (supabase secrets set --project-ref gudjmkiyprgwgxmzbgji):
 //   EVOLUTION_API_URL, EVOLUTION_API_KEY          — servidor Evolution da AMT (os mesmos do Dojo)
 //   SUPPORT_WHATSAPP_INSTANCE                     — instância do suporte (padrão amt-suporte)
+//   SUPPORT_PROSPECT_INSTANCE                     — instância da prospecção do AMT Social (padrão amtdojomanager)
 //   SUPPORT_WHATSAPP_TO                           — número conectado na instância (conversa consigo mesmo)
 //   SUPPORT_WHATSAPP_WEBHOOK_SECRET               — segredo do endpoint support-reply do Dojo
 //   SUPPORT_REPLY_URL                             — opcional; padrão https://amtdojomanager.com.br/api/public/hooks/support-reply
@@ -54,7 +61,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /* ------------------------------ Configuração ------------------------------ */
 
-type Config = { url: string; apiKey: string; instance: string; ownPhone: string | null; replyUrl: string; replySecret: string };
+type Config = {
+  url: string; apiKey: string; instance: string; prospectInstance: string; ownPhone: string | null; replyUrl: string; replySecret: string;
+};
 
 function config(): Config | null {
   const url = (Deno.env.get("EVOLUTION_API_URL") ?? "").trim().replace(/\/+$/, "");
@@ -64,11 +73,17 @@ function config(): Config | null {
     url,
     apiKey,
     instance: (Deno.env.get("SUPPORT_WHATSAPP_INSTANCE") ?? "").trim() || "amt-suporte",
+    prospectInstance: (Deno.env.get("SUPPORT_PROSPECT_INSTANCE") ?? "").trim() || "amtdojomanager",
     ownPhone: normalizePhone(Deno.env.get("SUPPORT_WHATSAPP_TO")),
     replyUrl: (Deno.env.get("SUPPORT_REPLY_URL") ?? "").trim() || DEFAULT_REPLY_URL,
     replySecret: (Deno.env.get("SUPPORT_WHATSAPP_WEBHOOK_SECRET") ?? "").trim(),
   };
 }
+
+/** Número da conversa: "suporte" (padrão) ou "prospeccao" (AMT Social) vira o nome da instância. */
+type Line = "suporte" | "prospeccao";
+const lineInstance = (line: Line) => (line === "prospeccao" ? requireConfig().prospectInstance : requireConfig().instance);
+const lineOf = (v: unknown): Line => (v === "prospeccao" ? "prospeccao" : "suporte");
 
 function requireConfig(): Config {
   const cfg = config();
@@ -141,8 +156,7 @@ async function evo<T = any>(method: string, path: string, body?: unknown): Promi
 
 type State = "open" | "connecting" | "close";
 
-async function connectionState(): Promise<State | null> {
-  const { instance } = requireConfig();
+async function connectionState(instance = requireConfig().instance): Promise<State | null> {
   try {
     const res = await evo("GET", `/instance/connectionState/${enc(instance)}`);
     const state = String(res?.instance?.state ?? res?.state ?? "close").toLowerCase();
@@ -153,8 +167,7 @@ async function connectionState(): Promise<State | null> {
   }
 }
 
-async function instanceInfo(): Promise<{ number: string | null; profileName: string | null }> {
-  const { instance } = requireConfig();
+async function instanceInfo(instance = requireConfig().instance): Promise<{ number: string | null; profileName: string | null }> {
   const res = await evo<any>("GET", `/instance/fetchInstances?instanceName=${enc(instance)}`);
   const list: any[] = Array.isArray(res) ? res : res ? [res] : [];
   const row = list.find((r) => (r?.name ?? r?.instance?.instanceName ?? r?.instanceName) === instance) ?? list[0];
@@ -195,9 +208,9 @@ async function startConnection(number: string | null) {
   return readQr(await evo("GET", `/instance/connect/${enc(instance)}`));
 }
 
-async function setWebhook() {
+async function setWebhook(instance = requireConfig().instance) {
   const cfg = requireConfig();
-  await evo("POST", `/webhook/set/${enc(cfg.instance)}`, {
+  await evo("POST", `/webhook/set/${enc(instance)}`, {
     webhook: {
       enabled: true,
       url: hookUrl(),
@@ -209,8 +222,7 @@ async function setWebhook() {
   });
 }
 
-async function findWebhook(): Promise<{ enabled: boolean; url: string | null } | null> {
-  const { instance } = requireConfig();
+async function findWebhook(instance = requireConfig().instance): Promise<{ enabled: boolean; url: string | null } | null> {
   const res = await evo<any>("GET", `/webhook/find/${enc(instance)}`);
   return res ? { enabled: !!res.enabled, url: res.url ?? null } : null;
 }
@@ -394,8 +406,8 @@ function parseMessage(raw: any): Parsed | null {
   };
 }
 
-async function upsertChat(sb: SupabaseClient, jid: string, info: { phone?: string | null; name?: string | null }): Promise<string> {
-  const { data: existing, error } = await sb.from("support_wa_chats").select("id, phone_normalized, name").eq("remote_jid", jid).maybeSingle();
+async function upsertChat(sb: SupabaseClient, instance: string, jid: string, info: { phone?: string | null; name?: string | null }): Promise<string> {
+  const { data: existing, error } = await sb.from("support_wa_chats").select("id, phone_normalized, name").eq("instance", instance).eq("remote_jid", jid).maybeSingle();
   if (error) throw new Error(error.message);
   if (existing) {
     const patch: Record<string, string> = {};
@@ -406,7 +418,7 @@ async function upsertChat(sb: SupabaseClient, jid: string, info: { phone?: strin
   }
   const { data: created, error: cErr } = await sb
     .from("support_wa_chats")
-    .upsert({ remote_jid: jid, phone_normalized: info.phone ?? null, name: info.name ?? null }, { onConflict: "remote_jid" })
+    .upsert({ instance, remote_jid: jid, phone_normalized: info.phone ?? null, name: info.name ?? null }, { onConflict: "instance,remote_jid" })
     .select("id")
     .single();
   if (cErr) throw new Error(cErr.message);
@@ -433,7 +445,9 @@ async function updateStatus(sb: SupabaseClient, messageId: string, status: strin
   await sb.from("support_wa_messages").update({ status }).eq("id", data.id);
 }
 
-async function handleEvent(sb: SupabaseClient, payload: any) {
+async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
+  // Número da prospecção (AMT Social): só grava; assistente, origem e sequências são do número do suporte.
+  const support = instance === requireConfig().instance;
   const event = String(payload?.event ?? "").toLowerCase().replace(/_/g, ".");
   const data = payload?.data;
   const items: any[] = Array.isArray(data) ? data : data ? [data] : [];
@@ -441,11 +455,11 @@ async function handleEvent(sb: SupabaseClient, payload: any) {
     for (const raw of items) {
       const p = parseMessage(raw);
       if (!p) continue;
-      const chatId = await upsertChat(sb, p.remote_jid, { phone: p.phone, name: p.push_name });
+      const chatId = await upsertChat(sb, instance, p.remote_jid, { phone: p.phone, name: p.push_name });
       const inserted = await insertMessages(sb, chatId, [p]);
       // Mensagem nova do cliente (não reentrega): resposta a um follow-up do teste para a sequência;
       // senão, o Assistente Virtual decide se responde.
-      if (inserted && !p.from_me) {
+      if (inserted && !p.from_me && support) {
         try {
           await recordOrigin(sb, chatId, raw, p.body);
         } catch (err) {
@@ -455,7 +469,7 @@ async function handleEvent(sb: SupabaseClient, payload: any) {
         try {
           const deps = followupDeps(sb);
           handled = (await onboardingOnInbound(sb, chatId, p.body, deps)) || (await followupOnInbound(sb, chatId, p.body, deps)) ||
-            (await leadOnInbound(sb, chatId, p.body, deps));
+            (await leadOnInbound(sb, chatId, p.body, deps, instance));
         } catch (err) {
           console.error("support-inbox: follow-up na resposta", err instanceof Error ? err.message : err);
         }
@@ -487,7 +501,10 @@ async function recordOrigin(sb: SupabaseClient, chatId: string, raw: any, body: 
 }
 
 /** Envio feito pelo painel: grava a mensagem e aprende o telefone da conversa (@lid). */
-async function recordOutgoing(sb: SupabaseClient, to: string, res: any, fallback: { type: string; body: string | null; mime?: string; name?: string }) {
+async function recordOutgoing(
+  sb: SupabaseClient, to: string, res: any, fallback: { type: string; body: string | null; mime?: string; name?: string },
+  instance = requireConfig().instance,
+) {
   const jid: string | undefined = res?.key?.remoteJid;
   const id: string | undefined = res?.key?.id;
   if (!jid || !id || isIgnoredJid(jid)) return;
@@ -498,14 +515,14 @@ async function recordOutgoing(sb: SupabaseClient, to: string, res: any, fallback
     media_mime: fallback.mime ?? null, media_name: fallback.name ?? null, quoted_body: null, status: "sent", sent_at: new Date().toISOString(),
   };
   if (!p.body && fallback.body) p.body = fallback.body;
-  const chatId = await upsertChat(sb, jid, { phone: p.phone ?? sentTo });
+  const chatId = await upsertChat(sb, instance, jid, { phone: p.phone ?? sentTo });
   await insertMessages(sb, chatId, [p]);
 }
 
 /* ------------------------------- Painel -------------------------------- */
 
 const CHAT_COLUMNS =
-  "id, remote_jid, phone_normalized, name, academy_owner_id, last_message_at, last_message_preview, last_message_from_me, unread_count, tags, archived, follow_up_at, follow_up_note, bot_handoff_at, bot_paused_until, lead_origin, lead_origin_detail";
+  "id, remote_jid, phone_normalized, name, academy_owner_id, last_message_at, last_message_preview, last_message_from_me, unread_count, tags, archived, follow_up_at, follow_up_note, bot_handoff_at, bot_paused_until, lead_origin, lead_origin_detail, instance, last_inbound_at";
 
 type Chat = {
   id: string; remote_jid: string; phone_normalized: string | null; name: string | null; academy_owner_id: string | null;
@@ -513,6 +530,7 @@ type Chat = {
   tags: string[]; archived: boolean; follow_up_at: string | null; follow_up_note: string | null;
   bot_handoff_at: string | null; bot_paused_until: string | null;
   lead_origin: string | null; lead_origin_detail: Record<string, unknown> | null;
+  instance: string; last_inbound_at: string | null;
 };
 
 async function academyNames(sb: SupabaseClient, ownerIds: string[]): Promise<Map<string, string>> {
@@ -535,6 +553,7 @@ async function withAcademy(sb: SupabaseClient, chats: Chat[]) {
     ...c,
     academy: c.academy_owner_id && names.has(c.academy_owner_id) ? { owner_id: c.academy_owner_id, name: names.get(c.academy_owner_id)! } : null,
     is_self: !!own && c.phone_normalized === own,
+    line: c.instance === config()?.prospectInstance ? "prospeccao" : "suporte",
   }));
 }
 
@@ -605,7 +624,62 @@ const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 const IMPORT_DAYS = 90;
 const IMPORT_MESSAGES = 40;
 const IMPORT_BATCH = 6;
-const FILTERS = ["todas", "nao_lidas", "academias", "sem_academia", "retorno", "arquivadas"];
+const FILTERS = ["todas", "nao_lidas", "academias", "sem_academia", "retorno", "arquivadas", "anuncios", "respondeu"];
+
+/**
+ * Caixas do WhatsApp no /admin (Dojo Manager):
+ * - anuncios: número do suporte, contato que veio de anúncio (lead_origin meta_ad) e ainda não é academia;
+ * - leads: número do suporte, contato novo com outra origem (Instagram, site, Google, indicação, direto), sem academia;
+ * - prospeccao: número da prospecção do AMT Social;
+ * - clientes: número do suporte, conversa ligada a uma academia;
+ * - outros: número do suporte, contato antigo sem origem e sem academia (OptiOne, Viva Rota, fornecedores…).
+ */
+type Box = "todas" | "anuncios" | "leads" | "prospeccao" | "clientes" | "outros";
+const BOXES: Box[] = ["todas", "anuncios", "leads", "prospeccao", "clientes", "outros"];
+
+// deno-lint-ignore no-explicit-any
+function inBox<Q extends { eq: any; neq: any; is: any; not: any }>(q: Q, box: Box): Q {
+  const cfg = requireConfig();
+  if (box === "todas") return q;
+  if (box === "prospeccao") return q.eq("instance", cfg.prospectInstance);
+  q = q.eq("instance", cfg.instance);
+  if (box === "clientes") return q.not("academy_owner_id", "is", null);
+  q = q.is("academy_owner_id", null);
+  if (box === "anuncios") return q.eq("lead_origin", "meta_ad");
+  if (box === "leads") return q.not("lead_origin", "is", null).neq("lead_origin", "meta_ad");
+  return q.is("lead_origin", null);
+}
+
+/** Quantas conversas (abertas) e quantas com mensagem não lida em cada caixa; na prospecção, quantas responderam. */
+async function boxCounts(sb: SupabaseClient) {
+  const count = async (box: Box, extra?: "unread" | "replied") => {
+    let q = inBox(sb.from("support_wa_chats").select("id", { count: "exact", head: true }).eq("archived", false), box);
+    if (extra === "unread") q = q.gt("unread_count", 0);
+    if (extra === "replied") q = q.not("last_inbound_at", "is", null);
+    const { count: n } = await q;
+    return n ?? 0;
+  };
+  const out: Record<string, { total: number; unread: number; replied?: number }> = {};
+  await Promise.all(BOXES.map(async (box) => {
+    const [total, unread] = await Promise.all([count(box), count(box, "unread")]);
+    out[box] = { total, unread };
+    if (box === "prospeccao") out[box].replied = await count(box, "replied");
+  }));
+  const { count: tickets } = await sb.from("dojo_support_tickets").select("id", { count: "exact", head: true }).gt("unread_by_admin", 0);
+  return { boxes: out, tickets_unread: tickets ?? 0 };
+}
+
+/** Número da prospecção (AMT Social): conexão, webhook apontado para cá e quantas conversas já chegaram. */
+async function prospectStatus(sb: SupabaseClient, cfg: Config) {
+  const { count } = await sb.from("support_wa_chats").select("id", { count: "exact", head: true }).eq("instance", cfg.prospectInstance);
+  try {
+    const [state, hook] = await Promise.all([connectionState(cfg.prospectInstance), findWebhook(cfg.prospectInstance).catch(() => null)]);
+    const info = state === "open" ? await instanceInfo(cfg.prospectInstance).catch(() => ({ number: null, profileName: null })) : { number: null, profileName: null };
+    return { instance: cfg.prospectInstance, state, connected: state === "open", ...info, webhookActive: !!hook?.enabled && hook.url === hookUrl(), chats: count ?? 0, error: null };
+  } catch (err) {
+    return { instance: cfg.prospectInstance, state: null, connected: false, number: null, profileName: null, webhookActive: false, chats: count ?? 0, error: err instanceof Error ? err.message : String(err) };
+  }
+}
 
 async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise<unknown> {
   const action = String(body.action ?? "");
@@ -620,6 +694,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
         return {
           configured: true, instance: cfg.instance, state, connected: state === "open", ...info,
           webhookActive: !!hook?.enabled && hook.url === hookUrl(), ticketReplies: !!cfg.replySecret, chats: count ?? 0, error: null,
+          prospect: await prospectStatus(sb, cfg),
         };
       } catch (err) {
         return { configured: true, instance: cfg.instance, state: null, connected: false, number: null, profileName: null, webhookActive: false, ticketReplies: !!cfg.replySecret, chats: count ?? 0, error: err instanceof Error ? err.message : String(err) };
@@ -635,24 +710,25 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       return { ok: true };
     }
     case "activate": {
-      await setWebhook();
+      // { line: "prospeccao" } liga o recebimento do número da prospecção (AMT Social) aqui.
+      await setWebhook(lineInstance(lineOf(body.line)));
       return { ok: true };
     }
     case "import": {
-      const cfg = requireConfig();
+      const instance = lineInstance(lineOf(body.line));
       const cursor = Math.max(0, Number(body.cursor ?? 0) | 0);
       const since = new Date(Date.now() - IMPORT_DAYS * 86400000).toISOString();
-      const all = await evo<any>("POST", `/chat/findChats/${enc(cfg.instance)}`, {});
+      const all = await evo<any>("POST", `/chat/findChats/${enc(instance)}`, {});
       const chats = (Array.isArray(all) ? all : [])
         .filter((c: any) => c.remoteJid && !isIgnoredJid(c.remoteJid) && String(c.updatedAt ?? "") >= since)
         .sort((a: any, b: any) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
       const slice = chats.slice(cursor, cursor + IMPORT_BATCH);
       let messages = 0;
       for (const c of slice) {
-        const res = await evo<any>("POST", `/chat/findMessages/${enc(cfg.instance)}`, { where: { key: { remoteJid: c.remoteJid } }, page: 1, offset: IMPORT_MESSAGES });
+        const res = await evo<any>("POST", `/chat/findMessages/${enc(instance)}`, { where: { key: { remoteJid: c.remoteJid } }, page: 1, offset: IMPORT_MESSAGES });
         const parsed = ((res?.messages?.records ?? []) as any[]).map(parseMessage).filter((p): p is Parsed => !!p);
         const name = parsed.find((p) => p.push_name)?.push_name ?? (c.pushName && c.pushName !== "Você" ? c.pushName : null);
-        const chatId = await upsertChat(sb, c.remoteJid, { phone: parsed.find((p) => p.phone)?.phone ?? null, name });
+        const chatId = await upsertChat(sb, instance, c.remoteJid, { phone: parsed.find((p) => p.phone)?.phone ?? null, name });
         messages += await insertMessages(sb, chatId, parsed);
         // Importar não é "mensagem nova": as não lidas seguem o que o WhatsApp mostra.
         await sb.from("support_wa_chats").update({ unread_count: Math.max(0, Number(c.unreadCount ?? 0)) }).eq("id", chatId);
@@ -660,9 +736,13 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       const next = cursor + slice.length;
       return { total: chats.length, next, done: next >= chats.length, messages };
     }
+    case "boxes":
+      return await boxCounts(sb);
     case "list": {
       const filter = FILTERS.includes(String(body.filter)) ? String(body.filter) : "todas";
       let q = sb.from("support_wa_chats").select(CHAT_COLUMNS).order("last_message_at", { ascending: false, nullsFirst: false }).limit(400);
+      q = inBox(q, BOXES.includes(String(body.box) as Box) ? (String(body.box) as Box) : "todas");
+      if (filter === "respondeu") q = q.not("last_inbound_at", "is", null);
       q = filter === "arquivadas" ? q.eq("archived", true) : q.eq("archived", false);
       if (filter === "nao_lidas") q = q.gt("unread_count", 0);
       if (filter === "academias") q = q.not("academy_owner_id", "is", null);
@@ -695,7 +775,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       try {
         const ids = (unread ?? []).map((m) => m.message_id);
         if (ids.length) {
-          await evo("POST", `/chat/markMessageAsRead/${enc(requireConfig().instance)}`, { readMessages: ids.map((id) => ({ id, fromMe: false, remoteJid: chat.remote_jid })) });
+          await evo("POST", `/chat/markMessageAsRead/${enc(chat.instance)}`, { readMessages: ids.map((id) => ({ id, fromMe: false, remoteJid: chat.remote_jid })) });
         }
       } catch (err) {
         console.error("support-inbox: não marcou como lida no WhatsApp", err instanceof Error ? err.message : err);
@@ -708,8 +788,8 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       if (!text) throw new HttpError(400, "Escreva a mensagem.");
       const number = recipient(chat.remote_jid);
       if (!number) throw new HttpError(400, "Número inválido.");
-      const res = await evo<any>("POST", `/message/sendText/${enc(requireConfig().instance)}`, { number, text, delay: 600 });
-      await recordOutgoing(sb, number, res, { type: "text", body: text });
+      const res = await evo<any>("POST", `/message/sendText/${enc(chat.instance)}`, { number, text, delay: 600 });
+      await recordOutgoing(sb, number, res, { type: "text", body: text }, chat.instance);
       return { ok: true };
     }
     case "send_media": {
@@ -723,14 +803,17 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       const caption = str(body.caption, 1000);
       const number = recipient(chat.remote_jid);
       if (!number) throw new HttpError(400, "Número inválido.");
-      const res = await evo<any>("POST", `/message/sendMedia/${enc(requireConfig().instance)}`, { number, mediatype, mimetype, fileName, caption, media: base64, delay: 800 });
-      await recordOutgoing(sb, number, res, { type: mediatype, body: caption || null, mime: mimetype, name: fileName });
+      const res = await evo<any>("POST", `/message/sendMedia/${enc(chat.instance)}`, { number, mediatype, mimetype, fileName, caption, media: base64, delay: 800 });
+      await recordOutgoing(sb, number, res, { type: mediatype, body: caption || null, mime: mimetype, name: fileName }, chat.instance);
       return { ok: true };
     }
     case "media": {
       const messageId = str(body.message_id, 200);
       if (messageId.length < 4) throw new HttpError(400, "Mensagem inválida.");
-      const res = await evo<any>("POST", `/chat/getBase64FromMediaMessage/${enc(requireConfig().instance)}`, { message: { key: { id: messageId } }, convertToMp4: false });
+      // A mídia fica no número da conversa.
+      const { data: owner } = await sb.from("support_wa_messages").select("chat:support_wa_chats(instance)").eq("message_id", messageId).maybeSingle();
+      const mediaInstance = String((owner as any)?.chat?.instance ?? requireConfig().instance);
+      const res = await evo<any>("POST", `/chat/getBase64FromMediaMessage/${enc(mediaInstance)}`, { message: { key: { id: messageId } }, convertToMp4: false });
       if (!res?.base64) throw new HttpError(404, "Mídia indisponível no WhatsApp.");
       return { dataUrl: `data:${res.mimetype ?? "application/octet-stream"};base64,${res.base64}`, fileName: res.fileName ?? null };
     }
@@ -842,7 +925,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
     case "onboarding_run":
       return await runOnboarding(sb, followupDeps(sb));
     case "leads_overview":
-      return await leadsOverview(sb, followupDeps(sb), cheapestDojoPlan, config()?.ownPhone ?? null);
+      return await leadsOverview(sb, followupDeps(sb), cheapestDojoPlan, config()?.ownPhone ?? null, config()?.instance ?? null);
     case "leads_settings_save":
       return await saveLeadSettings(sb, typeof body.enabled === "boolean" ? { enabled: body.enabled } : {});
     case "leads_stop":
@@ -855,7 +938,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
     }
     case "leads_run":
       // "Verificar agora": cruza com o cadastro e envia o que estiver na vez (das 8h às 21h).
-      return await runLeads(sb, followupDeps(sb), cheapestDojoPlan, { ownPhone: config()?.ownPhone ?? null });
+      return await runLeads(sb, followupDeps(sb), cheapestDojoPlan, { ownPhone: config()?.ownPhone ?? null, instance: config()?.instance ?? null });
     case "counters": {
       // Contadores do menu do /admin: conversas com mensagem não lida e chamados com mensagem nova.
       const [chats, tickets] = await Promise.all([
@@ -1033,9 +1116,9 @@ async function site(req: Request, sb: SupabaseClient, body: Record<string, unkno
     const sent = await evo<any>("POST", `/message/sendText/${enc(cfg.instance)}`, { number: phone, text: greeting, delay: 0 });
     const jid: string = sent?.key?.remoteJid || found.jid || `${phone}@s.whatsapp.net`;
     // A conversa que já existe com esse telefone (pode estar guardada por @lid) ou uma nova.
-    const { data: byPhone } = await sb.from("support_wa_chats").select("id").eq("phone_normalized", phone)
+    const { data: byPhone } = await sb.from("support_wa_chats").select("id").eq("instance", cfg.instance).eq("phone_normalized", phone)
       .order("last_message_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
-    const chatId = byPhone?.id ?? await upsertChat(sb, jid, { phone, name });
+    const chatId = byPhone?.id ?? await upsertChat(sb, cfg.instance, jid, { phone, name });
     const { data: chat } = await sb.from("support_wa_chats").select("tags, name, lead_origin").eq("id", chatId).maybeSingle();
     const page = str(body.page, 200) || null;
     await sb.from("support_wa_chats").update({
@@ -1104,9 +1187,9 @@ async function webhook(req: Request): Promise<Response> {
     return json({ ok: false }, 400);
   }
   const instance = String(payload?.instance?.instanceName ?? payload?.instance ?? "").trim();
-  if (instance && instance !== cfg.instance) return json({ ignored: true });
+  if (instance && instance !== cfg.instance && instance !== cfg.prospectInstance) return json({ ignored: true });
   try {
-    await handleEvent(adminClient(), payload);
+    await handleEvent(adminClient(), payload, instance || cfg.instance);
     return json({ ok: true });
   } catch (err) {
     console.error("support-inbox: webhook", err instanceof Error ? err.message : err);
@@ -1124,7 +1207,7 @@ async function cron(req: Request, kind: "followup" | "leads"): Promise<Response>
   if (error || ok !== true) return json({ ok: false }, 401);
   if (kind === "leads") {
     try {
-      return json({ ok: true, ...(await runLeads(sb, followupDeps(sb), cheapestDojoPlan, { ownPhone: config()?.ownPhone ?? null })) });
+      return json({ ok: true, ...(await runLeads(sb, followupDeps(sb), cheapestDojoPlan, { ownPhone: config()?.ownPhone ?? null, instance: config()?.instance ?? null })) });
     } catch (err) {
       console.error("support-inbox: cron dos leads", err instanceof Error ? err.message : err);
       return json({ ok: false }, 500);
