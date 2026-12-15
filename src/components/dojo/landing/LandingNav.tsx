@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Menu, X } from "lucide-react";
+import { Eye, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DojoLogo } from "@/components/dojo/DojoLogo";
@@ -24,7 +24,11 @@ export function LandingNav() {
         </a>
         <nav className="hidden items-center gap-8 md:flex">
           {links.map((l) => (
-            <a key={l.href} href={l.href} className="text-sm font-medium text-[#111111]/70 transition-colors hover:text-[#C1121F]">
+            <a
+              key={l.href}
+              href={l.href}
+              className="text-sm font-medium text-[#111111]/70 transition-colors hover:text-[#C1121F]"
+            >
               {l.label}
             </a>
           ))}
@@ -33,32 +37,77 @@ export function LandingNav() {
           <Button asChild variant="ghost" size="sm" className="text-[#111111] hover:bg-black/5">
             <Link to="/dojo/auth">Entrar</Link>
           </Button>
-          <Button asChild size="sm" className="rounded-full bg-[#C1121F] px-5 text-white shadow-sm hover:bg-[#a30f1a]">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-full border-[#111111]/25 px-4 font-semibold text-[#111111] hover:bg-[#111111] hover:text-white"
+          >
+            <a href="/dojo/demonstracao">
+              <Eye className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Ver demonstração
+            </a>
+          </Button>
+          <Button
+            asChild
+            size="sm"
+            className="rounded-full bg-[#C1121F] px-5 text-white shadow-sm hover:bg-[#a30f1a]"
+          >
             <Link to="/dojo/planos">Teste Grátis</Link>
           </Button>
         </div>
         <div className="flex items-center gap-1 md:hidden">
-          <Button asChild size="sm" className="h-10 rounded-full bg-[#C1121F] px-4 text-sm font-bold text-white hover:bg-[#a30f1a]">
+          <Button
+            asChild
+            size="sm"
+            className="h-10 rounded-full bg-[#C1121F] px-4 text-sm font-bold text-white hover:bg-[#a30f1a]"
+          >
             <Link to="/dojo/planos">Teste grátis</Link>
           </Button>
-        <button aria-label="Abrir menu" aria-expanded={open} className="-mr-2 grid h-11 w-11 place-items-center rounded-lg text-[#111111]" onClick={() => setOpen((v) => !v)}>
-          {open ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
-        </button>
+          <button
+            aria-label="Abrir menu"
+            aria-expanded={open}
+            className="-mr-2 grid h-11 w-11 place-items-center rounded-lg text-[#111111]"
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? (
+              <X className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <Menu className="h-6 w-6" aria-hidden="true" />
+            )}
+          </button>
         </div>
       </div>
       {open && (
         <div className="border-t border-black/5 bg-white md:hidden">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3">
             {links.map((l) => (
-              <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-[#111111]/80 hover:bg-black/5">
+              <a
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-[#111111]/80 hover:bg-black/5"
+              >
                 {l.label}
               </a>
             ))}
+            <a
+              href="/dojo/demonstracao"
+              onClick={() => setOpen(false)}
+              className="mt-2 flex items-center justify-center gap-2 rounded-full border-2 border-[#111111] px-3 py-2.5 text-sm font-bold text-[#111111]"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              Ver o sistema por dentro (sem cadastro)
+            </a>
             <div className="mt-2 flex gap-2">
               <Button asChild variant="outline" size="sm" className="flex-1">
                 <Link to="/dojo/auth">Entrar</Link>
               </Button>
-              <Button asChild size="sm" className="flex-1 rounded-full bg-[#C1121F] text-white hover:bg-[#a30f1a]">
+              <Button
+                asChild
+                size="sm"
+                className="flex-1 rounded-full bg-[#C1121F] text-white hover:bg-[#a30f1a]"
+              >
                 <Link to="/dojo/planos">Teste Grátis</Link>
               </Button>
             </div>

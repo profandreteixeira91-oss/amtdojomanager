@@ -1,23 +1,36 @@
+import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function FinalCTA() {
   return (
     <section id="cta" className="px-4 py-14 md:px-6 md:py-24">
       <div className="mx-auto max-w-5xl rounded-3xl bg-[#111111] px-6 py-14 text-center text-white md:px-16 md:py-20">
-        <h2 className="text-3xl font-bold tracking-tight md:text-5xl">Leve a gestão do seu dojo para outro nível.</h2>
+        <h2 className="text-3xl font-bold tracking-tight md:text-5xl">
+          Leve a gestão do seu dojo para outro nível.
+        </h2>
         <p className="mx-auto mt-5 max-w-2xl text-base text-white/65 md:text-lg">
-          Escolha seu plano, teste 14 dias grátis e veja a academia organizada em um só lugar.
+          Veja o painel por dentro agora, com uma academia de exemplo e sem cadastro. Gostou?
+          Escolha seu plano e teste 14 dias grátis.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button asChild size="lg" className="min-h-14 w-full rounded-full bg-[#C1121F] px-7 text-base font-extrabold uppercase text-white hover:bg-[#a30f1a] sm:w-auto">
+          <Button
+            asChild
+            size="lg"
+            className="min-h-14 w-full rounded-full bg-[#C1121F] px-7 text-base font-extrabold uppercase text-white hover:bg-[#a30f1a] sm:w-auto"
+          >
             <a href="/dojo/planos">Começar teste grátis de 14 dias</a>
           </Button>
-          <a
-            href="/dojo/demonstracao"
-            className="inline-flex min-h-12 items-center px-4 text-base font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline"
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="min-h-14 w-full rounded-full border-2 border-white/70 bg-transparent px-7 text-base font-extrabold uppercase text-white hover:bg-white hover:text-[#111111] sm:w-auto"
           >
-            Ver a demonstração sem cadastro
-          </a>
+            <a href="/dojo/demonstracao">
+              <Eye className="mr-1 h-5 w-5" aria-hidden="true" />
+              Ver o sistema por dentro
+            </a>
+          </Button>
         </div>
       </div>
     </section>
