@@ -33,7 +33,7 @@ function DojoCheckout() {
             </p>
             <div className="pt-2 flex flex-col gap-2">
               <Button asChild>
-                <a href="https://wa.me/5582920016732?text=Quero%20testar%20o%20AMT%20Dojo%20Manager" target="_blank" rel="noreferrer">
+                <a href="https://wa.me/551151040791?text=Ol%C3%A1!%20Vim%20pelo%20site%20e%20quero%20testar%20o%20AMT%20Dojo%20Manager." target="_blank" rel="noreferrer">
                   Falar no WhatsApp
                 </a>
               </Button>
