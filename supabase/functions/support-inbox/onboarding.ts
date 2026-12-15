@@ -59,7 +59,7 @@ const BOT_PAUSE_DAYS = 10;
 const MAX_SENDS_PER_RUN = 15;
 
 export const ONBOARDING_STEPS = [
-  { step: 1, label: "Boas-vindas e implantação", when: "No dia do cadastro" },
+  { step: 1, label: "Boas-vindas e implantação", when: "No dia do cadastro (ou no seguinte, se já conversamos no dia)" },
   { step: 2, label: "O que separar para a implantação", when: "2 dias depois" },
   { step: 3, label: "Primeiros passos no painel", when: "4 dias depois" },
   { step: 4, label: "App do Aluno", when: "7 dias antes do fim do teste" },
@@ -413,6 +413,7 @@ const REASON_LABEL: Record<string, string> = {
   manual: "Parado no /admin",
   no_phone: "Sem WhatsApp",
   too_old: "Cadastro antigo (fora do prazo)",
+  team: "Equipe assumiu a conversa",
 };
 
 export const SKIP_LABEL: Record<string, string> = {

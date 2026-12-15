@@ -1,7 +1,8 @@
 // deno test supabase/functions/support-inbox/pacing.test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1";
 
-import { AUTO_GAP_MS, autoBlocked, autoReadyAt, markAutoSend, phoneKey } from "./pacing.ts";
+import { AUTO_GAP_MS, autoBlocked, autoReadyAt, brDayStart, emptyAutoSends, markAutoSend, markContact, markTakenOver, phoneKey } from "./pacing.ts";
+import { isTakenOver, isTeamMessage, TAKEOVER_UNTIL } from "./takeover.ts";
 import { LEAD_STEPS, planLead } from "./leads.ts";
 import { ONBOARDING_STEPS, planOnboarding } from "./onboarding.ts";
 
@@ -13,7 +14,7 @@ Deno.test("celular com e sem o 9 é o mesmo", () => {
 });
 
 Deno.test("uma mensagem automática a cada 2 dias por celular, somando as sequências", () => {
-  const sends = new Map<string, number>();
+  const sends = emptyAutoSends();
   const t0 = Date.UTC(2026, 11, 15, 15);
   assertEquals(autoBlocked(sends, "5582988887777", t0), false);
   markAutoSend(sends, "5582988887777", t0);
@@ -26,26 +27,49 @@ Deno.test("uma mensagem automática a cada 2 dias por celular, somando as sequê
   assertEquals(autoReadyAt(sends, "5582988887777"), t0 + AUTO_GAP_MS, "guarda a mais recente");
 });
 
-Deno.test("leads: só a 1ª sai 30 min depois do link; as outras, 2 dias depois da última mensagem", () => {
-  assertEquals(LEAD_STEPS[0].gapMin, 30);
+Deno.test("leads: 4 mensagens; a 1ª no dia seguinte ao link, das 9h; as outras, 2 dias depois", () => {
+  assertEquals(LEAD_STEPS.length, 4);
   for (const s of LEAD_STEPS.slice(1)) assertEquals(s.gapMin, 48 * 60, s.label);
-  const anchor = "2026-12-15T12:00:00Z";
-  const first = planLead({
-    now: new Date("2026-12-15T12:31:00Z"), anchorAt: anchor, records: [], stopReason: null, converted: null,
-    waitingTeam: false, lastActivityAt: anchor,
-  });
-  assertEquals(first, { kind: "send", step: 1 });
-  const records = [{ step: 1, status: "sent", sent_at: "2026-12-15T12:31:00Z" }];
-  const sameDay = planLead({
-    now: new Date("2026-12-15T20:00:00Z"), anchorAt: anchor, records, stopReason: null, converted: null,
-    waitingTeam: false, lastActivityAt: anchor,
-  });
-  assertEquals(sameDay.kind, "wait");
-  const later = planLead({
-    now: new Date("2026-12-17T12:32:00Z"), anchorAt: anchor, records, stopReason: null, converted: null,
-    waitingTeam: false, lastActivityAt: anchor,
-  });
-  assertEquals(later, { kind: "send", step: 2 });
+  const anchor = "2026-12-15T12:00:00Z"; // 9h em Brasília
+  const base = { anchorAt: anchor, stopReason: null, converted: null, waitingTeam: false, lastActivityAt: anchor };
+  assertEquals(planLead({ ...base, now: new Date("2026-12-15T23:59:00Z"), records: [] }), {
+    kind: "wait", step: 1, at: "2026-12-16T12:00:00.000Z", reason: null,
+  }, "nunca no mesmo dia do link");
+  assertEquals(planLead({ ...base, now: new Date("2026-12-16T12:00:00Z"), records: [] }), { kind: "send", step: 1 });
+  // Link às 23h30 de Brasília: o dia seguinte começa em 30 min, mas a mensagem espera as 9h.
+  const late = "2026-12-16T02:30:00Z";
+  assertEquals(planLead({ ...base, anchorAt: late, lastActivityAt: late, now: new Date("2026-12-16T11:59:00Z"), records: [] }).kind, "wait");
+  const records = [{ step: 1, status: "sent", sent_at: "2026-12-16T12:00:00Z" }];
+  assertEquals(planLead({ ...base, now: new Date("2026-12-17T20:00:00Z"), records }).kind, "wait");
+  assertEquals(planLead({ ...base, now: new Date("2026-12-18T12:00:00Z"), records }), { kind: "send", step: 2 });
+  const all = [1, 2, 3, 4].map((step) => ({ step, status: "sent", sent_at: "2026-12-16T12:00:00Z" }));
+  assertEquals(planLead({ ...base, now: new Date("2026-12-30T12:00:00Z"), records: all }), { kind: "done" });
+});
+
+Deno.test("nunca mais de uma mensagem no mesmo dia: quem já falou com a gente hoje espera o dia seguinte", () => {
+  const sends = emptyAutoSends();
+  const noon = Date.UTC(2026, 11, 15, 15); // 12h em Brasília
+  markContact(sends, "5582988887777", noon - 2 * H); // o assistente respondeu hoje às 10h
+  assert(autoBlocked(sends, "5582988887777", noon));
+  assertEquals(autoReadyAt(sends, "5582988887777"), brDayStart(noon) + 24 * H);
+  assertEquals(autoBlocked(sends, "5582988887777", brDayStart(noon) + 24 * H), false, "no dia seguinte já pode");
+  assertEquals(brDayStart(noon), Date.UTC(2026, 11, 15, 3), "meia-noite de Brasília");
+  assertEquals(autoBlocked(sends, "5582911112222", noon), false);
+});
+
+Deno.test("equipe assumiu: nada automático para o celular, e só mensagem de pessoa conta", () => {
+  const sends = emptyAutoSends();
+  markTakenOver(sends, "5582988887777");
+  assert(autoBlocked(sends, "558288887777", Date.UTC(2027, 5, 1)));
+  assert(isTakenOver(TAKEOVER_UNTIL));
+  assertEquals(isTakenOver("2026-12-20T00:00:00Z"), false, "pausa curta das sequências não é a equipe");
+  assertEquals(isTakenOver(null), false);
+  assert(isTeamMessage({ from_me: true, source: "whatsapp", body: "Oi, aqui é o André" }));
+  assert(isTeamMessage({ from_me: true, source: null, body: null }), "foto mandada do celular");
+  for (const source of ["bot", "followup", "auto", "relay"]) assertEquals(isTeamMessage({ from_me: true, source, body: "x" }), false, source);
+  assertEquals(isTeamMessage({ from_me: false, source: "whatsapp", body: "oi" }), false);
+  assertEquals(isTeamMessage({ from_me: true, source: "whatsapp", body: "*AMT Dojo Manager*\n\nSeu código de confirmação é *123456*." }), false);
+  assertEquals(isTeamMessage({ from_me: true, source: "whatsapp", body: "A implantação da Academia X foi concluída: planos..." }), false);
 });
 
 Deno.test("boas-vindas: o passo 2 espera 2 dias depois da 1ª mensagem", () => {

@@ -8,6 +8,7 @@ import {
 } from "./followup.ts";
 import { LEAD_ORIGINS, detectOrigin } from "./origin.ts";
 import { leadOnInbound, leadResume, leadsOverview, leadStop, runLeads, saveLeadSettings } from "./leads.ts";
+import { scheduleTakeoverCheck, takeOver } from "./takeover.ts";
 import {
   onboardingOnInbound, onboardingOverview, onboardingResume, onboardingStop, runOnboarding, saveOnboardingSettings,
 } from "./onboarding.ts";
@@ -475,6 +476,8 @@ async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
         }
         if (!handled) scheduleBot(sb, chatId, p.message_id, botDeps());
       }
+      // Saiu do número do suporte e não foi pelo painel (pode ser a equipe no celular): se foi uma pessoa, assume.
+      if (inserted && p.from_me && support) scheduleTakeoverCheck(sb, chatId, p.message_id);
     }
   } else if (event === "messages.update") {
     for (const u of items) {
@@ -790,6 +793,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       if (!number) throw new HttpError(400, "Número inválido.");
       const res = await evo<any>("POST", `/message/sendText/${enc(chat.instance)}`, { number, text, delay: 600 });
       await recordOutgoing(sb, number, res, { type: "text", body: text }, chat.instance);
+      await takeOver(sb, chat.id); // a equipe escreveu: assistente e sequências param na hora
       return { ok: true };
     }
     case "send_media": {
@@ -805,6 +809,7 @@ async function panel(sb: SupabaseClient, body: Record<string, unknown>): Promise
       if (!number) throw new HttpError(400, "Número inválido.");
       const res = await evo<any>("POST", `/message/sendMedia/${enc(chat.instance)}`, { number, mediatype, mimetype, fileName, caption, media: base64, delay: 800 });
       await recordOutgoing(sb, number, res, { type: mediatype, body: caption || null, mime: mimetype, name: fileName }, chat.instance);
+      await takeOver(sb, chat.id); // a equipe escreveu: assistente e sequências param na hora
       return { ok: true };
     }
     case "media": {

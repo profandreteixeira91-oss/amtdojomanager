@@ -328,6 +328,7 @@ const REASON_LABEL: Record<string, string> = {
   manual: "Parado no /admin",
   no_phone: "Sem WhatsApp",
   too_old: "Teste antigo (fora do prazo)",
+  team: "Equipe assumiu a conversa",
 };
 
 export async function followupOverview(sb: SupabaseClient, deps: FollowupDeps) {

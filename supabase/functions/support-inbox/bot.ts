@@ -292,6 +292,13 @@ function menuByKeyword(text: string): number | null {
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
+/** A conversa foi pausada ou assumida pela equipe depois que o assistente começou? */
+async function pausedNow(sb: SupabaseClient, chatId: string): Promise<boolean> {
+  const { data } = await sb.from("support_wa_chats").select("bot_paused_until").eq("id", chatId).maybeSingle();
+  const until = (data?.bot_paused_until as string | null | undefined) ?? null;
+  return !!until && new Date(until).getTime() > Date.now();
+}
+
 /** Agenda o bot para uma mensagem recebida sem segurar a resposta do webhook. */
 export function scheduleBot(sb: SupabaseClient, chatId: string, messageId: string, deps: BotDeps) {
   const task = runBot(sb, chatId, messageId, deps).catch((err) => console.error("support-inbox: assistente", err instanceof Error ? err.message : err));
@@ -365,6 +372,7 @@ async function runBot(sb: SupabaseClient, chatId: string, messageId: string, dep
 
   const out = await decide(sb, chat, state, text, incoming, fresh);
   if (!out.messages.length) return;
+  if (await pausedNow(sb, chatId)) return;
 
   const to = chat.phone_normalized ?? deps.recipient(chat.remote_jid);
   if (!to) return;
@@ -380,6 +388,8 @@ async function runBot(sb: SupabaseClient, chatId: string, messageId: string, dep
   };
   const withButtons: Array<{ id: string; text: string }> = [];
   for (const message of out.messages) {
+    // A equipe pode ter assumido no meio da resposta: para na hora (takeover.ts).
+    if (await pausedNow(sb, chatId)) return;
     if (typeof message !== "string" && "image" in message) {
       try {
         await record(await deps.sendImage(to, message.image, message.caption), message.caption, "image");

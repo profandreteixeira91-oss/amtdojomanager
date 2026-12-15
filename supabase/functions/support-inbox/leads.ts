@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { type FollowupDeps, OPT_OUT } from "./followup.ts";
 import { ORIGIN_LABEL, type OriginDetail, originText, trialLink } from "./origin.ts";
-import { autoBlocked, loadAutoSends, markAutoSend, phoneKey } from "./pacing.ts";
+import { autoBlocked, brDayStart, emptyAutoSends, loadAutoSends, markAutoSend, phoneKey } from "./pacing.ts";
+import { isTeamMessage } from "./takeover.ts";
 
 export { phoneKey };
 
@@ -9,15 +10,14 @@ export { phoneKey };
 // grátis e ainda não criou a conta. Assinado pelo Sensei André, equipe AMT; a oferta é o teste grátis de 14 dias e a
 // implantação gratuita (sem desconto).
 //
-//   1. Conseguiu criar a conta? (ou: começou o cadastro e não confirmou o código) — 30 min depois do link
-//   2. Implantação gratuita (objeção: "não tenho tempo de cadastrar") — 2 dias depois
-//   3. Valor, sem fidelidade e sem multa (objeção: preço) — 2 dias depois
-//   4. Cobrança no automático (objeção: "já me viro com planilha") — 2 dias depois
-//   5. Oferta de ajuda passo a passo — 2 dias depois
-//   6. Último contato — 2 dias depois
+//   1. Conseguiu criar a conta? (ou: começou o cadastro e não confirmou o código) — no dia seguinte ao link, das 9h
+//   2. Implantação gratuita + ajuda passo a passo (objeção: "não tenho tempo de cadastrar") — 2 dias depois
+//   3. Valor sem fidelidade + cobrança no automático (objeções: preço e "já me viro com planilha") — 2 dias depois
+//   4. Último contato — 2 dias depois
 //
-// No máximo uma mensagem automática a cada 2 dias para o mesmo celular, somando as outras sequências (pacing.ts,
-// decidido pelo dono em 15/12/2026).
+// Decidido pelo dono em 15/12/2026: 4 mensagens (eram 6), nunca mais de uma mensagem no mesmo dia (nem no dia em que
+// o assistente ou a equipe já falou com a pessoa) e no máximo uma automática a cada 2 dias por celular, somando as
+// outras sequências (pacing.ts). Se a equipe assume a conversa, tudo para (takeover.ts).
 //
 // Quem entra: conversa em que a equipe ou o Assistente Virtual mandou o link do teste (amtdojomanager.com.br/dojo/planos
 // ou /dojo/auth) nos últimos 2 dias. O intervalo conta da última mensagem da conversa (do cliente, da equipe ou do
@@ -31,7 +31,7 @@ export { phoneKey };
 // mensagem 1 fala disso. A origem do contato (origin.ts: anúncio, Instagram, site, Google, indicação) muda a abertura da
 // mensagem 1, vai no link do teste (UTM, para o funil do Dojo) e separa o relatório do /admin por origem.
 //
-// Para quando o cliente cria a conta, responde SAIR ou é parado no /admin. Mesmas tabelas das outras sequências, com
+// Para quando o cliente cria a conta, responde SAIR, a equipe assume a conversa ou é parado no /admin. Mesmas tabelas das outras sequências, com
 // system = 'dojo_lead' e owner_id = id da conversa (support_wa_chats). Liga/desliga em app_settings
 // 'dojo_lead_followup' (/admin › WhatsApp › Follow-up do teste › Leads).
 //
@@ -46,8 +46,6 @@ export const TRIAL_BASE_URL = "https://amtdojomanager.com.br/dojo/planos";
 const TRIAL_DAYS = 14;
 /** Link do teste numa mensagem da conversa: o que coloca a conversa na sequência. */
 const LINK_RE = /amtdojomanager\.com\.br\/dojo\/(planos|auth)/i;
-/** Mensagem do código do cadastro (owner-signup.functions.ts), enviada pelo mesmo número. */
-const CODE_RE = /seu c[oó]digo de confirma[cç][aã]o/i;
 
 /** Link mandado há mais tempo que isto não começa a sequência. */
 const START_WINDOW_MS = 2 * 86_400_000;
@@ -61,13 +59,14 @@ const ACK_EVERY_MS = 2 * 3600_000;
 const ACK_TEXT = "Recebi! Já te respondo por aqui.";
 
 export const LEAD_STEPS = [
-  { step: 1, label: "Conseguiu criar a conta?", gapMin: 30, when: "30 min depois do link" },
-  { step: 2, label: "Implantação gratuita", gapMin: 48 * 60, when: "2 dias depois" },
-  { step: 3, label: "Valor sem fidelidade", gapMin: 48 * 60, when: "2 dias depois" },
-  { step: 4, label: "Cobrança no automático", gapMin: 48 * 60, when: "2 dias depois" },
-  { step: 5, label: "Ajuda passo a passo", gapMin: 48 * 60, when: "2 dias depois" },
-  { step: 6, label: "Último contato", gapMin: 48 * 60, when: "2 dias depois" },
+  { step: 1, label: "Conseguiu criar a conta?", gapMin: 0, when: "No dia seguinte ao link, das 9h" },
+  { step: 2, label: "Implantação gratuita e ajuda", gapMin: 48 * 60, when: "2 dias depois" },
+  { step: 3, label: "Valor e cobrança no automático", gapMin: 48 * 60, when: "2 dias depois" },
+  { step: 4, label: "Último contato", gapMin: 48 * 60, when: "2 dias depois" },
 ] as const;
+
+/** Hora (Brasília) a partir da qual sai a mensagem do dia seguinte. */
+const NEXT_DAY_HOUR_MS = 9 * 3600_000;
 
 /** Das 8h às 21h em Brasília, todos os dias (quem chama pelo anúncio também chama no domingo). */
 export function isLeadHours(now = new Date()): boolean {
@@ -115,7 +114,8 @@ export function planLead(i: LeadInput): LeadPlan {
   if (i.waitingTeam) return { kind: "wait", step: next.step, at: null, reason: "waiting_team" };
   const lastSent = sent.reduce((max, r) => Math.max(max, ms(r.sent_at)), 0);
   const base = Math.max(lastSent, ms(i.lastActivityAt), ms(i.anchorAt));
-  const due = base + next.gapMin * 60_000;
+  // Nunca no mesmo dia (Brasília) da última mensagem da conversa: no mínimo no dia seguinte, das 9h.
+  const due = Math.max(base + next.gapMin * 60_000, brDayStart(base) + 86_400_000 + NEXT_DAY_HOUR_MS);
   return now >= due ? { kind: "send", step: next.step } : { kind: "wait", step: next.step, at: new Date(due).toISOString(), reason: null };
 }
 
@@ -164,11 +164,6 @@ const SIGNUP_STEPS =
   "3. Toque em *Receber código no WhatsApp*\n" +
   "4. Digite o código de 6 números e toque em *Confirmar e entrar*";
 
-function greeting(now: Date): string {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(now));
-  return hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-}
-
 export function leadMessage(step: number, ctx: LeadMessageCtx): string {
   const hi = ctx.firstName ? `Oi, ${ctx.firstName}!` : "Oi!";
   const me = `Aqui é o Sensei André, da equipe AMT. 🥋${originLine(ctx.origin, ctx.originDetail)}`;
@@ -180,18 +175,11 @@ export function leadMessage(step: number, ctx: LeadMessageCtx): string {
     return `${hi} ${me}\n\nConseguiu criar a sua conta no *AMT Dojo Manager*? Se travou em algum passo, me conta aqui que eu te ajudo agora.\n\nO caminho é este:\n${SIGNUP_STEPS}\n\n${TRIAL_URL}\n\nSão ${TRIAL_DAYS} dias grátis, sem cartão de crédito.${OUT}`;
   }
   if (step === 2) {
-    return `${hi} Uma coisa que muita gente não sabe: a *implantação é gratuita*. 🙌\n\nVocê cria a conta e, em *Implantação assistida*, manda a lista de alunos do jeito que estiver (planilha do Excel, do Google Planilhas ou só os nomes), os planos e as turmas. A nossa equipe cadastra tudo para você.\n\nE, se quiser, os ${TRIAL_DAYS} dias de teste só começam a contar quando a implantação terminar.\n${TRIAL_URL}\n\nQuer ajuda para começar? É só responder aqui.${SIGN}${OUT}`;
+    return `${hi} Uma coisa que muita gente não sabe: a *implantação é gratuita*. 🙌\n\nVocê cria a conta e, em *Implantação assistida*, manda a lista de alunos do jeito que estiver (planilha do Excel, do Google Planilhas ou só os nomes), os planos e as turmas. A nossa equipe cadastra tudo para você. E, se quiser, os ${TRIAL_DAYS} dias de teste só começam a contar quando a implantação terminar.\n\nPrefere fazer junto? Responda *QUERO AJUDA* que eu te acompanho por aqui, passo a passo. Ou comece sozinho:\n${TRIAL_URL}${SIGN}${OUT}`;
   }
   if (step === 3) {
     const perDay = brl(Math.ceil((ctx.cheapest.price / 30) * 100) / 100);
-    return `${hi} Sobre o investimento: o plano *${ctx.cheapest.name}* custa ${brl(ctx.cheapest.price)} por mês, cerca de ${perDay} por dia.\n\n• *Sem fidelidade e sem multa*: você cancela quando quiser, pelo próprio painel\n• *${TRIAL_DAYS} dias grátis* para testar antes, sem cartão de crédito\n• *Implantação gratuita*: a nossa equipe cadastra os seus alunos\n\n${TRIAL_URL}\n\nFicou dúvida sobre qual plano escolher? Me pergunta aqui.${SIGN}${OUT}`;
-  }
-  if (step === 4) {
-    return `${hi} O que mais toma tempo do professor costuma ser cobrar mensalidade e conferir quem pagou. No *AMT Dojo Manager*:\n\n• O aluno vê a mensalidade no app e paga com o Pix da sua academia, direto na sua conta\n• Ele manda o comprovante e o sistema confere e dá baixa sozinho\n• No plano Profissional, o lembrete do vencimento vai sozinho pelo WhatsApp da academia, já com o Pix copia e cola\n• O check-in por QR Code pode bloquear quem está em atraso\n\nQuer ver isso funcionando na sua academia? O teste é grátis:\n${TRIAL_URL}${SIGN}${OUT}`;
-  }
-  if (step === 5) {
-    const name = ctx.firstName ? `, ${ctx.firstName}` : "";
-    return `${greeting(ctx.now)}${name}! Aqui é o Sensei André de novo. 🥋\n\nSe ainda não deu tempo de criar a conta, sem problema. Se preferir, eu te acompanho por aqui, passo a passo, e em poucos minutos a sua academia já está no sistema.\n\nJá usa planilha ou outro sistema? Na implantação gratuita a gente importa os seus alunos de uma planilha (.xlsx ou .csv).\n\nÉ só responder *QUERO AJUDA*. Ou, se preferir fazer sozinho:\n${TRIAL_URL}${OUT}`;
+    return `${hi} Sobre o investimento: o plano *${ctx.cheapest.name}* custa ${brl(ctx.cheapest.price)} por mês, cerca de ${perDay} por dia. *Sem fidelidade e sem multa*: você cancela quando quiser, pelo próprio painel.\n\nE o que mais toma tempo do professor, cobrar mensalidade e conferir quem pagou, fica no automático:\n• O aluno vê a mensalidade no app e paga com o Pix da sua academia, direto na sua conta\n• Ele manda o comprovante e o sistema confere e dá baixa sozinho\n• No plano Profissional, o lembrete do vencimento vai sozinho pelo WhatsApp da academia, já com o Pix copia e cola\n\n${TRIAL_DAYS} dias grátis para testar, sem cartão de crédito:\n${TRIAL_URL}\n\nFicou dúvida sobre qual plano escolher? Me pergunta aqui.${SIGN}${OUT}`;
   }
   return `${hi} Vou parar de te mandar mensagens por aqui para não incomodar. 🙏\n\nQuando quiser organizar a academia, o teste grátis continua valendo: ${TRIAL_DAYS} dias sem cartão de crédito e implantação gratuita.\n${TRIAL_URL}\n\nQualquer dúvida, é só chamar aqui. Bons treinos! 🥋${SIGN}`;
 }
@@ -293,8 +281,7 @@ async function loadSignups(sb: SupabaseClient, deps: FollowupDeps, sinceIso: str
 
 const isSequence = (m: Msg) => m.from_me && m.source === "followup";
 const isBotLike = (m: Msg) => m.from_me && ["bot", "auto", "relay"].includes(m.source ?? "");
-const isCode = (m: Msg) => m.from_me && CODE_RE.test(m.body ?? "");
-const isTeam = (m: Msg) => m.from_me && !isSequence(m) && !isBotLike(m) && !isCode(m);
+const isTeam = (m: Msg) => isTeamMessage(m);
 
 /** Situação da conversa a partir das mensagens (mais nova primeiro). */
 export function readConversation(msgs: Msg[], handoffAt: string | null) {
@@ -492,7 +479,7 @@ export async function runLeads(
 
   const cheap = due.length ? await cheapest() : { name: "Essencial", price: 99.9 };
   // Uma mensagem automática a cada 2 dias por celular, contando as outras sequências (pacing.ts).
-  const autoSends = due.length ? await loadAutoSends(sb) : new Map<string, number>();
+  const autoSends = due.length ? await loadAutoSends(sb) : emptyAutoSends();
   for (const { lead, step } of due) {
     if (result.sent + result.failed >= MAX_SENDS_PER_RUN) break;
     const to = lead.chat.phone_normalized ?? lead.chat.remote_jid;
@@ -595,6 +582,7 @@ const REASON_LABEL: Record<string, string> = {
   manual: "Parado no /admin",
   too_old: "Link antigo (fora do prazo)",
   send_failed: "Envio falhando (número sem WhatsApp?)",
+  team: "Equipe assumiu a conversa",
 };
 
 export async function leadsOverview(sb: SupabaseClient, deps: FollowupDeps, cheapest: CheapestFn, ownPhone?: string | null, instance?: string | null) {
