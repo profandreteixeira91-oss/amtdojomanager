@@ -110,7 +110,7 @@ function AlertAction({ id }: { id: RadarAlertId }) {
       );
     case "absent_students":
       return (
-        <Link to="/dojo/app/checkin" className={cls}>
+        <Link to="/dojo/app/checkin" search={{ aba: "ausencias" }} className={cls}>
           {label}
         </Link>
       );

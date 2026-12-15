@@ -172,27 +172,8 @@ export function buildRadar(input: RadarInput): RadarAlert[] {
 
   // Alunos sumidos (só para quem usa o check-in).
   if (input.checkinsInWindow >= MIN_CHECKINS) {
-    const absent: { s: RadarStudent; days: number; detail: string }[] = [];
-    for (const s of input.students) {
-      if (s.status !== "active") continue;
-      const enrolledDays = daysBetween(day(s.created_at), today);
-      if (enrolledDays < ABSENT_DAYS) continue;
-      const last = input.lastCheckin[s.id];
-      if (last) {
-        const d = daysBetween(last, today);
-        if (d >= ABSENT_DAYS) absent.push({ s, days: d, detail: `última aula há ${d} dias` });
-      } else if (enrolledDays > ATTENDANCE_WINDOW_DAYS) {
-        absent.push({
-          s,
-          days: ATTENDANCE_WINDOW_DAYS + 1,
-          detail: `mais de ${ATTENDANCE_WINDOW_DAYS} dias sem treinar`,
-        });
-      } else {
-        absent.push({ s, days: enrolledDays, detail: "não treinou desde a matrícula" });
-      }
-    }
+    const absent = findAbsentStudents(input.students, input.lastCheckin, today);
     if (absent.length) {
-      absent.sort((a, b) => b.days - a.days);
       alerts.push({
         id: "absent_students",
         tone: "warning",
@@ -354,4 +335,47 @@ function addDays(iso: string, days: number): string {
     Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + days),
   );
   return d.toISOString().slice(0, 10);
+}
+
+export type AbsentStudent<S extends RadarStudent = RadarStudent> = {
+  s: S;
+  /** Dias sem treinar (para quem nunca treinou na janela: dias desde a matrícula, ou janela + 1). */
+  days: number;
+  /** Última presença (`YYYY-MM-DD`), ou null se não treinou na janela. */
+  last: string | null;
+  detail: string;
+};
+
+/**
+ * Alunos sumidos: ativos, matriculados há ABSENT_DAYS dias ou mais e sem check-in há ABSENT_DAYS dias ou mais
+ * (`lastCheckin` = última presença de cada aluno nos últimos ATTENDANCE_WINDOW_DAYS dias). Do mais sumido para o
+ * menos. Usada pelo Radar e pela aba Ausências do Check-in, para as duas mostrarem a mesma lista.
+ */
+export function findAbsentStudents<S extends RadarStudent>(
+  students: S[],
+  lastCheckin: Record<string, string>,
+  today: string,
+  minDays: number = ABSENT_DAYS,
+): AbsentStudent<S>[] {
+  const absent: AbsentStudent<S>[] = [];
+  for (const s of students) {
+    if (s.status !== "active") continue;
+    const enrolledDays = daysBetween(day(s.created_at), today);
+    if (enrolledDays < minDays) continue;
+    const last = lastCheckin[s.id] ?? null;
+    if (last) {
+      const d = daysBetween(last, today);
+      if (d >= minDays) absent.push({ s, days: d, last, detail: `última aula há ${d} dias` });
+    } else if (enrolledDays > ATTENDANCE_WINDOW_DAYS) {
+      absent.push({
+        s,
+        days: ATTENDANCE_WINDOW_DAYS + 1,
+        last: null,
+        detail: `mais de ${ATTENDANCE_WINDOW_DAYS} dias sem treinar`,
+      });
+    } else {
+      absent.push({ s, days: enrolledDays, last: null, detail: "não treinou desde a matrícula" });
+    }
+  }
+  return absent.sort((a, b) => b.days - a.days);
 }

@@ -452,17 +452,24 @@ export const attendanceReport = createServerFn({ method: "GET" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
-      .from("dojo_attendance")
-      .select("id, checked_in_at, method, student_id, dojo_students(full_name)")
-      .gte("checked_in_at", data.from)
-      .lte("checked_in_at", data.to)
-      .limit(5000);
-    if (error) throw new Error(error.message);
+    // Em páginas de 1000 (limite do PostgREST); antes um período cheio era cortado sem aviso.
+    const rows: any[] = [];
+    for (let page = 0; page < 30; page++) {
+      const { data: chunk, error } = await context.supabase
+        .from("dojo_attendance")
+        .select("id, checked_in_at, method, student_id, dojo_students(full_name)")
+        .gte("checked_in_at", data.from)
+        .lte("checked_in_at", data.to)
+        .order("checked_in_at", { ascending: true })
+        .range(page * 1000, page * 1000 + 999);
+      if (error) throw new Error(error.message);
+      rows.push(...(chunk ?? []));
+      if ((chunk?.length ?? 0) < 1000) break;
+    }
 
     const groupBy = data.groupBy ?? "day";
     const buckets = new Map<string, number>();
-    (rows ?? []).forEach((r: any) => {
+    rows.forEach((r: any) => {
       let key: string;
       if (groupBy === "day") key = dayISO(r.checked_in_at);
       else if (groupBy === "method") key = r.method || "manual";
@@ -472,5 +479,5 @@ export const attendanceReport = createServerFn({ method: "GET" })
     const items = Array.from(buckets.entries())
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => (groupBy === "day" ? a.label.localeCompare(b.label) : b.count - a.count));
-    return { total: rows?.length ?? 0, items };
+    return { total: rows.length, items };
   });

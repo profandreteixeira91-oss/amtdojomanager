@@ -7,8 +7,15 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   Activity, CheckCircle2, Clock, Fingerprint, LogOut, QrCode, Search,
   UserPlus, Users, Zap, Shield, ScanLine, History, Settings2,
-  FileBarChart2, Trash2, Maximize2, Minimize2, X, Loader2,
+  FileBarChart2, Trash2, Maximize2, Minimize2, X, Loader2, UserX, CalendarRange,
 } from "lucide-react";
+
+/** Data e hora no fuso do Brasil: "15/12/2026 às 19:03". */
+const dateTimeBR = (v: string) => formatBRDateTime(v).replace(", ", " às ");
+/** Só a hora (HH:MM) no fuso do Brasil. */
+const timeBR = (v: string) =>
+  new Date(v).toLocaleTimeString("pt-BR", { timeZone: BR_TZ, hour: "2-digit", minute: "2-digit" });
+const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -38,20 +45,28 @@ import { listDojoUnits } from "@/lib/dojo/dojo.functions";
 import { listUnitQrTokens, regenerateUnitQrToken } from "@/lib/dojo/unit-qr.functions";
 import { Camera } from "lucide-react";
 import { PhotoCheckinFlow } from "@/components/dojo/checkin/PhotoCheckinFlow";
-import { addDaysISO, dayISO, todayISO } from "@/lib/dates";
+import { addDaysISO, BR_TZ, brDateTime, brDayStart, formatBR, formatBRDateTime, todayISO } from "@/lib/dates";
+import { AttendanceSheetPanel } from "@/components/dojo/checkin/AttendanceSheetPanel";
+import { AbsencePanel } from "@/components/dojo/checkin/AbsencePanel";
 import { dailyCheckinLimitOf } from "@/lib/dojo/checkin-rules";
 import { DojoPageHero, SUBNAV_CLS, SUBNAV_TABSLIST_CLS, SUBNAV_TRIGGER_CLS } from "@/components/dojo/DojoPageHero";
 import { enumLabel, CHECKIN_METHOD_LABEL, PARTNER_CHECKIN_STATUS_LABEL } from "@/lib/dojo/enum-labels";
 
 export const Route = createFileRoute("/dojo/app/checkin")({
   head: () => ({ meta: [{ title: "Check-in — AMT Dojo Manager" }] }),
+  // ?aba=lista ou ?aba=ausencias abre direto nessas abas (links do Radar, das Novidades e do Assistente).
+  validateSearch: (search: Record<string, unknown>): { aba?: string } =>
+    typeof search.aba === "string" ? { aba: search.aba } : {},
   component: DojoCheckinModule,
   errorComponent: ({ error }) => <div className="p-6 text-red-500">{error instanceof Error ? error.message : String(error)}</div>,
   notFoundComponent: () => <div className="p-6">Não encontrado</div>,
 });
 
+const TAB_BY_ABA: Record<string, string> = { lista: "sheet", ausencias: "absences" };
+
 function DojoCheckinModule() {
-  const [tab, setTab] = useState("dashboard");
+  const { aba } = Route.useSearch();
+  const [tab, setTab] = useState(() => (aba && TAB_BY_ABA[aba]) || "dashboard");
   const qc = useQueryClient();
 
   useEffect(() => {
@@ -104,6 +119,8 @@ function DojoCheckinModule() {
                 <TabsTrigger value="kiosk" className={SUBNAV_TRIGGER_CLS}><ScanLine />Check-in</TabsTrigger>
                 <TabsTrigger value="present" className={SUBNAV_TRIGGER_CLS}><Users />Presentes</TabsTrigger>
                 <TabsTrigger value="history" className={SUBNAV_TRIGGER_CLS}><History />Histórico</TabsTrigger>
+                <TabsTrigger value="sheet" className={SUBNAV_TRIGGER_CLS}><CalendarRange />Lista de presença</TabsTrigger>
+                <TabsTrigger value="absences" className={SUBNAV_TRIGGER_CLS}><UserX />Ausências</TabsTrigger>
                 <TabsTrigger value="gympass" className={SUBNAV_TRIGGER_CLS}><Shield />Gympass</TabsTrigger>
                 <TabsTrigger value="totalpass" className={SUBNAV_TRIGGER_CLS}><Shield />TotalPass</TabsTrigger>
                 <TabsTrigger value="reports" className={SUBNAV_TRIGGER_CLS}><FileBarChart2 />Relatórios</TabsTrigger>
@@ -117,6 +134,8 @@ function DojoCheckinModule() {
       <TabsContent value="kiosk" className="mt-0"><KioskPanel /></TabsContent>
       <TabsContent value="present" className="mt-0"><PresentPanel /></TabsContent>
       <TabsContent value="history" className="mt-0"><HistoryPanel /></TabsContent>
+      <TabsContent value="sheet" className="mt-0"><AttendanceSheetPanel /></TabsContent>
+      <TabsContent value="absences" className="mt-0"><AbsencePanel /></TabsContent>
       <TabsContent value="gympass" className="mt-0"><PartnerPanel provider="gympass" /></TabsContent>
       <TabsContent value="totalpass" className="mt-0"><PartnerPanel provider="totalpass" /></TabsContent>
       <TabsContent value="reports" className="mt-0"><ReportsPanel /></TabsContent>
@@ -625,7 +644,7 @@ function RetroactiveCheckinDialog({ open, onOpenChange, unitId }: any) {
   async function save() {
     if (!selected) return toast.error("Selecione um aluno");
     if (!date) return toast.error("Selecione a data");
-    const iso = new Date(`${date}T${time || "00:00"}:00`);
+    const iso = brDateTime(date, time || "00:00");
     if (Number.isNaN(iso.getTime())) return toast.error("Data/hora inválida");
     if (iso.getTime() > Date.now()) return toast.error("A data não pode ser no futuro");
 
@@ -993,7 +1012,7 @@ function PresentPanel() {
                 <div className="min-w-0">
                   <div className="font-medium truncate">{r.dojo_students?.full_name ?? "Visitante"}</div>
                   <div className="text-xs text-muted-foreground">
-                    Entrada: {new Date(r.checked_in_at).toLocaleTimeString("pt-BR")} · {r.method}
+                    Entrada às {timeBR(r.checked_in_at)} · {enumLabel(CHECKIN_METHOD_LABEL, r.method)}
                   </div>
                 </div>
               </div>
@@ -1057,8 +1076,8 @@ function HistoryPanel() {
               <div className="min-w-0">
                 <div className="font-medium truncate">{a.dojo_students?.full_name ?? a.visitor_name ?? "—"}</div>
                 <div className="text-xs text-muted-foreground">
-                  {new Date(a.checked_in_at).toLocaleString("pt-BR")}
-                  {a.checked_out_at && ` → saída ${new Date(a.checked_out_at).toLocaleTimeString("pt-BR")}`}
+                  {dateTimeBR(a.checked_in_at)}
+                  {a.checked_out_at && ` · saída às ${timeBR(a.checked_out_at)}`}
                   {" · "}{a.dojo_units?.name ?? "sem unidade"}
                 </div>
               </div>
@@ -1146,7 +1165,7 @@ function PartnerPanel({ provider }: { provider: "gympass" | "totalpass" }) {
                 <div className="min-w-0">
                   <div className="font-medium truncate">{r.external_user || "—"}</div>
                   <div className="text-xs text-muted-foreground">
-                    {new Date(r.created_at).toLocaleString("pt-BR")}
+                    {dateTimeBR(r.created_at)}
                     {r.reason && ` · ${r.reason}`}
                   </div>
                 </div>
@@ -1176,13 +1195,29 @@ function ReportsPanel() {
   const reportFn = useServerFn(attendanceReport);
   const q = useQuery({
     queryKey: ["dojo-report", from, to, groupBy],
-    queryFn: () => reportFn({ data: { from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z`, groupBy } }),
+    queryFn: () =>
+      reportFn({
+        data: {
+          from: brDayStart(from).toISOString(),
+          to: new Date(brDayStart(addDaysISO(to, 1)).getTime() - 1).toISOString(),
+          groupBy,
+        },
+      }),
   });
+
+  /** Dia como "15/12/2026 (ter)", método com o nome em português. */
+  function reportLabel(label: string): string {
+    if (groupBy === "day" && /^\d{4}-\d{2}-\d{2}$/.test(label)) {
+      return `${formatBR(label)} (${WEEKDAY_SHORT[new Date(`${label}T12:00:00Z`).getUTCDay()]})`;
+    }
+    if (groupBy === "method") return enumLabel(CHECKIN_METHOD_LABEL, label);
+    return label;
+  }
 
   function exportCsv() {
     const items = q.data?.items ?? [];
-    const csv = ["Rótulo,Quantidade", ...items.map((i) => `${i.label.replace(/,/g, " ")},${i.count}`)].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
+    const csv = ["Rótulo;Quantidade", ...items.map((i) => `${reportLabel(i.label).replace(/;/g, " ")};${i.count}`)].join("\n");
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url; a.download = `presencas-${from}-${to}.csv`; a.click();
@@ -1217,7 +1252,7 @@ function ReportsPanel() {
         <div className="divide-y">
           {(q.data?.items ?? []).map((i) => (
             <div key={i.label} className="py-2 flex items-center justify-between">
-              <div className="text-sm">{i.label}</div>
+              <div className="text-sm">{reportLabel(i.label)}</div>
               <div className="text-sm font-semibold">{i.count}</div>
             </div>
           ))}

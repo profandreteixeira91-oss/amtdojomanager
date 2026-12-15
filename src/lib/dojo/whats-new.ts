@@ -165,6 +165,32 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-15-checkin",
+    title: "Novidade: lista de presença em PDF e ausências",
+    intro: "O Check-in ganhou a lista de chamada de cada turma, pronta para imprimir, e a lista de quem está faltando muito.",
+    sections: [
+      {
+        title: "Check-in",
+        items: [
+          {
+            title: "Lista de presença",
+            text: "Presenças e faltas de cada turma por dia de aula, no dia, na semana, no mês ou no período que você escolher, com o total e a frequência de cada aluno. Clique em “Gerar PDF / imprimir”.",
+            to: "/dojo/app/checkin",
+            search: { aba: "lista" },
+            fresh: true,
+          },
+          {
+            title: "Ausências",
+            text: "Quem está sem check-in há 14 dias ou mais (ou o prazo que você escolher) e quem está treinando bem menos que no mês anterior, com a última presença e o atalho para a ficha.",
+            to: "/dojo/app/checkin",
+            search: { aba: "ausencias" },
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-15",
     title: "Novidade: Radar da Academia",
     intro:

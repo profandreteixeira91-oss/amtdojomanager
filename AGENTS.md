@@ -133,6 +133,17 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   aniversários) ficam só na função pura `src/lib/dojo/radar.ts`; `radar.functions.ts` só busca as linhas (dono logado e
   unidade escolhida). Alerta novo entra em `buildRadar`, ganha ícone e atalho no card e atualiza a entrada `radar` do
   Assistente virtual.
+- Demonstração aberta (`/dojo/demonstracao`, botões "Ver o painel por dentro" no site e em `/dojo/planos`): o visitante
+  entra, sem cadastro, na conta de demonstração (Auth com `user_metadata.demo = true`, id em `app_settings.dojo_demo` e
+  em `dojo_demo_owner_id()`), que vê uma academia fictícia recriada todo dia às 03:30 por `dojo_demo_reseed()` (cron
+  `dojo-demo-reseed`; o gerador fica fora do Git e a função vive na migration). Nada é salvo: o trigger
+  `zz_dojo_demo_guard` em toda tabela do `public` recusa gravação com o token da demonstração (tabela nova precisa do
+  trigger), e `src/lib/dojo/demo.ts` barra gravações nos clientes do Supabase (navegador, middleware e admin durante um
+  pedido da demonstração). A conta fica fora dos relatórios do Control Center (`platform-overview` e funil). Só o
+  painel do dono; o App do Aluno não tem demonstração.
+- Check-in › Lista de presença e Ausências: P/F por dia de aula saem só de `src/lib/dojo/attendance-sheet.ts`, e a
+  lista de "faltando muito" usa `findAbsentStudents` do `radar.ts` (a mesma regra do Radar);
+  `attendance-sheet.functions.ts` só busca as linhas. O PDF usa `openBrandedPrintDocument`.
 - Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
   `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
   anterior a ele e fica em Ajuda › Novidades.

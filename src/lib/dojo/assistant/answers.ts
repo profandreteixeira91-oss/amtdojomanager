@@ -113,9 +113,9 @@ Envie para a AMT: a equipe confere, cadastra tudo e você recebe um aviso quando
 - **Alunos sumidos**: alunos ativos há 14 dias ou mais sem check-in (só aparece se a academia usa o check-in; quem se matriculou há menos de 14 dias não entra).
 - **Comprovantes de PIX a conferir**, **mensalidades vencendo** nos próximos 3 dias, **experimentais para matricular** (há 3 dias ou mais), **contratos sem assinatura**, quem **volta do trancamento** e os **aniversariantes da semana**.
 
-Toque no nome do aluno para abrir a ficha, ou em “Ver” para ir à tela que resolve. Com uma unidade escolhida no topo, o radar mostra só essa unidade. Quando não há nada pendente, aparece “Tudo em dia”.`,
+Toque no nome do aluno para abrir a ficha, ou em “Ver” para ir à tela que resolve. Com uma unidade escolhida no topo, o radar mostra só essa unidade. Quando não há nada pendente, aparece “Tudo em dia”. A lista completa de quem está faltando, com outros prazos, fica em Check-in › “Ausências”.`,
     tela: "/dojo/app",
-    relacionadas: ["inadimplencia", "visao-geral"],
+    relacionadas: ["inadimplencia", "ausencias", "visao-geral"],
   },
   {
     id: "busca-rapida",
@@ -911,7 +911,6 @@ O app do aluno mostra só as formas ativadas: “Estou na academia” (GPS) e �
     tema: "Check-in",
     perguntas: [
       "Como vejo quem veio treinar hoje?",
-      "lista de presença",
       "histórico de check-ins",
       "relatório de frequência",
       "quantos alunos vieram no mês",
@@ -919,10 +918,50 @@ O app do aluno mostra só as formas ativadas: “Estou na academia” (GPS) e �
     resposta: `Em [Check-in](/dojo/app/checkin):
 - “Painel”: presentes agora, check-ins de hoje, média diária e horário de pico.
 - “Presentes”: quem está no dojo.
-- “Histórico” e “Relatórios”: presenças por período.
+- “Histórico” e “Relatórios”: presenças por período (o relatório agrupa por dia, aluno ou método e exporta CSV).
+- “Lista de presença”: a chamada de cada turma com presenças e faltas, em PDF.
+- “Ausências”: quem está faltando muito.
 A frequência de cada aluno fica no perfil dele › “Frequência” (calendário das últimas 12 semanas e histórico de check-ins).`,
     tela: "/dojo/app/checkin",
-    relacionadas: ["ranking", "checkin-manual"],
+    relacionadas: ["lista-presenca", "ausencias", "ranking"],
+  },
+  {
+    id: "lista-presenca",
+    tema: "Check-in",
+    perguntas: [
+      "Como imprimo a lista de presença?",
+      "lista de presença da turma em PDF",
+      "lista de chamada",
+      "presenças e faltas do mês",
+      "relatório de faltas por turma",
+      "folha de frequência para imprimir",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin) › “Lista de presença”:
+1. Escolha o período: “Dia”, “Semana”, “Mês” ou “Período personalizado” (até 93 dias).
+2. Escolha a turma ou deixe “Todas as turmas” (cada turma sai na própria página).
+3. Clique em “Gerar PDF / imprimir” e, na janela que abrir, em “Imprimir / PDF” (para salvar, escolha “Salvar como PDF”).
+
+Cada coluna é um dia de aula da turma (os dias da semana dos horários dela): **P** = presente, **F** = falta, **–** = antes de o aluno entrar na turma, em branco = aula que ainda não aconteceu (dá para imprimir antes e marcar à mão). No fim de cada linha ficam as presenças, as faltas e a frequência em %. Check-in sem turma conta para as turmas do aluno que têm aula no dia; quem treinou sem estar na turma aparece como “avulso”. A lista respeita a unidade escolhida no topo.`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["presencas", "ausencias", "checkin-manual"],
+  },
+  {
+    id: "ausencias",
+    tema: "Check-in",
+    perguntas: [
+      "Quais alunos estão faltando muito?",
+      "alunos sem check-in há muitos dias",
+      "aluno que parou de vir",
+      "quem está treinando menos",
+      "relatório de ausências",
+    ],
+    resposta: `Em [Check-in](/dojo/app/checkin) › “Ausências”:
+- **Alunos faltando muito**: alunos ativos sem check-in há 14 dias ou mais (dá para trocar para 7, 21 ou 30 dias). É a mesma regra dos “Alunos sumidos” do [Radar da Academia](/dojo/app); quem entrou há menos tempo que o prazo não aparece.
+- **Treinando bem menos**: quem ainda vem, mas fez metade ou menos das aulas do mês anterior (com pelo menos 4 aulas antes).
+
+Cada nome abre a ficha do aluno, e o botão “PDF” imprime as duas listas. A análise só aparece se a academia usou o check-in nos últimos 60 dias.`,
+    tela: "/dojo/app/checkin",
+    relacionadas: ["radar", "lista-presenca", "presencas"],
   },
   {
     id: "ranking",
