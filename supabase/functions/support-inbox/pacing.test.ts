@@ -2,7 +2,8 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 
 import { AUTO_GAP_MS, autoBlocked, autoReadyAt, brDayStart, emptyAutoSends, markAutoSend, markContact, markTakenOver, phoneKey } from "./pacing.ts";
-import { isTakenOver, isTeamMessage, TAKEOVER_UNTIL } from "./takeover.ts";
+import { isSystemText, isTakenOver, isTeamMessage, TAKEOVER_UNTIL } from "./takeover.ts";
+import { isVivaRotaChat, mentionsVivaRota, VIVA_ROTA_TAG, VIVA_ROTA_TAGS_FILTER } from "./viva-rota.ts";
 import { LEAD_STEPS, planLead } from "./leads.ts";
 import { ONBOARDING_STEPS, planOnboarding } from "./onboarding.ts";
 
@@ -70,6 +71,21 @@ Deno.test("equipe assumiu: nada automático para o celular, e só mensagem de pe
   assertEquals(isTeamMessage({ from_me: false, source: "whatsapp", body: "oi" }), false);
   assertEquals(isTeamMessage({ from_me: true, source: "whatsapp", body: "*AMT Dojo Manager*\n\nSeu código de confirmação é *123456*." }), false);
   assertEquals(isTeamMessage({ from_me: true, source: "whatsapp", body: "A implantação da Academia X foi concluída: planos..." }), false);
+});
+
+Deno.test("Viva Rota: código de login, avisos e PIX do app não são a equipe; a conversa vai para a caixa própria", () => {
+  const code = "*123456* é o seu código do Viva Rota dos Milagres.\n\nUse logo: ele vale por pouco tempo.\n\n_Mensagem automática da AMT Sistemas, desenvolvedora do app._";
+  const notice = "Olá, Ana!\nA mensalidade do Viva Rota dos Milagres está em aberto.\n\n_Mensagem automática do Viva Rota dos Milagres (AMT Sistemas)._";
+  const pix = "00020101021226870014br.gov.bcb.pix2565qrcode.exemplo.com/pix/v2/abc5204000053039865802BR6304ABCD";
+  for (const body of [code, notice, pix]) assertEquals(isTeamMessage({ from_me: true, source: "whatsapp", body }), false, body.slice(0, 30));
+  assert(isSystemText(code), "o código de login é serviço, como o do Dojo");
+  assertEquals(isSystemText(notice), false, "o aviso de cobrança conta como mensagem nossa do dia");
+  assert(isTeamMessage({ from_me: true, source: "whatsapp", body: "Oi! Vi que você quer anunciar no Viva Rota, posso ajudar?" }));
+  for (const t of ["Quero anunciar no Viva Rota", "vivarota", "viva-rota dos milagres", "Rota dos Milagres"]) assert(mentionsVivaRota(t), t);
+  assertEquals(mentionsVivaRota("Quero testar o Dojo Manager"), false);
+  assert(isVivaRotaChat(["Site", VIVA_ROTA_TAG]));
+  assertEquals(isVivaRotaChat([]), false);
+  assertEquals(VIVA_ROTA_TAGS_FILTER, '{"Viva Rota"}');
 });
 
 Deno.test("boas-vindas: o passo 2 espera 2 dias depois da 1ª mensagem", () => {

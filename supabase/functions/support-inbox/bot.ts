@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { originText, trialLink } from "./origin.ts";
+import { isVivaRotaChat, mentionsVivaRota, VIVA_ROTA_URL } from "./viva-rota.ts";
 
 // Assistente Virtual AMT Sistemas: atendimento por regras no WhatsApp do suporte (sem IA).
 //
@@ -50,6 +51,7 @@ export type BotState = { step: Step; path?: Path; answers: Record<string, string
 type ChatRow = {
   id: string; remote_jid: string; phone_normalized: string | null; name: string | null; unread_count: number;
   academy_owner_id: string | null; lead_origin: string | null; lead_origin_detail: Record<string, any> | null; bot_state: BotState | null; bot_handoff_at: string | null; bot_paused_until: string | null;
+  tags?: string[] | null;
 };
 type Incoming = { id: string; message_id: string; type: string; body: string | null; sent_at: string };
 
@@ -262,11 +264,10 @@ const wantsMenu =(t: string) => /^(0|menu|inicio|voltar|recomecar)$/.test(normal
  * Rota dos Milagres): nunca recebe o teste do Dojo nem o menu; ganha o link do cadastro do anunciante e vai para a
  * equipe. Textos prontos da divulgação sempre citam "Viva Rota".
  */
-// Sempre o endereço do app (abre a janela de instalação); o anunciante entra pelo botão "Quero anunciar" do app.
-const VIVA_ROTA_URL = "https://vivarota.amtsistemas.com.br";
-function wantsVivaRota(text: string): boolean {
-  return /\b(viva ?rota|vivarota|rota dos milagres)\b/.test(normalize(text));
-}
+// Sempre o endereço do app (VIVA_ROTA_URL, abre a janela de instalação); o anunciante entra pelo botão "Quero anunciar".
+// Conversa já marcada como Viva Rota (viva-rota.ts: recebeu o código de login ou um aviso do app) também não recebe o
+// menu: o assistente passa para a equipe uma vez e depois fica quieto.
+const wantsVivaRota = (text: string) => mentionsVivaRota(text);
 
 /**
  * Primeira mensagem de quem vem do anúncio do Dojo Manager (texto pronto do anúncio, "quanto custa", "quero testar"):
@@ -335,7 +336,7 @@ async function runBot(sb: SupabaseClient, chatId: string, messageId: string, dep
 
   const { data: chatRow } = await sb
     .from("support_wa_chats")
-    .select("id, remote_jid, phone_normalized, name, unread_count, academy_owner_id, lead_origin, lead_origin_detail, bot_state, bot_handoff_at, bot_paused_until")
+    .select("id, remote_jid, phone_normalized, name, unread_count, academy_owner_id, lead_origin, lead_origin_detail, bot_state, bot_handoff_at, bot_paused_until, tags")
     .eq("id", chatId).maybeSingle();
   const chat = chatRow as ChatRow | null;
   if (!chat) return;
@@ -456,6 +457,15 @@ export async function decide(sb: SupabaseClient, chat: ChatRow, state: BotState,
         `2. No app, toque em *Quero anunciar* e entre com o seu celular (o código chega aqui no WhatsApp)\n` +
         `3. Monte o anúncio com fotos, horário e endereço e publique\n\nOs primeiros *30 dias são grátis*. ` +
         `Já avisei a nossa equipe: uma pessoa continua a conversa por aqui para te ajudar no cadastro. 🙂`,
+    );
+  }
+  if (isVivaRotaChat(chat.tags)) {
+    // Resposta a um código ou aviso do app Viva Rota: nada de menu do Dojo; a equipe responde.
+    if (state.step === "done" || !text || !normalize(text) || THANKS.test(normalize(text))) return { messages: [], state };
+    return handoff(
+      "Viva Rota dos Milagres: mensagem de comerciante",
+      `Olá${chat.name ? `, ${chat.name.split(/\s+/)[0]}` : ""}! 👋 Recebi a sua mensagem sobre o *Viva Rota dos Milagres*. ` +
+        `Já avisei a nossa equipe e uma pessoa continua a conversa por aqui. 🙂\n\nO app fica em ${VIVA_ROTA_URL}`,
     );
   }
 

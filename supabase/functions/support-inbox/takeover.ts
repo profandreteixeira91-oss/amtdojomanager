@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { isVivaRotaAutomatic } from "./viva-rota.ts";
 
 // Conversa assumida pela equipe (decidido pelo dono em 15/12/2026): quando alguém da equipe escreve para o contato,
 // pelo painel do Control Center ou direto pelo celular do número do suporte, o Assistente Virtual para na hora e
@@ -15,8 +16,11 @@ export function isTakenOver(pausedUntil: string | null | undefined): boolean {
   return !!pausedUntil && pausedUntil >= "2999-01-01";
 }
 
-/** Textos automáticos que saem pelo número do suporte sem ser a equipe conversando. */
-const SYSTEM_TEXT_RE = /seu c[oó]digo de confirma[cç][aã]o|a implanta[cç][aã]o d[aeo] .+ foi conclu[ií]da/i;
+/** Serviço pedido pela pessoa: código do cadastro (Dojo e login do Viva Rota) e aviso da implantação. */
+const SYSTEM_TEXT_RE = /seu c[oó]digo de confirma[cç][aã]o|[eé] o seu c[oó]digo do viva rota|a implanta[cç][aã]o d[aeo] .+ foi conclu[ií]da/i;
+
+/** Só o código PIX copia e cola (o aviso de cobrança do Viva Rota manda o código numa mensagem separada). */
+const PIX_CODE_RE = /^000201\S*br\.gov\.bcb\.pix\S*$/i;
 
 /** Origens gravadas pelas automações (assistente, chat do site, sequências). */
 const AUTOMATED = new Set(["bot", "auto", "relay", "followup"]);
@@ -27,6 +31,8 @@ export type OutgoingMessage = { from_me: boolean; source: string | null; body: s
 export function isTeamMessage(m: OutgoingMessage): boolean {
   if (!m.from_me) return false;
   if (AUTOMATED.has(m.source ?? "")) return false;
+  // Avisos automáticos do app Viva Rota (teste, mensalidade e o PIX deles) também saem pelo número do suporte.
+  if (isVivaRotaAutomatic(m.body) || PIX_CODE_RE.test((m.body ?? "").trim())) return false;
   return !isSystemText(m.body);
 }
 

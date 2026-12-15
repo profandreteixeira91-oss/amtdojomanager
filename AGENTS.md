@@ -95,6 +95,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - Viva Rota dos Milagres no WhatsApp do suporte: mensagem que cita "Viva Rota"/"Rota dos Milagres" (`wantsVivaRota` em
   `support-inbox/bot.ts`) nunca recebe o teste do Dojo nem o menu: ganha o endereço do app
   (vivarota.amtsistemas.com.br, que abre a instalação; o anunciante entra por "Quero anunciar") e vai para a equipe. Texto pronto de divulgação do Viva Rota sempre cita o nome.
+  As conversas do Viva Rota ficam na caixa própria "Viva Rota" do Control Center, pela etiqueta `Viva Rota` em
+  `support_wa_chats.tags` (`support-inbox/viva-rota.ts`): entra sozinha quando uma mensagem, nossa ou do contato, cita o
+  Viva Rota (código de login e avisos do app saem pelo número do suporte), menos em conversa ligada a uma academia; a
+  equipe marca e desmarca à mão. Conversa com a etiqueta sai das outras caixas e nunca recebe o menu do Dojo. Código,
+  avisos e PIX do app não contam como "equipe" (`isVivaRotaAutomatic`): ao mudar esses textos no `viva-rota-milagres`,
+  confira essa regra.
 - WhatsApp do Control Center com dois números (`support-inbox`): o do suporte (`SUPPORT_WHATSAPP_INSTANCE`, anúncios,
   chat do site, clientes, assistente e sequências) e o da prospecção do AMT Social (`SUPPORT_PROSPECT_INSTANCE`, padrão
   `amtdojomanager`), que só grava as conversas para a equipe ler e responder. Cada conversa guarda o número em

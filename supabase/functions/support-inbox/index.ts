@@ -9,6 +9,7 @@ import {
 import { LEAD_ORIGINS, detectOrigin } from "./origin.ts";
 import { leadOnInbound, leadResume, leadsOverview, leadStop, runLeads, saveLeadSettings } from "./leads.ts";
 import { scheduleTakeoverCheck, takeOver } from "./takeover.ts";
+import { markVivaRota, mentionsVivaRota, VIVA_ROTA_TAG, VIVA_ROTA_TAGS_FILTER } from "./viva-rota.ts";
 import {
   onboardingOnInbound, onboardingOverview, onboardingResume, onboardingStop, runOnboarding, saveOnboardingSettings,
 } from "./onboarding.ts";
@@ -458,6 +459,8 @@ async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
       if (!p) continue;
       const chatId = await upsertChat(sb, instance, p.remote_jid, { phone: p.phone, name: p.push_name });
       const inserted = await insertMessages(sb, chatId, [p]);
+      // Fala do Viva Rota (código de login, aviso do app ou o comerciante): vai para a caixa Viva Rota.
+      if (inserted && mentionsVivaRota(p.body)) await tagVivaRota(sb, chatId);
       // Mensagem nova do cliente (não reentrega): resposta a um follow-up do teste para a sequência;
       // senão, o Assistente Virtual decide se responde.
       if (inserted && !p.from_me && support) {
@@ -485,6 +488,14 @@ async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
       const status = STATUS[String(u?.status ?? "")];
       if (id && status) await updateStatus(sb, String(id), status);
     }
+  }
+}
+
+async function tagVivaRota(sb: SupabaseClient, chatId: string) {
+  try {
+    await markVivaRota(sb, chatId);
+  } catch (err) {
+    console.error("support-inbox: etiqueta Viva Rota", err instanceof Error ? err.message : err);
   }
 }
 
@@ -520,6 +531,7 @@ async function recordOutgoing(
   if (!p.body && fallback.body) p.body = fallback.body;
   const chatId = await upsertChat(sb, instance, jid, { phone: p.phone ?? sentTo });
   await insertMessages(sb, chatId, [p]);
+  if (mentionsVivaRota(p.body)) await tagVivaRota(sb, chatId);
 }
 
 /* ------------------------------- Painel -------------------------------- */
@@ -635,15 +647,18 @@ const FILTERS = ["todas", "nao_lidas", "academias", "sem_academia", "retorno", "
  * - leads: número do suporte, contato novo com outra origem (Instagram, site, Google, indicação, direto), sem academia;
  * - prospeccao: número da prospecção do AMT Social;
  * - clientes: número do suporte, conversa ligada a uma academia;
- * - outros: número do suporte, contato antigo sem origem e sem academia (OptiOne, Viva Rota, fornecedores…).
+ * - viva_rota: conversa com a etiqueta "Viva Rota" (viva-rota.ts), de qualquer número; sai de todas as outras caixas;
+ * - outros: número do suporte, contato antigo sem origem e sem academia (OptiOne, fornecedores…).
  */
-type Box = "todas" | "anuncios" | "leads" | "prospeccao" | "clientes" | "outros";
-const BOXES: Box[] = ["todas", "anuncios", "leads", "prospeccao", "clientes", "outros"];
+type Box = "todas" | "anuncios" | "leads" | "prospeccao" | "clientes" | "viva_rota" | "outros";
+const BOXES: Box[] = ["todas", "anuncios", "leads", "prospeccao", "clientes", "viva_rota", "outros"];
 
 // deno-lint-ignore no-explicit-any
-function inBox<Q extends { eq: any; neq: any; is: any; not: any }>(q: Q, box: Box): Q {
+function inBox<Q extends { eq: any; neq: any; is: any; not: any; contains: any }>(q: Q, box: Box): Q {
   const cfg = requireConfig();
   if (box === "todas") return q;
+  if (box === "viva_rota") return q.contains("tags", [VIVA_ROTA_TAG]);
+  q = q.not("tags", "cs", VIVA_ROTA_TAGS_FILTER);
   if (box === "prospeccao") return q.eq("instance", cfg.prospectInstance);
   q = q.eq("instance", cfg.instance);
   if (box === "clientes") return q.not("academy_owner_id", "is", null);
