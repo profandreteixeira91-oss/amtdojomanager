@@ -232,6 +232,12 @@ function PlansPage() {
             <p className="text-xs text-[#111111]/55">
               Sem cartão e sem taxa de setup. AMT Pay com 2% por transação em todos os planos.
             </p>
+            <a
+              href="/dojo/demonstracao"
+              className="text-sm font-semibold text-[#111111]/70 underline-offset-4 hover:text-[#C1121F] hover:underline"
+            >
+              Quer ver antes? Abra o painel de uma academia de exemplo, sem cadastro
+            </a>
           </div>
         </section>
       </main>

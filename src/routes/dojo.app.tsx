@@ -89,6 +89,8 @@ import { getOwnerPushPublicKey, subscribeOwnerPush } from "@/lib/dojo/owner-push
 
 
 import { getVerifiedUser } from "@/lib/auth/verified-user";
+import { isDemoUser } from "@/lib/dojo/demo";
+import { DemoBanner } from "@/components/dojo/DemoBanner";
 
 const ACCESS_CHECK_MS = 5 * 60_000;
 type PanelAccess = "owner" | "student" | "staff";
@@ -275,6 +277,8 @@ const routeTitles: Array<{ match: (p: string) => boolean; title: string; subtitl
 ];
 
 function DojoLayout() {
+  const { user } = Route.useRouteContext();
+  const demo = isDemoUser(user);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [email, setEmail] = useState<string | null>(null);
 
@@ -359,6 +363,7 @@ function DojoLayout() {
               header={header}
               onLogout={handleLogout}
               isActive={isActive}
+              demo={demo}
             />
             </TutorialProvider>
           </UnitScopeProvider>
@@ -375,6 +380,7 @@ function DojoLayoutInner({
   header,
   onLogout,
   isActive,
+  demo,
 }: {
   pathname: string;
   email: string | null;
@@ -382,6 +388,8 @@ function DojoLayoutInner({
   header: { title: string; subtitle?: string };
   onLogout: () => void;
   isActive: (to: string, exact?: boolean) => boolean;
+  /** Demonstração aberta: faixa fixa no lugar dos avisos de teste e de cobrança. */
+  demo: boolean;
 }) {
   const { can, isOwner, loading, hasFeature } = useDojoPermissions();
   const currentModule = findModuleForPath(pathname);
@@ -498,8 +506,14 @@ function DojoLayoutInner({
 
   return (
     <>
-      <TrialBanner />
-      <PixDueBanner pathname={pathname} />
+      {demo ? (
+        <DemoBanner />
+      ) : (
+        <>
+          <TrialBanner />
+          <PixDueBanner pathname={pathname} />
+        </>
+      )}
       <TrialExpiredOverlay pathname={pathname} onLogout={onLogout} />
       <DojoCommandPalette
         open={paletteOpen}

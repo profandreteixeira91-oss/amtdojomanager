@@ -1,6 +1,7 @@
 // Cliente Supabase do navegador/SSR. Sessão persistida no localStorage padrão do supabase-js.
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
+import { demoGuardedFetch } from '@/lib/dojo/demo';
 
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
@@ -45,7 +46,8 @@ function createSupabaseClient() {
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {
-      fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
+      // Demonstração aberta: gravações com o token da conta de demonstração voltam recusadas (src/lib/dojo/demo.ts).
+      fetch: demoGuardedFetch(createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY)),
     },
     auth: {
       persistSession: true,

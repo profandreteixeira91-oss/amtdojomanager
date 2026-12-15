@@ -7,8 +7,9 @@ import { z } from "zod";
 import { DOJO_HOSTS } from "@/lib/dojo-hosts";
 import { DOJO_PUBLIC_PAGES } from "@/lib/dojo/seo";
 
-/** Páginas públicas que contam como visita: as do sitemap (site, planos, ferramentas, textos legais) e o cadastro. */
-const FUNNEL_EXACT = new Set<string>([...DOJO_PUBLIC_PAGES.map((page) => page.path), "/dojo/auth"]);
+/** Páginas públicas que contam como visita: as do sitemap (site, planos, ferramentas, textos legais), o cadastro e a
+ * entrada da demonstração aberta. */
+const FUNNEL_EXACT = new Set<string>([...DOJO_PUBLIC_PAGES.map((page) => page.path), "/dojo/auth", "/dojo/demonstracao"]);
 
 export function isFunnelPath(path: string): boolean {
   return FUNNEL_EXACT.has(path) || path.startsWith("/ferramentas/");

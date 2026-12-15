@@ -13,10 +13,10 @@ export function FinalCTA() {
             <a href="/dojo/planos">Começar teste grátis de 14 dias</a>
           </Button>
           <a
-            href="mailto:contato@amtfightwear.com.br?subject=Demonstração AMT Dojo Manager"
+            href="/dojo/demonstracao"
             className="inline-flex min-h-12 items-center px-4 text-base font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline"
           >
-            Solicitar demonstração
+            Ver a demonstração sem cadastro
           </a>
         </div>
       </div>

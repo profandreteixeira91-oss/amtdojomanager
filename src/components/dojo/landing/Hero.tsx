@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Award } from "lucide-react";
+import { ArrowRight, Award, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SHOT } from "./shots";
 
@@ -25,11 +25,12 @@ export function Hero() {
                 <ArrowRight className="ml-1 h-5 w-5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </a>
             </Button>
-            <a href="#modulos" className="inline-flex min-h-11 items-center justify-center px-4 text-base font-semibold text-[#111111]/75 underline-offset-4 hover:text-[#C1121F] hover:underline">
-              Explorar funcionalidades
+            <a href="/dojo/demonstracao" className="inline-flex min-h-11 items-center justify-center gap-2 px-4 text-base font-semibold text-[#111111]/75 underline-offset-4 hover:text-[#C1121F] hover:underline">
+              <Eye className="h-5 w-5 shrink-0" aria-hidden="true" />
+              Ver o painel por dentro
             </a>
           </div>
-          <p className="mt-4 text-center text-sm font-medium text-[#111111]/60 sm:text-left">14 dias grátis • Sem cartão • Sem compromisso</p>
+          <p className="mt-4 text-center text-sm font-medium text-[#111111]/60 sm:text-left">14 dias grátis • Sem cartão • Demonstração sem cadastro</p>
           <a
             href="#quem-criou"
             className="mt-3 flex items-center justify-center gap-2 text-sm text-[#111111]/60 hover:text-[#111111] sm:justify-start"

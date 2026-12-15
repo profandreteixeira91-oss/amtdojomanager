@@ -161,7 +161,11 @@ Deno.serve(async (req: Request) => {
     }
     const profileByOwner = new Map((profiles.data ?? []).map((item) => [item.owner_id, item]));
     const userByOwner = new Map((users.data ?? []).map((item) => [item.owner_id, item]));
-    const owners = Array.from(new Set([...subscriptionByOwner.keys(), ...profileByOwner.keys()]));
+    // A conta da demonstração aberta (/dojo/demonstracao, academia fictícia) não é cliente.
+    const demoSetting = await admin.from("app_settings").select("value").eq("key", "dojo_demo").maybeSingle();
+    const demoOwner = (demoSetting.data?.value as { owner_id?: string } | null)?.owner_id ?? null;
+    const owners = Array.from(new Set([...subscriptionByOwner.keys(), ...profileByOwner.keys()]))
+      .filter((owner) => owner !== demoOwner);
 
     // Donos sem perfil nem cadastro em dojo_users: nome e e-mail vêm do Auth.
     const authEmail = new Map<string, string>();

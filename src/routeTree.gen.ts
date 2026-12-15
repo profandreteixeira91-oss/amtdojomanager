@@ -30,6 +30,7 @@ import { Route as DojoIndexRouteImport } from './routes/dojo.index'
 import { Route as DojoAppRouteImport } from './routes/dojo.app'
 import { Route as DojoAuthRouteImport } from './routes/dojo.auth'
 import { Route as DojoCheckoutRouteImport } from './routes/dojo.checkout'
+import { Route as DojoDemonstracaoRouteImport } from './routes/dojo.demonstracao'
 import { Route as DojoOnboardingRouteImport } from './routes/dojo.onboarding'
 import { Route as DojoPlanosRouteImport } from './routes/dojo.planos'
 import { Route as DojoPrivacidadeRouteImport } from './routes/dojo.privacidade'
@@ -106,6 +107,7 @@ import { Route as DojoStaffPortalRouteImport } from './routes/dojo.staff._portal
 import { Route as DojoStaffAuthRouteImport } from './routes/dojo.staff.auth'
 import { Route as ApiPublicAppManifestDotwebmanifestRouteImport } from './routes/api/public/app/manifest[.]webmanifest'
 import { Route as ApiPublicCertificateHashRouteImport } from './routes/api/public/certificate.$hash'
+import { Route as ApiPublicDojoDemonstracaoRouteImport } from './routes/api/public/dojo/demonstracao'
 import { Route as ApiPublicDojoVisitaRouteImport } from './routes/api/public/dojo/visita'
 import { Route as ApiPublicHooksApplyScheduledGraduationsRouteImport } from './routes/api/public/hooks/apply-scheduled-graduations'
 import { Route as ApiPublicHooksAsaasRouteImport } from './routes/api/public/hooks/asaas'
@@ -286,6 +288,11 @@ const DojoAuthRoute = DojoAuthRouteImport.update({
 const DojoCheckoutRoute = DojoCheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => DojoRoute,
+} as any)
+const DojoDemonstracaoRoute = DojoDemonstracaoRouteImport.update({
+  id: '/demonstracao',
+  path: '/demonstracao',
   getParentRoute: () => DojoRoute,
 } as any)
 const DojoOnboardingRoute = DojoOnboardingRouteImport.update({
@@ -675,6 +682,12 @@ const ApiPublicCertificateHashRoute =
   ApiPublicCertificateHashRouteImport.update({
     id: '/api/public/certificate/$hash',
     path: '/api/public/certificate/$hash',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicDojoDemonstracaoRoute =
+  ApiPublicDojoDemonstracaoRouteImport.update({
+    id: '/api/public/dojo/demonstracao',
+    path: '/api/public/dojo/demonstracao',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicDojoVisitaRoute = ApiPublicDojoVisitaRouteImport.update({
@@ -1124,6 +1137,7 @@ export interface FileRoutesByFullPath {
   '/dojo/app': typeof DojoAppRouteWithChildren
   '/dojo/auth': typeof DojoAuthRoute
   '/dojo/checkout': typeof DojoCheckoutRoute
+  '/dojo/demonstracao': typeof DojoDemonstracaoRoute
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
@@ -1202,6 +1216,7 @@ export interface FileRoutesByFullPath {
   '/dojo/app/': typeof DojoAppIndexRoute
   '/api/public/app/manifest.webmanifest': typeof ApiPublicAppManifestDotwebmanifestRoute
   '/api/public/certificate/$hash': typeof ApiPublicCertificateHashRoute
+  '/api/public/dojo/demonstracao': typeof ApiPublicDojoDemonstracaoRoute
   '/api/public/dojo/visita': typeof ApiPublicDojoVisitaRoute
   '/api/public/hooks/apply-scheduled-graduations': typeof ApiPublicHooksApplyScheduledGraduationsRoute
   '/api/public/hooks/asaas': typeof ApiPublicHooksAsaasRoute
@@ -1297,6 +1312,7 @@ export interface FileRoutesByTo {
   '/certificate/$hash': typeof CertificateHashRoute
   '/dojo/auth': typeof DojoAuthRoute
   '/dojo/checkout': typeof DojoCheckoutRoute
+  '/dojo/demonstracao': typeof DojoDemonstracaoRoute
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
@@ -1365,6 +1381,7 @@ export interface FileRoutesByTo {
   '/dojo/app': typeof DojoAppIndexRoute
   '/api/public/app/manifest.webmanifest': typeof ApiPublicAppManifestDotwebmanifestRoute
   '/api/public/certificate/$hash': typeof ApiPublicCertificateHashRoute
+  '/api/public/dojo/demonstracao': typeof ApiPublicDojoDemonstracaoRoute
   '/api/public/dojo/visita': typeof ApiPublicDojoVisitaRoute
   '/api/public/hooks/apply-scheduled-graduations': typeof ApiPublicHooksApplyScheduledGraduationsRoute
   '/api/public/hooks/asaas': typeof ApiPublicHooksAsaasRoute
@@ -1462,6 +1479,7 @@ export interface FileRoutesById {
   '/dojo/app': typeof DojoAppRouteWithChildren
   '/dojo/auth': typeof DojoAuthRoute
   '/dojo/checkout': typeof DojoCheckoutRoute
+  '/dojo/demonstracao': typeof DojoDemonstracaoRoute
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
@@ -1540,6 +1558,7 @@ export interface FileRoutesById {
   '/dojo/app/': typeof DojoAppIndexRoute
   '/api/public/app/manifest.webmanifest': typeof ApiPublicAppManifestDotwebmanifestRoute
   '/api/public/certificate/$hash': typeof ApiPublicCertificateHashRoute
+  '/api/public/dojo/demonstracao': typeof ApiPublicDojoDemonstracaoRoute
   '/api/public/dojo/visita': typeof ApiPublicDojoVisitaRoute
   '/api/public/hooks/apply-scheduled-graduations': typeof ApiPublicHooksApplyScheduledGraduationsRoute
   '/api/public/hooks/asaas': typeof ApiPublicHooksAsaasRoute
@@ -1639,6 +1658,7 @@ export interface FileRouteTypes {
     | '/dojo/app'
     | '/dojo/auth'
     | '/dojo/checkout'
+    | '/dojo/demonstracao'
     | '/dojo/onboarding'
     | '/dojo/planos'
     | '/dojo/privacidade'
@@ -1717,6 +1737,7 @@ export interface FileRouteTypes {
     | '/dojo/app/'
     | '/api/public/app/manifest.webmanifest'
     | '/api/public/certificate/$hash'
+    | '/api/public/dojo/demonstracao'
     | '/api/public/dojo/visita'
     | '/api/public/hooks/apply-scheduled-graduations'
     | '/api/public/hooks/asaas'
@@ -1812,6 +1833,7 @@ export interface FileRouteTypes {
     | '/certificate/$hash'
     | '/dojo/auth'
     | '/dojo/checkout'
+    | '/dojo/demonstracao'
     | '/dojo/onboarding'
     | '/dojo/planos'
     | '/dojo/privacidade'
@@ -1880,6 +1902,7 @@ export interface FileRouteTypes {
     | '/dojo/app'
     | '/api/public/app/manifest.webmanifest'
     | '/api/public/certificate/$hash'
+    | '/api/public/dojo/demonstracao'
     | '/api/public/dojo/visita'
     | '/api/public/hooks/apply-scheduled-graduations'
     | '/api/public/hooks/asaas'
@@ -1976,6 +1999,7 @@ export interface FileRouteTypes {
     | '/dojo/app'
     | '/dojo/auth'
     | '/dojo/checkout'
+    | '/dojo/demonstracao'
     | '/dojo/onboarding'
     | '/dojo/planos'
     | '/dojo/privacidade'
@@ -2054,6 +2078,7 @@ export interface FileRouteTypes {
     | '/dojo/app/'
     | '/api/public/app/manifest.webmanifest'
     | '/api/public/certificate/$hash'
+    | '/api/public/dojo/demonstracao'
     | '/api/public/dojo/visita'
     | '/api/public/hooks/apply-scheduled-graduations'
     | '/api/public/hooks/asaas'
@@ -2155,6 +2180,7 @@ export interface RootRouteChildren {
   ApiPublicDojoManifestDotwebmanifestRoute: typeof ApiPublicDojoManifestDotwebmanifestRoute
   ApiPublicAppManifestDotwebmanifestRoute: typeof ApiPublicAppManifestDotwebmanifestRoute
   ApiPublicCertificateHashRoute: typeof ApiPublicCertificateHashRoute
+  ApiPublicDojoDemonstracaoRoute: typeof ApiPublicDojoDemonstracaoRoute
   ApiPublicDojoVisitaRoute: typeof ApiPublicDojoVisitaRoute
   ApiPublicHooksApplyScheduledGraduationsRoute: typeof ApiPublicHooksApplyScheduledGraduationsRoute
   ApiPublicHooksAsaasRoute: typeof ApiPublicHooksAsaasRoute
@@ -2318,6 +2344,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/dojo/checkout'
       preLoaderRoute: typeof DojoCheckoutRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/demonstracao': {
+      id: '/dojo/demonstracao'
+      path: '/demonstracao'
+      fullPath: '/dojo/demonstracao'
+      preLoaderRoute: typeof DojoDemonstracaoRouteImport
       parentRoute: typeof DojoRoute
     }
     '/dojo/onboarding': {
@@ -2850,6 +2883,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/certificate/$hash'
       fullPath: '/api/public/certificate/$hash'
       preLoaderRoute: typeof ApiPublicCertificateHashRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/dojo/demonstracao': {
+      id: '/api/public/dojo/demonstracao'
+      path: '/api/public/dojo/demonstracao'
+      fullPath: '/api/public/dojo/demonstracao'
+      preLoaderRoute: typeof ApiPublicDojoDemonstracaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/dojo/visita': {
@@ -3842,6 +3882,7 @@ interface DojoRouteChildren {
   DojoAppRoute: typeof DojoAppRouteWithChildren
   DojoAuthRoute: typeof DojoAuthRoute
   DojoCheckoutRoute: typeof DojoCheckoutRoute
+  DojoDemonstracaoRoute: typeof DojoDemonstracaoRoute
   DojoOnboardingRoute: typeof DojoOnboardingRoute
   DojoPlanosRoute: typeof DojoPlanosRoute
   DojoPrivacidadeRoute: typeof DojoPrivacidadeRoute
@@ -3858,6 +3899,7 @@ const DojoRouteChildren: DojoRouteChildren = {
   DojoAppRoute: DojoAppRouteWithChildren,
   DojoAuthRoute: DojoAuthRoute,
   DojoCheckoutRoute: DojoCheckoutRoute,
+  DojoDemonstracaoRoute: DojoDemonstracaoRoute,
   DojoOnboardingRoute: DojoOnboardingRoute,
   DojoPlanosRoute: DojoPlanosRoute,
   DojoPrivacidadeRoute: DojoPrivacidadeRoute,
@@ -3897,6 +3939,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAppManifestDotwebmanifestRoute:
     ApiPublicAppManifestDotwebmanifestRoute,
   ApiPublicCertificateHashRoute: ApiPublicCertificateHashRoute,
+  ApiPublicDojoDemonstracaoRoute: ApiPublicDojoDemonstracaoRoute,
   ApiPublicDojoVisitaRoute: ApiPublicDojoVisitaRoute,
   ApiPublicHooksApplyScheduledGraduationsRoute:
     ApiPublicHooksApplyScheduledGraduationsRoute,
