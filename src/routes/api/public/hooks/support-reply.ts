@@ -18,7 +18,7 @@ function sameSecret(a: string, b: string): boolean {
 
 const Body = z
   .object({
-    ticket_id: z.string().uuid().optional(),
+    ticket_id: z.guid().optional(),
     code: z.string().trim().regex(/^#?[0-9a-fA-F]{8}$/).optional(),
     body: z.string().trim().min(1).max(4000),
     status: z.enum(["aberto", "em_atendimento", "resolvido", "fechado"]).optional(),

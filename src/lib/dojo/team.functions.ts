@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { addMonthsISO, calendarISO, dayISO, monthEndISO, todayISO } from "@/lib/dates";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 
 // ============ MEMBERS ============
 

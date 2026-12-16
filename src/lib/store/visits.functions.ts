@@ -31,7 +31,7 @@ export const recordStoreVisit = createServerFn({ method: "POST" })
       path: z.string().max(500).optional().nullable(),
       referrer: z.string().max(500).optional().nullable(),
       user_agent: z.string().max(500).optional().nullable(),
-      user_id: z.string().uuid().optional().nullable(),
+      user_id: z.guid().optional().nullable(),
     }).parse(i),
   )
   .handler(async ({ data }) => {

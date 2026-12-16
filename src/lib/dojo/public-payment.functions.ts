@@ -67,7 +67,7 @@ async function loadInvoiceForPayment(supabaseAdmin: any, invoiceId: string) {
 
 // ============ PIX ============
 export const getInvoicePix = createServerFn({ method: "POST" })
-  .validator((i) => z.object({ invoiceId: z.string().uuid() }).parse(i))
+  .validator((i) => z.object({ invoiceId: z.guid() }).parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const inv = await loadInvoiceForPayment(supabaseAdmin, data.invoiceId);
@@ -96,7 +96,7 @@ export const getInvoicePix = createServerFn({ method: "POST" })
 
 // ============ BOLETO ============
 export const getInvoiceBoleto = createServerFn({ method: "POST" })
-  .validator((i) => z.object({ invoiceId: z.string().uuid() }).parse(i))
+  .validator((i) => z.object({ invoiceId: z.guid() }).parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const inv = await loadInvoiceForPayment(supabaseAdmin, data.invoiceId);
@@ -135,7 +135,7 @@ export const getInvoiceBoleto = createServerFn({ method: "POST" })
 
 // ============ CARTÃO ============
 const cardSchema = z.object({
-  invoiceId: z.string().uuid(),
+  invoiceId: z.guid(),
   holderName: z.string().min(2).max(60),
   number: z.string().transform((s) => s.replace(/\D/g, "")).pipe(z.string().regex(/^\d{13,19}$/)),
   expiryMonth: z.string().regex(/^(0[1-9]|1[0-2])$/),
@@ -219,7 +219,7 @@ export const payInvoiceWithCard = createServerFn({ method: "POST" })
 
 // ============ POLL STATUS ============
 export const pollInvoiceStatus = createServerFn({ method: "POST" })
-  .validator((i) => z.object({ invoiceId: z.string().uuid() }).parse(i))
+  .validator((i) => z.object({ invoiceId: z.guid() }).parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inv, error } = await supabaseAdmin

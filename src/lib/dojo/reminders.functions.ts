@@ -124,7 +124,7 @@ export const listRecentReminders = createServerFn({ method: "GET" })
 export const sendReminderNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ invoiceId: z.string().uuid() }).parse(i),
+    z.object({ invoiceId: z.guid() }).parse(i),
   )
   .handler(async ({ data, context }) => {
     // Verifica se a fatura pertence ao dono (RLS já protege, mas duplo check).

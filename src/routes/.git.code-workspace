@@ -1,0 +1,31 @@
+{
+	"folders": [
+		{
+			"path": "../../.git"
+		},
+		{
+			"path": "../../.output"
+		},
+		{
+			"path": "../../.tanstack"
+		},
+		{
+			"path": "../../.wrangler"
+		},
+		{
+			"path": "../../node_modules"
+		},
+		{
+			"path": "../../public"
+		},
+		{
+			"path": ".."
+		},
+		{
+			"path": "../../supabase"
+		},
+		{
+			"path": "../.."
+		}
+	]
+}

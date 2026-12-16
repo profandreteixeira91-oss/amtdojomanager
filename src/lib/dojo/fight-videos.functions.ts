@@ -25,7 +25,7 @@ async function assertStudent(supabase: any, userId: string, studentId: string, a
 // -------- List videos + notes --------
 export const listFightVideos = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ studentId: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ studentId: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStudent(supabase, userId, data.studentId, true);
@@ -60,7 +60,7 @@ export const listFightVideos = createServerFn({ method: "GET" })
 export const createFightVideo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    studentId: z.string().uuid(),
+    studentId: z.guid(),
     title: z.string().min(1).max(200),
     description: z.string().max(2000).optional().nullable(),
     opponent: z.string().max(200).optional().nullable(),
@@ -99,7 +99,7 @@ export const createFightVideo = createServerFn({ method: "POST" })
 // -------- Delete video --------
 export const deleteFightVideo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: row } = await supabase
@@ -118,7 +118,7 @@ export const deleteFightVideo = createServerFn({ method: "POST" })
 export const updateFightVideo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    id: z.string().uuid(),
+    id: z.guid(),
     title: z.string().min(1).max(200).optional(),
     description: z.string().max(2000).optional().nullable(),
     opponent: z.string().max(200).optional().nullable(),
@@ -141,7 +141,7 @@ export const updateFightVideo = createServerFn({ method: "POST" })
 export const addFightVideoNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    video_id: z.string().uuid(),
+    video_id: z.guid(),
     timestamp_seconds: z.number().min(0),
     title: z.string().max(200).optional().nullable(),
     note: z.string().min(1).max(4000),
@@ -183,7 +183,7 @@ export const addFightVideoNote = createServerFn({ method: "POST" })
 export const updateFightVideoNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    id: z.string().uuid(),
+    id: z.guid(),
     timestamp_seconds: z.number().min(0).optional(),
     title: z.string().max(200).optional().nullable(),
     note: z.string().min(1).max(4000).optional(),
@@ -203,7 +203,7 @@ export const updateFightVideoNote = createServerFn({ method: "POST" })
 
 export const deleteFightVideoNote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase

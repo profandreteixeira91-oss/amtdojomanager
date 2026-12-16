@@ -32,8 +32,8 @@ const goalStatusEnum = z.enum(["active", "completed", "paused", "cancelled"]);
 const goalPriorityEnum = z.enum(["low", "medium", "high"]);
 
 const upsertSchema = z.object({
-  id: z.string().uuid().optional(),
-  studentId: z.string().uuid(),
+  id: z.guid().optional(),
+  studentId: z.guid(),
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().max(1000).optional().nullable(),
   goalType: goalTypeEnum,
@@ -43,7 +43,7 @@ const upsertSchema = z.object({
   dueDate: z.string().optional().nullable(),
   status: goalStatusEnum.optional(),
   priority: goalPriorityEnum.optional(),
-  targetBeltId: z.string().uuid().optional().nullable(),
+  targetBeltId: z.guid().optional().nullable(),
   targetDegree: z.number().int().min(0).max(20).optional().nullable(),
   autoProgress: z.boolean().optional(),
 });
@@ -102,7 +102,7 @@ async function computeAutoProgress(supabase: any, goal: any): Promise<number> {
 
 export const listAthleteGoals = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ studentId: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ studentId: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertOwnership(supabase, userId, data.studentId);
@@ -176,7 +176,7 @@ export const upsertAthleteGoal = createServerFn({ method: "POST" })
 export const setGoalStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ id: z.string().uuid(), status: goalStatusEnum }).parse(i),
+    z.object({ id: z.guid(), status: goalStatusEnum }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -198,7 +198,7 @@ export const setGoalStatus = createServerFn({ method: "POST" })
 export const updateGoalProgress = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ id: z.string().uuid(), currentValue: z.number().min(0) }).parse(i),
+    z.object({ id: z.guid(), currentValue: z.number().min(0) }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -221,7 +221,7 @@ export const updateGoalProgress = createServerFn({ method: "POST" })
 
 export const deleteAthleteGoal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: g } = await supabase

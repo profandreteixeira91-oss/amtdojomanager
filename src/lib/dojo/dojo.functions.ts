@@ -28,7 +28,7 @@ export const listDojoUnits = createServerFn({ method: "GET" })
   });
 
 const unitPayloadSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.guid().optional(),
   name: z.string().min(1).max(120),
   address: z.string().max(400).optional().nullable(),
   phone: z.string().max(40).optional().nullable(),
@@ -67,8 +67,8 @@ const unitPayloadSchema = z.object({
   hours: z.record(z.string(), z.any()).optional().nullable(),
   modalities: z.array(z.string()).optional().nullable(),
   age_ranges: z.array(z.string()).optional().nullable(),
-  coordinator_ids: z.array(z.string().uuid()).optional().nullable(),
-  admin_ids: z.array(z.string().uuid()).optional().nullable(),
+  coordinator_ids: z.array(z.guid()).optional().nullable(),
+  admin_ids: z.array(z.guid()).optional().nullable(),
   metadata: z.record(z.string(), z.any()).optional().nullable(),
 });
 
@@ -95,7 +95,7 @@ export const saveDojoUnit = createServerFn({ method: "POST" })
 
 export const deleteDojoUnit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("dojo_units").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -104,7 +104,7 @@ export const deleteDojoUnit = createServerFn({ method: "POST" })
 
 export const getDojoUnit = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const ownerId = await resolveDojoOwnerId(context);
     const { data: row, error } = await context.supabase
@@ -130,7 +130,7 @@ export const listDojoBelts = createServerFn({ method: "GET" })
 export const saveDojoBelt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    id: z.string().uuid().optional(),
+    id: z.guid().optional(),
     modality: z.string().min(1).max(60),
     name: z.string().min(1).max(80),
     color_hex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -167,7 +167,7 @@ export const saveDojoBelt = createServerFn({ method: "POST" })
 
 export const deleteDojoBelt = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("dojo_belts").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -177,7 +177,7 @@ export const deleteDojoBelt = createServerFn({ method: "POST" })
 export const reorderDojoBelts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    items: z.array(z.object({ id: z.string().uuid(), sort_order: z.number().int().min(0).max(9999) })).min(1).max(500),
+    items: z.array(z.object({ id: z.guid(), sort_order: z.number().int().min(0).max(9999) })).min(1).max(500),
   }).parse(i))
   .handler(async ({ data, context }) => {
     for (const it of data.items) {
@@ -465,7 +465,7 @@ export const saveDojoStudent = createServerFn({ method: "POST" })
     emergency_contact_name: z.string().max(200).optional().nullable(),
     emergency_contact_phone: z.string().max(40).optional().nullable(),
     emergency_contact_relationship: z.string().max(60).optional().nullable(),
-    current_belt_id: z.string().uuid().optional().nullable(),
+    current_belt_id: z.guid().optional().nullable(),
     current_degree: z.number().int().min(0).max(20).optional().nullable(),
     status: z.enum(["active","inactive","frozen"]).optional(),
     notes: z.string().max(20000).optional().nullable(),
@@ -1509,8 +1509,8 @@ export const cancelEnrollment = createServerFn({ method: "POST" })
 export const changeStudentPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    student_id: z.string().uuid(),
-    plan_id: z.string().uuid(),
+    student_id: z.guid(),
+    plan_id: z.guid(),
     due_day: z.number().int().min(1).max(31),
     start_date: z.string(),
     custom_amount: z.number().min(0).nullable().optional(),
@@ -2404,7 +2404,7 @@ export const bulkImportDojoStudents = createServerFn({ method: "POST" })
 export const addStudentReferencePhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    studentId: z.string().uuid(),
+    studentId: z.guid(),
     photoUrl: z.string().url()
   }).parse(i))
   .handler(async ({ data, context }) => {
@@ -2421,7 +2421,7 @@ export const addStudentReferencePhoto = createServerFn({ method: "POST" })
 
 export const deleteStudentReferencePhoto = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("dojo_student_reference_photos")

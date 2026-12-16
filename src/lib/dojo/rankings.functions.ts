@@ -22,7 +22,7 @@ export const getClassRanking = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z.object({
-      classId: z.string().uuid(),
+      classId: z.guid(),
       period: z.enum(["all", "year", "month", "week"]).optional(),
       reference: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }).parse(i),

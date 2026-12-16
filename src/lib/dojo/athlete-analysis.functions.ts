@@ -37,7 +37,7 @@ async function assertStudentOwnership(
 }
 
 
-const idInput = z.object({ studentId: z.string().uuid() });
+const idInput = z.object({ studentId: z.guid() });
 
 // -------- Overview --------
 export const getAthleteOverview = createServerFn({ method: "GET" })
@@ -432,7 +432,7 @@ export const getAthleteInsights = createServerFn({ method: "GET" })
 export const compareAthletes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ a: z.string().uuid(), b: z.string().uuid() }).parse(i),
+    z.object({ a: z.guid(), b: z.guid() }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;

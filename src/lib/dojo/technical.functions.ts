@@ -47,7 +47,7 @@ export const upsertFundamental = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
+        id: z.guid().optional(),
         modality: z.string().trim().min(1),
         name: z.string().trim().min(1).max(120),
         description: z.string().trim().max(500).optional().nullable(),
@@ -84,7 +84,7 @@ export const upsertFundamental = createServerFn({ method: "POST" })
 
 export const deleteFundamental = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase
@@ -139,7 +139,7 @@ export const listStudentTechnicalScores = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z
-      .object({ studentId: z.string().uuid(), modality: z.string().trim().min(1).optional() })
+      .object({ studentId: z.guid(), modality: z.string().trim().min(1).optional() })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
@@ -175,8 +175,8 @@ export const upsertStudentTechnicalScore = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z
       .object({
-        studentId: z.string().uuid(),
-        fundamentalId: z.string().uuid(),
+        studentId: z.guid(),
+        fundamentalId: z.guid(),
         score: z.number().min(0).max(10),
         notes: z.string().trim().max(500).optional().nullable(),
         assessor: z.string().trim().max(120).optional().nullable(),
@@ -204,7 +204,7 @@ export const upsertStudentTechnicalScore = createServerFn({ method: "POST" })
 
 export const deleteStudentTechnicalScore = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { error } = await supabase
@@ -219,7 +219,7 @@ export const deleteStudentTechnicalScore = createServerFn({ method: "POST" })
 // Modalidades do atleta (deriva de current_belts + faixa atual)
 export const listStudentModalities = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ studentId: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ studentId: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertOwnership(supabase, userId, data.studentId);

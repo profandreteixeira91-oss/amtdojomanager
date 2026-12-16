@@ -71,7 +71,7 @@ export const getMyClassRanking = createServerFn({ method: "GET" })
   .validator((i: unknown) =>
     z
       .object({
-        classId: z.string().uuid().optional(),
+        classId: z.guid().optional(),
         period: z.enum(["all", "year", "month", "week"]).optional(),
       })
       .parse(i ?? {}),

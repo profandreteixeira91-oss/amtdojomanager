@@ -27,7 +27,7 @@ import {
 const PAGE = 1000;
 const MAX_PAGES = 30;
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const unitIdSchema = z.string().uuid().nullable().optional();
+const unitIdSchema = z.guid().nullable().optional();
 
 type Sb = SupabaseClient<Database>;
 
@@ -73,7 +73,7 @@ export const attendanceSheet = createServerFn({ method: "GET" })
       .object({
         from: isoDay,
         to: isoDay,
-        classId: z.string().uuid().nullable().optional(),
+        classId: z.guid().nullable().optional(),
         unitId: unitIdSchema,
       })
       .refine((v) => v.to >= v.from, "O fim do período vem antes do início.")

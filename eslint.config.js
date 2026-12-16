@@ -32,6 +32,16 @@ export default tseslint.config(
           ],
         },
       ],
+      // Ids do banco: o Postgres aceita qualquer 8-4-4-4-12 (há contas com ids como 33333333-0000-0000-0000-000000000001),
+      // e o z.string().uuid() do Zod 4 recusa o que não segue a versão/variante do RFC. Use z.guid().
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='uuid'][callee.object.type='CallExpression'][callee.object.callee.property.name='string']",
+          message: "Use z.guid() para ids do banco: z.string().uuid() recusa ids válidos no Postgres.",
+        },
+      ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
     },

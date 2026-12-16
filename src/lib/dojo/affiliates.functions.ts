@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const affiliateSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.guid().optional(),
   affiliation_number: z.string().min(1).max(60).optional(),
   status: z.enum(["em_analise", "ativo", "suspenso", "cancelado"]).optional(),
   academy_name: z.string().min(1).max(200),
@@ -52,7 +52,7 @@ export const listAffiliates = createServerFn({ method: "GET" })
 
 export const getAffiliate = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await (context.supabase as any)
       .from("dojo_affiliates").select("*").eq("id", data.id).maybeSingle();
@@ -87,7 +87,7 @@ export const saveAffiliate = createServerFn({ method: "POST" })
 
 export const deleteAffiliate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await (context.supabase as any)
       .from("dojo_affiliates").delete().eq("id", data.id);
@@ -98,7 +98,7 @@ export const deleteAffiliate = createServerFn({ method: "POST" })
 // ============ FINANCEIRO (usa dojo_invoices existentes) ============
 export const listAffiliateInvoices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ affiliate_id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ affiliate_id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await (context.supabase as any)
       .from("dojo_invoices")
@@ -112,7 +112,7 @@ export const listAffiliateInvoices = createServerFn({ method: "GET" })
 export const createAffiliateInvoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    affiliate_id: z.string().uuid(),
+    affiliate_id: z.guid(),
     description: z.string().min(1).max(300),
     amount: z.number().positive(),
     due_date: z.string(),
@@ -144,7 +144,7 @@ export const createAffiliateInvoice = createServerFn({ method: "POST" })
 // ============ CONTRATOS ============
 export const listAffiliateContracts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ affiliate_id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ affiliate_id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await (context.supabase as any)
       .from("dojo_affiliate_contracts").select("*")
@@ -157,8 +157,8 @@ export const listAffiliateContracts = createServerFn({ method: "GET" })
 export const saveAffiliateContract = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) => z.object({
-    id: z.string().uuid().optional(),
-    affiliate_id: z.string().uuid(),
+    id: z.guid().optional(),
+    affiliate_id: z.guid(),
     title: z.string().max(200).optional(),
     html_content: z.string().min(1),
     variables: z.record(z.string(), z.any()).optional().nullable(),
@@ -180,7 +180,7 @@ export const saveAffiliateContract = createServerFn({ method: "POST" })
 
 export const deleteAffiliateContract = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await (context.supabase as any)
       .from("dojo_affiliate_contracts").delete().eq("id", data.id);

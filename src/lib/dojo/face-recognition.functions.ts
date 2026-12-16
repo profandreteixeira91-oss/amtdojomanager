@@ -9,9 +9,9 @@ export const startFaceRecognition = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z.object({
       photoUrl: z.string().url(),
-      classId: z.string().uuid(),
-      unitId: z.string().uuid(),
-      lessonHistoryId: z.string().uuid().optional().nullable(),
+      classId: z.guid(),
+      unitId: z.guid(),
+      lessonHistoryId: z.guid().optional().nullable(),
     }).parse(i)
   )
   .handler(async ({ data, context }) => {
@@ -114,10 +114,10 @@ export const confirmSmartCheckins = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z.object({
-      classPhotoId: z.string().uuid(),
+      classPhotoId: z.guid(),
       confirms: z.array(z.object({
-        faceId: z.string().uuid().optional(), // if we had face IDs, but we'll use student IDs for simplicity in this demo
-        studentId: z.string().uuid(),
+        faceId: z.guid().optional(), // if we had face IDs, but we'll use student IDs for simplicity in this demo
+        studentId: z.guid(),
         status: z.enum(['confirmed', 'visitor', 'ignored'])
       }))
     }).parse(i)
@@ -189,7 +189,7 @@ export const confirmSmartCheckins = createServerFn({ method: "POST" })
 
 export const getSmartCheckinDetails = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ classPhotoId: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ classPhotoId: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const supa = context.supabase;
     

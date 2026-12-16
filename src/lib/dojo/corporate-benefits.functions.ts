@@ -292,7 +292,7 @@ export const listMyCorporateBeneficiaries = createServerFn({ method: "GET" })
   .validator((i: unknown) =>
     z.object({
       provider: providerSchema.optional(),
-      studentId: z.string().uuid().optional(),
+      studentId: z.guid().optional(),
       limit: z.number().int().min(1).max(200).default(100),
     }).parse(i ?? {}),
   )
@@ -314,7 +314,7 @@ export const listMyCorporateBeneficiaries = createServerFn({ method: "GET" })
 
 export const getStudentCorporateBenefits = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ studentId: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ studentId: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("dojo_corporate_beneficiaries")
@@ -330,7 +330,7 @@ export const upsertStudentCorporateBenefit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z.object({
-      studentId: z.string().uuid(),
+      studentId: z.guid(),
       provider: providerSchema,
       enabled: z.boolean(),
       beneficiaryCode: z.string().max(80).optional().nullable(),
@@ -463,7 +463,7 @@ export const syncCorporateBeneficiary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z.object({
-      studentId: z.string().uuid(),
+      studentId: z.guid(),
       provider: providerSchema,
     }).parse(i),
   )
@@ -540,7 +540,7 @@ export const validateCorporateBenefit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z.object({
-      studentId: z.string().uuid(),
+      studentId: z.guid(),
       provider: providerSchema,
     }).parse(i),
   )

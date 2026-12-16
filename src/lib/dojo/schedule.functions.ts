@@ -325,8 +325,8 @@ export const syncStudentClasses = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
     z.object({
-      student_id: z.string().uuid(),
-      class_ids: z.array(z.string().uuid()),
+      student_id: z.guid(),
+      class_ids: z.array(z.guid()),
       modality: z.string().optional(),
     }).parse(i),
   )

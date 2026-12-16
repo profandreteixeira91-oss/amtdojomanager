@@ -201,7 +201,7 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
     z
       .object({
         ...signupFields,
-        codeId: z.string().uuid(),
+        codeId: z.guid(),
         code: z.string().trim().regex(/^\d{6}$/, "O código tem 6 números."),
         password: z.string().min(8).max(72),
         planCode: z.enum(["essencial", "profissional", "premium"]),

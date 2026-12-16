@@ -24,7 +24,7 @@ const MAX_ATTENDANCE_PAGES = 20;
 export const dojoRadar = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ unitId: z.string().uuid().nullable().optional() }).parse(i ?? {}),
+    z.object({ unitId: z.guid().nullable().optional() }).parse(i ?? {}),
   )
   .handler(async ({ data, context }): Promise<{ today: string; alerts: RadarAlert[] }> => {
     const sb = context.supabase;

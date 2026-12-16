@@ -69,8 +69,8 @@ const QuoteInput = z.object({
   to_zip: z.string().min(8),
   items: z.array(
     z.object({
-      product_id: z.string().uuid(),
-      variant_id: z.string().uuid().nullable().optional(),
+      product_id: z.guid(),
+      variant_id: z.guid().nullable().optional(),
       quantity: z.number().int().positive(),
       // Preço unitário efetivamente pago pelo cliente (após atacado/descontos).
       // Quando informado, o seguro do Melhor Envio será exatamente igual ao
@@ -251,7 +251,7 @@ export const adminMelhorEnvioBalance = createServerFn({ method: "GET" })
     };
   });
 
-const OrderIdInput = z.object({ order_id: z.string().uuid() });
+const OrderIdInput = z.object({ order_id: z.guid() });
 
 /**
  * Cota o envio para um pedido existente usando o CEP salvo em shipping_address.
@@ -340,7 +340,7 @@ export const adminMelhorEnvioQuoteOrder = createServerFn({ method: "POST" })
   });
 
 const AddToCartInput = z.object({
-  order_id: z.string().uuid(),
+  order_id: z.guid(),
   service_id: z.number().int().positive(),
   service_name: z.string().optional(),
   agency_id: z.number().int().positive().optional(),
@@ -362,7 +362,7 @@ export const adminMelhorEnvioAddToCart = createServerFn({ method: "POST" })
     return addShippingToCart(order, data);
   });
 
-const CartIdsInput = z.object({ order_ids: z.array(z.string().uuid()).min(1) });
+const CartIdsInput = z.object({ order_ids: z.array(z.guid()).min(1) });
 
 /**
  * Faz checkout dos itens no carrinho do Melhor Envio (paga com saldo da conta).
@@ -428,7 +428,7 @@ export const adminMelhorEnvioSenderOptions = createServerFn({ method: "GET" })
 
 export const adminMelhorEnvioPrepare = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => z.object({ order_id: z.string().uuid(), service_id: z.number().int().positive() }).parse(input))
+  .validator((input: unknown) => z.object({ order_id: z.guid(), service_id: z.number().int().positive() }).parse(input))
   .handler(async ({ data, context }) => {
     const { assertSaasOwner } = await import("@/lib/auth/is-saas-owner");
     await assertSaasOwner(context);
@@ -442,7 +442,7 @@ export const adminMelhorEnvioSaveRecipient = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(async (input: unknown) => {
     const { RecipientSchema } = await import("./shipping-preflight");
-    return z.object({ order_id: z.string().uuid(), recipient: RecipientSchema }).parse(input);
+    return z.object({ order_id: z.guid(), recipient: RecipientSchema }).parse(input);
   })
   .handler(async ({ data, context }) => {
     const { assertSaasOwner } = await import("@/lib/auth/is-saas-owner");
@@ -464,7 +464,7 @@ export const adminMelhorEnvioSaveVolumes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(async (input: unknown) => {
     const { ShipmentVolumesSchema } = await import("./shipping-preflight");
-    return z.object({ order_id: z.string().uuid(), volumes: ShipmentVolumesSchema }).parse(input);
+    return z.object({ order_id: z.guid(), volumes: ShipmentVolumesSchema }).parse(input);
   })
   .handler(async ({ data, context }) => {
     const { assertSaasOwner } = await import("@/lib/auth/is-saas-owner");

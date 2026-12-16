@@ -7,7 +7,7 @@ import { z } from "zod";
  * formas de pagamento aceitas para o tipo da cobrança (Financeiro › Formas de pagamento) + status AMT Pay.
  */
 export const getPublicInvoice = createServerFn({ method: "GET" })
-  .validator((i) => z.object({ invoiceId: z.string().uuid() }).parse(i))
+  .validator((i) => z.object({ invoiceId: z.guid() }).parse(i))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inv, error } = await supabaseAdmin

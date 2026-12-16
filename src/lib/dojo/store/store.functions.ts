@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getStoreProvider, computeWholesalePrice, type StoreProduct } from "./provider";
 
-const UUID = z.string().uuid();
+const UUID = z.guid();
 
 /* ============================================================
    CATÁLOGO

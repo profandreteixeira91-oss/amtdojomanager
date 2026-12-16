@@ -458,10 +458,10 @@ export const retroactiveCheckin = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z
       .object({
-        studentId: z.string().uuid("Aluno inválido"),
+        studentId: z.guid("Aluno inválido"),
         checkedInAt: z.string().min(10).max(40),
-        unitId: z.string().uuid().optional().nullable(),
-        classId: z.string().uuid().optional().nullable(),
+        unitId: z.guid().optional().nullable(),
+        classId: z.guid().optional().nullable(),
         notes: z.string().max(400).optional().nullable(),
       })
       .parse(i),

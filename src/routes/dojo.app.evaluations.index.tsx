@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 const searchSchema = z.object({
   aba: z.enum(["aplicar", "concluidas"]).optional(),
   nova: z.coerce.number().optional(),
-  aluno: z.string().uuid().optional(),
+  aluno: z.guid().optional(),
 });
 
 export const Route = createFileRoute("/dojo/app/evaluations/")({

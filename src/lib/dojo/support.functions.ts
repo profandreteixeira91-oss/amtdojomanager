@@ -99,7 +99,7 @@ export const createTicket = createServerFn({ method: "POST" })
 
 export const getTicketWithMessages = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((i: { ticketId: string }) => z.object({ ticketId: z.string().uuid() }).parse(i))
+  .validator((i: { ticketId: string }) => z.object({ ticketId: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: ticket, error } = await context.supabase
       .from("dojo_support_tickets")
@@ -127,7 +127,7 @@ export const getTicketWithMessages = createServerFn({ method: "GET" })
 export const postMessage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: { ticketId: string; body: string }) =>
-    z.object({ ticketId: z.string().uuid(), body: z.string().trim().min(1).max(4000) }).parse(i),
+    z.object({ ticketId: z.guid(), body: z.string().trim().min(1).max(4000) }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const admin = await isAdmin(context);
@@ -182,7 +182,7 @@ export const setTicketStatus = createServerFn({ method: "POST" })
   .validator((i: { ticketId: string; status: string }) =>
     z
       .object({
-        ticketId: z.string().uuid(),
+        ticketId: z.guid(),
         status: z.enum(["aberto", "em_atendimento", "resolvido", "fechado"]),
       })
       .parse(i),

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 
 // ============ ESCALA (view consolidada) ============
 

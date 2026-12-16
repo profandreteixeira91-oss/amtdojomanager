@@ -502,7 +502,7 @@ export const selfCheckin = createServerFn({ method: "POST" })
       lat: z.number().min(-90).max(90).optional().nullable(),
       lng: z.number().min(-180).max(180).optional().nullable(),
       accuracy: z.number().min(0).max(100000).optional().nullable(),
-      classId: z.string().uuid().optional().nullable(),
+      classId: z.guid().optional().nullable(),
 
     }).parse(i ?? {}),
   )

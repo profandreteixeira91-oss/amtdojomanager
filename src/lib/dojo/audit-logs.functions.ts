@@ -11,7 +11,7 @@ export const listAuditLogs = createServerFn({ method: "POST" })
       .object({
         eventType: z.string().max(60).optional(),
         entityType: z.string().max(30).optional(),
-        entityId: z.string().uuid().optional(),
+        entityId: z.guid().optional(),
         gateway: z.string().max(30).optional(),
         from: z.string().optional(),
         to: z.string().optional(),

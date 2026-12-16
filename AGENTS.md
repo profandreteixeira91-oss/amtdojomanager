@@ -154,6 +154,8 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
   `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
   anterior a ele e fica em Ajuda › Novidades.
+- Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
+  8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`

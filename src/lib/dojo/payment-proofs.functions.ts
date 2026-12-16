@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 
-const UUID = z.string().uuid();
+const UUID = z.guid();
 const MIME = z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"]);
 
 async function admin(): Promise<any> {

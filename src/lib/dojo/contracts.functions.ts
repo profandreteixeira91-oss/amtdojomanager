@@ -16,7 +16,7 @@ export const getMyAcademyForContract = createServerFn({ method: "GET" })
 
 
 
-const uuid = z.string().uuid();
+const uuid = z.guid();
 
 const templateSchema = z.object({
   id: uuid.optional(),

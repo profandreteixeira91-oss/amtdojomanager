@@ -153,7 +153,7 @@ export const listBankAccounts = createServerFn({ method: "GET" })
 export const saveBankAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ id: z.string().uuid().optional(), account: bankAccountSchema }).parse(i),
+    z.object({ id: z.guid().optional(), account: bankAccountSchema }).parse(i),
   )
   .handler(async ({ data, context }) => {
     if (data.id) {
@@ -365,7 +365,7 @@ export const listWalletTransactions = createServerFn({ method: "POST" })
           .enum(["pix", "card", "boleto", "link", "cash", "transfer", "internal", "other"])
           .optional(),
         status: z.enum(["pending", "available", "blocked", "reversed"]).optional(),
-        studentId: z.string().uuid().optional(),
+        studentId: z.guid().optional(),
         limit: z.number().int().min(1).max(500).default(100).optional(),
       })
       .parse(i ?? {}),
@@ -498,7 +498,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         amount: z.number().positive(),
         pix_key: z.string().max(140).optional().nullable(),
         pix_key_type: z.enum(["cpf", "cnpj", "email", "phone", "random"]).optional().nullable(),
-        bank_account_id: z.string().uuid().optional(),
+        bank_account_id: z.guid().optional(),
         notes: z.string().max(500).optional().nullable(),
       })
       .parse(i),
@@ -627,7 +627,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
  */
 export const retryWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
+  .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: wd } = await context.supabase
       .from("dojo_withdrawals")
