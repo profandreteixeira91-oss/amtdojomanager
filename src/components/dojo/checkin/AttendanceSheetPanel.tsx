@@ -56,6 +56,7 @@ function periodTitle(kind: SheetPeriodKind, from: string, to: string): string {
 const CELL_CLS: Record<string, string> = {
   P: "bg-emerald-500/10 font-bold text-emerald-600",
   F: "bg-red-500/10 font-bold text-red-600",
+  R: "bg-sky-500/10 font-semibold text-sky-600",
   "-": "text-muted-foreground/50",
   "": "",
 };
@@ -112,7 +113,7 @@ export function AttendanceSheetPanel() {
       branding,
       title: `Lista de presença — ${title}`,
       subtitle: `${PERIOD_LABEL[kind]} · ${tables.length === 1 ? tables[0].className : `${tables.length} turmas`} · emitida em ${formatBR(today)}`,
-      bodyHtml: `${SHEET_STYLE}${body}<p class="legend">P = presente · F = falta · – = antes da entrada na turma ou aluno avulso · em branco = aula de hoje ou futura, ainda sem presença.</p>`,
+      bodyHtml: `${SHEET_STYLE}${body}<p class="legend">P = presente · F = falta · R = recesso (não conta como falta) · – = antes da entrada na turma ou aluno avulso · em branco = aula de hoje ou futura, ainda sem presença.</p>`,
       orientation: "landscape",
       marginMm: 8,
       showPageNumbers: true,
@@ -332,6 +333,7 @@ const SHEET_STYLE = `<style>
   table.att td.F { font-weight: 700; color: #b91c1c; }
   table.att td.P { font-weight: 700; }
   table.att td.dash { color: #aaa; }
+  table.att td.R { color: #0369a1; }
   table.att tr:nth-child(even) td { background: #fafafa; }
   .legend { font-size: 9.5px; color: #555; margin-top: 6px; }
   .sign { display: flex; gap: 40px; margin-top: 28px; }

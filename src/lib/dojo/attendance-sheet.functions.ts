@@ -5,6 +5,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PRESENT_STATUSES } from "@/lib/dojo/attendance-status";
 import { addDaysISO, brDayStart, dayISO, todayISO } from "@/lib/dates";
+import { recessDaysBetween } from "@/lib/dojo/recess";
+import { ownerRecess } from "@/lib/dojo/recess.server";
 import {
   ABSENT_DAYS,
   ATTENDANCE_WINDOW_DAYS,
@@ -112,7 +114,7 @@ export const attendanceSheet = createServerFn({ method: "GET" })
       const classIds = classes.map((c) => c.id);
       if (!classIds.length) return { today: todayISO(), from: data.from, to: data.to, tables: [] };
 
-      const [roster, students, attendance] = await Promise.all([
+      const [roster, students, attendance, recess] = await Promise.all([
         sb
           .from("dojo_class_students")
           .select("class_id, student_id, enrolled_at, status")
@@ -127,6 +129,7 @@ export const attendanceSheet = createServerFn({ method: "GET" })
           brDayStart(data.from).toISOString(),
           brDayStart(addDaysISO(data.to, 1)).toISOString(),
         ),
+        ownerRecess(sb, owner, data.from),
       ]);
       if (roster.error) throw new Error(roster.error.message);
       if (students.error) throw new Error(students.error.message);
@@ -143,6 +146,7 @@ export const attendanceSheet = createServerFn({ method: "GET" })
         })),
         students: (students.data ?? []) as { id: string; full_name: string; status: string }[],
         attendance: attendance.filter((a) => !a.class_id || classIds.includes(a.class_id)),
+        recess,
       });
       return { today: todayISO(), from: data.from, to: data.to, tables };
     },
@@ -194,7 +198,7 @@ export const absenceReport = createServerFn({ method: "GET" })
         .eq("owner_id", owner)
         .eq("status", "active");
       if (unit) studentQ = studentQ.or(`unit_id.eq.${unit},unit_id.is.null`);
-      const [students, roster, attendance] = await Promise.all([
+      const [students, roster, attendance, recess] = await Promise.all([
         studentQ,
         sb
           .from("dojo_class_students")
@@ -207,6 +211,7 @@ export const absenceReport = createServerFn({ method: "GET" })
           unit,
           brDayStart(addDaysISO(today, -ATTENDANCE_WINDOW_DAYS)).toISOString(),
         ),
+        ownerRecess(sb, owner, addDaysISO(today, -ATTENDANCE_WINDOW_DAYS)),
       ]);
       if (students.error) throw new Error(students.error.message);
       if (roster.error) throw new Error(roster.error.message);
@@ -242,23 +247,35 @@ export const absenceReport = createServerFn({ method: "GET" })
         prev30: prev30[s.id] ?? 0,
       });
 
-      const absent = findAbsentStudents(list, lastCheckin, today, minDays).map((a) =>
+      const absent = findAbsentStudents(list, lastCheckin, today, minDays, recess).map((a) =>
         toRow(a.s, a),
       );
       const absentIds = new Set(absent.map((a) => a.studentId));
-      const dropping = list
+      // Treinando bem menos: metade ou menos do ritmo da janela anterior. Com recesso, cada janela conta as aulas no
+      // ritmo dos seus dias sem recesso (recesso não é queda); sem recesso, os números são os próprios contadores.
+      const activeLast = 30 - recessDaysBetween(addDaysISO(cut30, 1), today, recess);
+      // A janela anterior vai de hoje - 60 até hoje - 30 (o início da busca): 31 dias.
+      const activePrev = 31 - recessDaysBetween(addDaysISO(today, -60), cut30, recess);
+      const recessNote = activeLast < 30 || activePrev < 31 ? ", sem contar o recesso" : "";
+      const paceLast = (id: string) => ((last30[id] ?? 0) * 30) / Math.max(1, activeLast);
+      const pacePrev = (id: string) => ((prev30[id] ?? 0) * 31) / Math.max(1, activePrev);
+      const dropping = (activeLast >= 7 && activePrev >= 7 ? list : [])
         .filter((s) => !absentIds.has(s.id))
-        .filter((s) => (prev30[s.id] ?? 0) >= 4 && (last30[s.id] ?? 0) * 2 <= (prev30[s.id] ?? 0))
+        .filter((s) => (prev30[s.id] ?? 0) >= 4 && paceLast(s.id) * 2 <= pacePrev(s.id))
         .map((s) => {
           const last = lastCheckin[s.id] ?? null;
           const days = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86400000) : 0;
           return toRow(s, {
             last,
             days,
-            detail: `${last30[s.id] ?? 0} aulas nos últimos 30 dias (${prev30[s.id]} nos 30 anteriores)`,
+            detail: `${last30[s.id] ?? 0} aulas nos últimos 30 dias (${prev30[s.id]} nos 30 anteriores${recessNote})`,
           });
         })
-        .sort((a, b) => a.last30 / Math.max(1, a.prev30) - b.last30 / Math.max(1, b.prev30));
+        .sort(
+          (a, b) =>
+            paceLast(a.studentId) / Math.max(1, pacePrev(a.studentId)) -
+            paceLast(b.studentId) / Math.max(1, pacePrev(b.studentId)),
+        );
 
       return { today, minDays, usesCheckin: attendance.length > 0, absent, dropping };
     },

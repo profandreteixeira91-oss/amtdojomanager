@@ -63,6 +63,38 @@ async function filterByAcademyPrefs(
   return studentIds.filter((id) => !disabledOwners.has(ownerOf.get(id) ?? ""));
 }
 
+/**
+ * Recesso da academia (Minha conta › Recesso, regras em src/lib/dojo/recess.ts): avisos automáticos de aula não saem
+ * (nem push nem WhatsApp) para alunos de academia em recesso hoje. Financeiro e avisos do dono passam.
+ */
+async function filterByRecess(
+  studentIds: string[],
+  category: StudentNotificationCategory | undefined,
+): Promise<string[]> {
+  const { RECESS_BLOCKED_CATEGORIES, isRecessDay } = await import("@/lib/dojo/recess");
+  if (!category || !RECESS_BLOCKED_CATEGORIES.has(category) || studentIds.length === 0) {
+    return studentIds;
+  }
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: students, error } = await supabaseAdmin
+    .from("dojo_students")
+    .select("id, owner_id")
+    .in("id", studentIds);
+  if (error) {
+    console.warn(
+      "[push:student] falha ao ler alunos para o recesso, seguindo com envio:",
+      error.message,
+    );
+    return studentIds;
+  }
+  const { todayISO } = await import("@/lib/dates");
+  const { loadRecessByOwner } = await import("@/lib/dojo/recess.server");
+  const today = todayISO();
+  const ownerOf = new Map((students ?? []).map((s) => [s.id, s.owner_id]));
+  const recess = await loadRecessByOwner(Array.from(new Set(ownerOf.values())), today);
+  return studentIds.filter((id) => !isRecessDay(today, recess.get(ownerOf.get(id) ?? "") ?? []));
+}
+
 /** Envia o mesmo push a vários alunos (avisos, mudança de grade…). */
 export async function sendPushToStudents(
   studentIds: Array<string | null | undefined>,
@@ -71,7 +103,7 @@ export async function sendPushToStudents(
 ): Promise<PushDeliveryResult> {
   try {
     const unique = Array.from(new Set(studentIds.filter((id): id is string => !!id)));
-    const allowed = await filterByAcademyPrefs(unique, category);
+    const allowed = await filterByRecess(await filterByAcademyPrefs(unique, category), category);
     if (allowed.length === 0) return { ...EMPTY_DELIVERY };
 
     const { enqueueStudentWhatsApp } = await import("@/lib/whatsapp/dojo-whatsapp.server");

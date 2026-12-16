@@ -151,6 +151,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - Check-in › Lista de presença e Ausências: P/F por dia de aula saem só de `src/lib/dojo/attendance-sheet.ts`, e a
   lista de "faltando muito" usa `findAbsentStudents` do `radar.ts` (a mesma regra do Radar);
   `attendance-sheet.functions.ts` só busca as linhas. O PDF usa `openBrandedPrintDocument`.
+- Recesso (Minha conta › Recesso, `dojo_recess_periods`, academia toda): as regras ficam só em `src/lib/dojo/recess.ts`.
+  No recesso, os avisos automáticos de aula (`RECESS_BLOCKED_CATEGORIES`: lembrete de aula, mudança de grade,
+  confirmação de presença) não saem, barrados em `sendPushToStudents` (push e WhatsApp); financeiro e avisos que o dono
+  manda saem. Faltas não contam: "R" na lista de presença, dias de recesso fora dos dias sem treinar
+  (`findAbsentStudents`) e do "treinando bem menos", e da frequência esperada da análise do atleta. Categoria nova de
+  aviso automático de aula entra em `RECESS_BLOCKED_CATEGORIES`; conta nova de falta ou frequência desconta o recesso.
 - Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
   `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
   anterior a ele e fica em Ajuda › Novidades.

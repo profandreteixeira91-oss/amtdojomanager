@@ -100,6 +100,14 @@ export const Route = createFileRoute("/api/public/hooks/send-class-reminders")({
         }
 
         const { weekday, minuteOfDay, dateISO } = localParts(new Date(), TIMEZONE);
+        // Recesso da academia (recess.ts): sem lembrete de aula nos dias de recesso.
+        const { isRecessDay } = await import("@/lib/dojo/recess");
+        const { loadRecess } = await import("@/lib/dojo/recess.server");
+        const recessToday = new Map<string, boolean>();
+        const inRecess = async (ownerId: string) => {
+          if (!recessToday.has(ownerId)) recessToday.set(ownerId, isRecessDay(dateISO, await loadRecess(ownerId, dateISO)));
+          return recessToday.get(ownerId) === true;
+        };
         let scanned = 0;
         let sent = 0;
         let skipped = 0;
@@ -128,6 +136,7 @@ export const Route = createFileRoute("/api/public/hooks/send-class-reminders")({
             if (!offsets.includes(off)) continue;
             const cls = s.dojo_classes as { name?: string; status?: string } | null;
             if (cls?.status && cls.status !== "active") continue;
+            if (await inRecess(s.owner_id)) continue;
             scanned++;
 
             const { data: enrolls } = await db

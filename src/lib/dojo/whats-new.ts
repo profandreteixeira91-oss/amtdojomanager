@@ -165,6 +165,25 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-16-recesso",
+    title: "Novidade: recesso da academia",
+    intro: "Vai parar nas férias? Cadastre o recesso e o sistema cuida dos avisos e das faltas desses dias.",
+    sections: [
+      {
+        title: "Minha conta",
+        items: [
+          {
+            title: "Recesso",
+            text: "Escolha as datas do recesso: os alunos não recebem os lembretes de aula, os avisos de financeiro continuam e as faltas desses dias não contam (na lista de presença o dia vira “R”). O botão “Avisar os alunos” publica o aviso no Quadro de Avisos.",
+            to: "/dojo/app/account",
+            search: { tab: "recess" },
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-15-checkin",
     title: "Novidade: lista de presença em PDF e ausências",
     intro: "O Check-in ganhou a lista de chamada de cada turma, pronta para imprimir, e a lista de quem está faltando muito.",

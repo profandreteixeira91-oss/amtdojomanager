@@ -7094,6 +7094,48 @@ export type Database = {
           },
         ]
       }
+      dojo_recess_periods: {
+        Row: {
+          announcement_id: string | null
+          created_at: string
+          end_date: string
+          id: string
+          owner_id: string
+          start_date: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id?: string | null
+          created_at?: string
+          end_date: string
+          id?: string
+          owner_id: string
+          start_date: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          announcement_id?: string | null
+          created_at?: string
+          end_date?: string
+          id?: string
+          owner_id?: string
+          start_date?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_recess_periods_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dojo_referral_codes: {
         Row: {
           code: string

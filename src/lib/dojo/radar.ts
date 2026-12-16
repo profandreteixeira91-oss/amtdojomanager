@@ -13,6 +13,8 @@
  *   aniversariantes dos próximos 7 dias e quem volta do trancamento nos próximos 7 dias.
  */
 
+import { daysWithoutRecess, shiftDay, type RecessPeriod } from "@/lib/dojo/recess";
+
 export const ABSENT_DAYS = 14;
 export const ATTENDANCE_WINDOW_DAYS = 60;
 export const MIN_CHECKINS = 5;
@@ -72,6 +74,8 @@ export type RadarInput = {
   proofsToReview: number;
   /** Contratos de aluno enviados e ainda sem assinatura. */
   contractsUnsigned: { student_id: string; sent_at: string | null }[];
+  /** Recessos da academia (recess.ts): os dias deles não contam como dias sem treinar. */
+  recess?: RecessPeriod[];
 };
 
 const TONE_ORDER: Record<RadarTone, number> = { critical: 0, warning: 1, info: 2, good: 3 };
@@ -172,7 +176,13 @@ export function buildRadar(input: RadarInput): RadarAlert[] {
 
   // Alunos sumidos (só para quem usa o check-in).
   if (input.checkinsInWindow >= MIN_CHECKINS) {
-    const absent = findAbsentStudents(input.students, input.lastCheckin, today);
+    const absent = findAbsentStudents(
+      input.students,
+      input.lastCheckin,
+      today,
+      ABSENT_DAYS,
+      input.recess,
+    );
     if (absent.length) {
       alerts.push({
         id: "absent_students",
@@ -356,20 +366,35 @@ export function findAbsentStudents<S extends RadarStudent>(
   lastCheckin: Record<string, string>,
   today: string,
   minDays: number = ABSENT_DAYS,
+  recess: readonly RecessPeriod[] = [],
 ): AbsentStudent<S>[] {
   const absent: AbsentStudent<S>[] = [];
+  // Dias de recesso (Minha conta › Recesso) não contam como dias sem treinar.
+  const windowDays = daysWithoutRecess(
+    shiftDay(today, -(ATTENDANCE_WINDOW_DAYS + 1)),
+    today,
+    recess,
+  );
   for (const s of students) {
     if (s.status !== "active") continue;
-    const enrolledDays = daysBetween(day(s.created_at), today);
+    const enrolledDays = daysWithoutRecess(day(s.created_at), today, recess);
     if (enrolledDays < minDays) continue;
     const last = lastCheckin[s.id] ?? null;
     if (last) {
-      const d = daysBetween(last, today);
-      if (d >= minDays) absent.push({ s, days: d, last, detail: `última aula há ${d} dias` });
-    } else if (enrolledDays > ATTENDANCE_WINDOW_DAYS) {
+      const d = daysWithoutRecess(last, today, recess);
+      const real = daysBetween(last, today);
+      if (d >= minDays) {
+        const detail =
+          d === real
+            ? `última aula há ${d} dias`
+            : `última aula há ${real} dias (${d} sem contar o recesso)`;
+        absent.push({ s, days: d, last, detail });
+      }
+    } else if (daysBetween(day(s.created_at), today) > ATTENDANCE_WINDOW_DAYS) {
+      if (windowDays < minDays) continue;
       absent.push({
         s,
-        days: ATTENDANCE_WINDOW_DAYS + 1,
+        days: windowDays,
         last: null,
         detail: `mais de ${ATTENDANCE_WINDOW_DAYS} dias sem treinar`,
       });

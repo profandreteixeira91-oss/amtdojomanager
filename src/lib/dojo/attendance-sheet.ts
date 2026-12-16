@@ -9,17 +9,21 @@
  * - P: o aluno tem check-in naquele dia nessa turma; check-in sem turma conta para as turmas do aluno que têm aula
  *   no dia. F: dia de aula da grade já passado (antes de hoje) sem check-in; na aula extra, quem não foi fica com "–". Antes da entrada na turma: "–". Hoje (sem presença ainda) e dias futuros: vazio
  *   (a lista impressa serve também para marcar à mão).
+ * - R: dia de recesso da academia (Minha conta › Recesso, `recess.ts`) sem presença: não é falta nem entra na
+ *   frequência. Presença no recesso (treino livre) continua P.
  * - Alunos: os vínculos ativos da turma (`dojo_class_students`), mais quem fez check-in na turma no período sem
  *   estar matriculado nela (marcado como avulso). Alunos inativos ou trancados ficam de fora, salvo se têm
  *   presença no período.
  */
+
+import { isRecessDay, type RecessPeriod } from "@/lib/dojo/recess";
 
 export type SheetClass = { id: string; name: string; weekdays: number[] };
 export type SheetRosterRow = { class_id: string; student_id: string; enrolled_at: string | null };
 export type SheetStudent = { id: string; full_name: string; status: string };
 export type SheetAttendance = { student_id: string; class_id: string | null; day: string };
 
-export type SheetCell = "P" | "F" | "-" | "";
+export type SheetCell = "P" | "F" | "R" | "-" | "";
 
 export type SheetRow = {
   studentId: string;
@@ -43,6 +47,8 @@ export type SheetInput = {
   roster: SheetRosterRow[];
   students: SheetStudent[];
   attendance: SheetAttendance[];
+  /** Recessos da academia: os dias deles viram "R" (sem falta). */
+  recess?: RecessPeriod[];
 };
 
 /** Período máximo da lista (dias). Acima disso a tabela fica ilegível e a busca, pesada. */
@@ -63,6 +69,7 @@ const weekdayOf = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
 
 export function buildAttendanceSheet(input: SheetInput): SheetTable[] {
   const { from, to, today } = input;
+  const recess = input.recess ?? [];
   const period = eachDay(from, to);
   const studentById = new Map(input.students.map((s) => [s.id, s]));
 
@@ -122,6 +129,7 @@ export function buildAttendanceSheet(input: SheetInput): SheetTable[] {
           p += 1;
           return "P";
         }
+        if (isRecessDay(d, recess)) return "R";
         // Hoje e depois: a aula pode não ter acontecido ainda (só vira falta a partir de amanhã).
         if (d >= today) return "";
         // Aula extra (dia fora da grade aberto por uma presença): quem não foi não leva falta.

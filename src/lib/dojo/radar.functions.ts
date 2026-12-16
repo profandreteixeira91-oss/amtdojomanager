@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PRESENT_STATUSES } from "@/lib/dojo/attendance-status";
 import { addDaysISO, brDayStart, dayISO, todayISO } from "@/lib/dates";
+import { ownerRecess } from "@/lib/dojo/recess.server";
 import {
   ATTENDANCE_WINDOW_DAYS,
   buildRadar,
@@ -127,6 +128,7 @@ export const dojoRadar = createServerFn({ method: "GET" })
       contractsUnsigned: (
         (contracts.data ?? []) as { student_id: string; sent_at: string | null }[]
       ).filter((c) => ids.has(c.student_id)),
+      recess: await ownerRecess(sb, owner, addDaysISO(today, -ATTENDANCE_WINDOW_DAYS)),
     });
     return { today, alerts };
   });

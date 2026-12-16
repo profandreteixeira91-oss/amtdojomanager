@@ -205,6 +205,17 @@ export const getAthletePerformanceScore = createServerFn({ method: "GET" })
     
     // Fallback caso não tenha turmas ou ocorrências para não dividir por zero
     if (expectedClasses === 0) expectedClasses = 36; // 3x semana padrão
+
+    // Recesso da academia (recess.ts): as aulas desses dias não são esperadas.
+    {
+      const { todayISO, addDaysISO } = await import("@/lib/dates");
+      const { recessDaysBetween } = await import("@/lib/dojo/recess");
+      const { ownerRecess } = await import("@/lib/dojo/recess.server");
+      const today = todayISO();
+      const from = addDaysISO(today, -89);
+      const off = recessDaysBetween(from, today, await ownerRecess(supabase, userId, from));
+      if (off > 0) expectedClasses = Math.max(1, Math.round((expectedClasses * (90 - off)) / 90));
+    }
     
     const freqScore = Math.min(100, (totalPresents / expectedClasses) * 100);
 

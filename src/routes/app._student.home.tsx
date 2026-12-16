@@ -11,7 +11,8 @@ import { getStudentAppConfig, getActiveAppNews } from "@/lib/student-app/config.
 import { listMyAnnouncements } from "@/lib/student/announcements.functions";
 import { getMyClassRanking } from "@/lib/student/ranking.functions";
 import { DEFAULT_CONFIG, type HomeBlock, type FeatureKey } from "@/lib/student-app/schema";
-import { Activity, AlertTriangle, ChevronRight, Megaphone, Pin, Star, Trophy, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, CalendarOff, ChevronRight, Megaphone, Pin, Star, Trophy, Wallet } from "lucide-react";
+import { getMyRecessNotice } from "@/lib/dojo/recess.functions";
 import { studentAppIcon } from "@/lib/student-app/icons";
 import { NextClassCard, useNow } from "@/components/student/NextClassCard";
 import { useMyAgenda } from "@/components/student/MyClassesScreen";
@@ -100,6 +101,7 @@ function HomePage() {
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-2xl grid-cols-1 gap-5">
+      <RecessNotice />
       {!hasWelcome && !hasNextBlock && nextCard}
       {blocks.map((block) => (
         <div key={block.id} className="contents">
@@ -125,6 +127,26 @@ function HomePage() {
       {config.features.ranking !== false && <RankingWidget />}
       <PerformanceLink />
     </div>
+  );
+}
+
+/** Recesso da academia em andamento ou nos próximos 15 dias (Minha conta › Recesso do dono, regras em recess.ts). */
+function RecessNotice() {
+  const recessFn = useServerFn(getMyRecessNotice);
+  const { data } = useQuery({ queryKey: ["student", "recess"], queryFn: () => recessFn(), staleTime: 10 * 60_000 });
+  if (!data) return null;
+  return (
+    <Card className="flex items-start gap-3 p-4">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white" style={{ background: brand }}>
+        <CalendarOff className="h-5 w-5" />
+      </span>
+      <div className="min-w-0">
+        <div className="text-[15px] font-bold text-neutral-900">
+          {data.active ? `${data.title}: estamos de recesso` : `${data.title}: ${data.range}`}
+        </div>
+        <div className="mt-0.5 text-[13px] text-neutral-500">{data.summary}</div>
+      </div>
+    </Card>
   );
 }
 

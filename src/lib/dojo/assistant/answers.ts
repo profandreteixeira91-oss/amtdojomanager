@@ -941,7 +941,7 @@ A frequência de cada aluno fica no perfil dele › “Frequência” (calendár
 2. Escolha a turma ou deixe “Todas as turmas” (cada turma sai na própria página).
 3. Clique em “Gerar PDF / imprimir” e, na janela que abrir, em “Imprimir / PDF” (para salvar, escolha “Salvar como PDF”).
 
-Cada coluna é um dia de aula da turma (os dias da semana dos horários dela): **P** = presente, **F** = falta, **–** = antes de o aluno entrar na turma, em branco = aula de hoje (enquanto não há presença) ou futura (dá para imprimir antes e marcar à mão). No fim de cada linha ficam as presenças, as faltas e a frequência em %. Check-in sem turma conta para as turmas do aluno que têm aula no dia; quem treinou sem estar na turma aparece como “avulso”. A lista respeita a unidade escolhida no topo.`,
+Cada coluna é um dia de aula da turma (os dias da semana dos horários dela): **P** = presente, **F** = falta, **R** = recesso da academia (não conta como falta nem entra na frequência), **–** = antes de o aluno entrar na turma, em branco = aula de hoje (enquanto não há presença) ou futura (dá para imprimir antes e marcar à mão). No fim de cada linha ficam as presenças, as faltas e a frequência em %. Check-in sem turma conta para as turmas do aluno que têm aula no dia; quem treinou sem estar na turma aparece como “avulso”. A lista respeita a unidade escolhida no topo.`,
     tela: "/dojo/app/checkin",
     relacionadas: ["presencas", "ausencias", "checkin-manual"],
   },
@@ -959,9 +959,33 @@ Cada coluna é um dia de aula da turma (os dias da semana dos horários dela): *
 - **Alunos faltando muito**: alunos ativos sem check-in há 14 dias ou mais (dá para trocar para 7, 21 ou 30 dias). É a mesma regra dos “Alunos sumidos” do [Radar da Academia](/dojo/app); quem entrou há menos tempo que o prazo não aparece.
 - **Treinando bem menos**: quem ainda vem, mas fez metade ou menos das aulas do mês anterior (com pelo menos 4 aulas antes).
 
+Os dias de [recesso](/dojo/app/account?tab=recess) não contam como dias sem treinar, e o “treinando bem menos” compara o ritmo dos dias sem recesso.
+
 Cada nome abre a ficha do aluno, e o botão “PDF” imprime as duas listas. A análise só aparece se a academia usou o check-in nos últimos 60 dias.`,
     tela: "/dojo/app/checkin",
-    relacionadas: ["radar", "lista-presenca", "presencas"],
+    relacionadas: ["radar", "lista-presenca", "presencas", "recesso"],
+  },
+  {
+    id: "recesso",
+    tema: "Minha conta",
+    perguntas: [
+      "Como configuro o recesso da academia?",
+      "férias de fim de ano",
+      "academia fechada por alguns dias",
+      "parar os lembretes de aula nas férias",
+      "não contar falta no recesso",
+      "avisar os alunos do recesso",
+    ],
+    resposta: `Em [Minha conta](/dojo/app/account?tab=recess) › aba “Recesso”: dê um nome (ex.: Recesso de fim de ano), escolha as datas “De” e “Até” e clique em “Cadastrar recesso”. Vale para a academia toda, e dá para cadastrar vários períodos (um de cada vez nas mesmas datas).
+
+Durante o recesso:
+- os alunos **não recebem** os avisos automáticos de aula: lembrete de aula, mudança de grade e confirmação de presença (no app e no WhatsApp);
+- os avisos de **financeiro continuam** (vencimento, atraso, pagamento recebido) e as mensalidades não param; para parar a cobrança de um aluno, use o trancamento;
+- **faltas não contam**: na [lista de presença](/dojo/app/checkin?aba=lista) o dia aparece como **R**, e o Radar e as Ausências não contam esses dias. Quem treinar no recesso ganha a presença normalmente.
+
+O botão “Avisar os alunos” publica um aviso fixado no Quadro de Avisos (“Não teremos aulas de … a …. Voltamos na …”) e notifica os alunos; ele sai do quadro no dia da volta. No app do aluno, um cartão na página inicial mostra o recesso desde 15 dias antes até o fim.`,
+    tela: "/dojo/app/account",
+    relacionadas: ["ausencias", "lista-presenca", "radar"],
   },
   {
     id: "ranking",

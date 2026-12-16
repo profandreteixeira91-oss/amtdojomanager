@@ -407,9 +407,18 @@ function inline(text: string, onNavigate: () => void): ReactNode[] {
     if (m.index > last) out.push(<Fragment key={k++}>{text.slice(last, m.index)}</Fragment>);
     if (m[1] != null) {
       out.push(<strong key={k++}>{m[1]}</strong>);
-    } else if (/^\/dojo\/app(\/|$)/.test(m[3])) {
+    } else if (/^\/dojo\/app(\/|$|\?)/.test(m[3])) {
+      // Link com parâmetros (ex.: /dojo/app/account?tab=recess): o roteador recebe o caminho e o search separados.
+      const [path, query] = m[3].split("?");
+      const search = query ? Object.fromEntries(new URLSearchParams(query)) : undefined;
       out.push(
-        <Link key={k++} to={m[3]} onClick={onNavigate} className="font-medium text-primary underline underline-offset-2">
+        <Link
+          key={k++}
+          to={path}
+          search={search as never}
+          onClick={onNavigate}
+          className="font-medium text-primary underline underline-offset-2"
+        >
           {m[2]}
         </Link>,
       );

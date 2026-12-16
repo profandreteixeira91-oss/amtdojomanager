@@ -15,12 +15,13 @@ import { toast } from "sonner";
 import { useUnsavedChanges } from "@/components/common/UnsavedChangesGuard";
 import {
   User as UserIcon, Building2, Palette, CreditCard, Shield,
-  Bell, Monitor, Plug, Upload, Trash2, Save, KeyRound, LogOut, History, Loader2,
+  Bell, Monitor, Plug, Upload, Trash2, Save, KeyRound, LogOut, History, Loader2, CalendarOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCepLookup } from "@/hooks/useCepLookup";
 import { useQueryClient } from "@tanstack/react-query";
 import { DocumentsTab } from "@/components/dojo/account/DocumentsTab";
+import { RecessTab } from "@/components/dojo/account/RecessTab";
 import { useServerFn } from "@tanstack/react-start";
 import { listMySubscriptionPayments } from "@/lib/dojo/subscription.functions";
 import { PasswordStrength, isPasswordStrong } from "@/components/auth/PasswordStrength";
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/dojo/app/account")({
 
 type TabKey =
   | "personal" | "academy" | "brand" | "subscription"
-  | "documents" | "security" | "notifications" | "sessions" | "integrations";
+  | "documents" | "recess" | "security" | "notifications" | "sessions" | "integrations";
 
 const TABS: { key: TabKey; label: string; icon: any }[] = [
   { key: "personal", label: "Dados Pessoais", icon: UserIcon },
@@ -46,6 +47,7 @@ const TABS: { key: TabKey; label: string; icon: any }[] = [
   { key: "brand", label: "Identidade Visual", icon: Palette },
   { key: "subscription", label: "Assinatura", icon: CreditCard },
   { key: "documents", label: "Documentos", icon: Upload },
+  { key: "recess", label: "Recesso", icon: CalendarOff },
   { key: "security", label: "Segurança", icon: Shield },
   { key: "notifications", label: "Notificações", icon: Bell },
   { key: "sessions", label: "Sessões Ativas", icon: Monitor },
@@ -67,8 +69,10 @@ const PLACEMENTS: { key: string; label: string }[] = [
 ];
 
 function AccountPage() {
-  const { onboarding } = Route.useSearch();
-  const [tab, setTab] = useState<TabKey>(onboarding ? "academy" : "personal");
+  const { onboarding, tab: tabParam } = Route.useSearch();
+  const [tab, setTab] = useState<TabKey>(
+    onboarding ? "academy" : TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : "personal",
+  );
   const queryClient = useQueryClient();
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<any>({});
@@ -282,6 +286,7 @@ function AccountPage() {
             <SessionsTab user={user} onSignOutAll={signOutAll} />
           )}
           {tab === "documents" && <DocumentsTab />}
+          {tab === "recess" && <RecessTab />}
           {tab === "integrations" && <IntegrationsTab />}
         </div>
       </div>
