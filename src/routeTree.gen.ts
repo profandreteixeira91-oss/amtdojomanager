@@ -34,6 +34,7 @@ import { Route as DojoDemonstracaoRouteImport } from './routes/dojo.demonstracao
 import { Route as DojoOnboardingRouteImport } from './routes/dojo.onboarding'
 import { Route as DojoPlanosRouteImport } from './routes/dojo.planos'
 import { Route as DojoPrivacidadeRouteImport } from './routes/dojo.privacidade'
+import { Route as DojoSistemaParaAcademiaDeArtesMarciaisRouteImport } from './routes/dojo.sistema-para-academia-de-artes-marciais'
 import { Route as DojoTermosRouteImport } from './routes/dojo.termos'
 import { Route as FerramentasCalculadoraTicketMedioRouteImport } from './routes/ferramentas.calculadora-ticket-medio'
 import { Route as FerramentasCronometroDeRoundsRouteImport } from './routes/ferramentas.cronometro-de-rounds'
@@ -310,6 +311,12 @@ const DojoPrivacidadeRoute = DojoPrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => DojoRoute,
 } as any)
+const DojoSistemaParaAcademiaDeArtesMarciaisRoute =
+  DojoSistemaParaAcademiaDeArtesMarciaisRouteImport.update({
+    id: '/sistema-para-academia-de-artes-marciais',
+    path: '/sistema-para-academia-de-artes-marciais',
+    getParentRoute: () => DojoRoute,
+  } as any)
 const DojoTermosRoute = DojoTermosRouteImport.update({
   id: '/termos',
   path: '/termos',
@@ -1141,6 +1148,7 @@ export interface FileRoutesByFullPath {
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
+  '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
@@ -1316,6 +1324,7 @@ export interface FileRoutesByTo {
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
+  '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
@@ -1483,6 +1492,7 @@ export interface FileRoutesById {
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
+  '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
@@ -1662,6 +1672,7 @@ export interface FileRouteTypes {
     | '/dojo/onboarding'
     | '/dojo/planos'
     | '/dojo/privacidade'
+    | '/dojo/sistema-para-academia-de-artes-marciais'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
@@ -1837,6 +1848,7 @@ export interface FileRouteTypes {
     | '/dojo/onboarding'
     | '/dojo/planos'
     | '/dojo/privacidade'
+    | '/dojo/sistema-para-academia-de-artes-marciais'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
@@ -2003,6 +2015,7 @@ export interface FileRouteTypes {
     | '/dojo/onboarding'
     | '/dojo/planos'
     | '/dojo/privacidade'
+    | '/dojo/sistema-para-academia-de-artes-marciais'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
@@ -2372,6 +2385,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/dojo/privacidade'
       preLoaderRoute: typeof DojoPrivacidadeRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/sistema-para-academia-de-artes-marciais': {
+      id: '/dojo/sistema-para-academia-de-artes-marciais'
+      path: '/sistema-para-academia-de-artes-marciais'
+      fullPath: '/dojo/sistema-para-academia-de-artes-marciais'
+      preLoaderRoute: typeof DojoSistemaParaAcademiaDeArtesMarciaisRouteImport
       parentRoute: typeof DojoRoute
     }
     '/dojo/termos': {
@@ -3886,6 +3906,7 @@ interface DojoRouteChildren {
   DojoOnboardingRoute: typeof DojoOnboardingRoute
   DojoPlanosRoute: typeof DojoPlanosRoute
   DojoPrivacidadeRoute: typeof DojoPrivacidadeRoute
+  DojoSistemaParaAcademiaDeArtesMarciaisRoute: typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
   DojoTermosRoute: typeof DojoTermosRoute
   DojoIndexRoute: typeof DojoIndexRoute
   DojoCertificateEditorIdRoute: typeof DojoCertificateEditorIdRoute
@@ -3903,6 +3924,8 @@ const DojoRouteChildren: DojoRouteChildren = {
   DojoOnboardingRoute: DojoOnboardingRoute,
   DojoPlanosRoute: DojoPlanosRoute,
   DojoPrivacidadeRoute: DojoPrivacidadeRoute,
+  DojoSistemaParaAcademiaDeArtesMarciaisRoute:
+    DojoSistemaParaAcademiaDeArtesMarciaisRoute,
   DojoTermosRoute: DojoTermosRoute,
   DojoIndexRoute: DojoIndexRoute,
   DojoCertificateEditorIdRoute: DojoCertificateEditorIdRoute,

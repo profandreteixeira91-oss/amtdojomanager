@@ -43,6 +43,14 @@ export const DOJO_PUBLIC_PAGES: Array<{
     lastmod: "2026-11-10",
   },
   {
+    path: "/dojo/sistema-para-academia-de-artes-marciais",
+    title: "Sistema para academia de artes marciais",
+    summary: "O que um sistema para academia de luta precisa ter (faixas e graus, presença, mensalidades, competições e app do aluno) e como o Dojo Manager resolve cada ponto.",
+    priority: "0.9",
+    changefreq: "monthly",
+    lastmod: "2026-12-16",
+  },
+  {
     path: "/ferramentas/calculadora-ticket-medio",
     title: "Calculadora de Ticket Médio para Academias",
     summary: "Ferramenta gratuita: ticket médio atual e quanto cobrar por aluno para cobrir despesas e atingir a meta de lucro.",
