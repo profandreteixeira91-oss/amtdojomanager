@@ -41,7 +41,7 @@ const TITLE = "Sistema para Academia de Artes Marciais: o que precisa ter | AMT 
 const DESC =
   "Faixas e graus, critério de graduação, presença, mensalidades no PIX e app do aluno: veja o que um sistema para academia de artes marciais precisa ter. Teste grátis.";
 
-const startingPrice = `R$ ${formatBRL(SAAS_PLANS.essencial.price)}`;
+const startingPrice = `R$ ${formatBRL(SAAS_PLANS.inicio.price)}`;
 
 const FAQS: Array<{ q: string; a: string }> = [
   {

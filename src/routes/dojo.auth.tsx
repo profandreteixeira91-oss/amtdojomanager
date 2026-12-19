@@ -21,7 +21,7 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import { maskPhone } from "@/lib/br-masks";
-import { SAAS_PLANS, SAAS_PLAN_ORDER, formatBRL, type SaasPlanCode } from "@/lib/dojo/saas-plans";
+import { SAAS_PLANS, SAAS_PLAN_CODES, SAAS_PLAN_ORDER, formatBRL, type SaasPlanCode } from "@/lib/dojo/saas-plans";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,7 +52,7 @@ import { getReferralInvite } from "@/lib/dojo/referral.functions";
 const searchSchema = z.object({
   redirect: z.string().optional(),
   mode: z.enum(["signin", "signup"]).optional().catch(undefined),
-  plan: z.enum(["essencial", "profissional", "premium"]).optional().catch(undefined),
+  plan: z.enum(SAAS_PLAN_CODES).optional().catch(undefined),
 });
 
 
@@ -659,7 +659,7 @@ function DojoAuthPage() {
                         Comparar planos
                       </Link>
                     </div>
-                    <div role="radiogroup" aria-label="Plano" className="grid grid-cols-3 gap-1.5">
+                    <div role="radiogroup" aria-label="Plano" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                       {SAAS_PLAN_ORDER.map((c) => (
                         <button
                           key={c}

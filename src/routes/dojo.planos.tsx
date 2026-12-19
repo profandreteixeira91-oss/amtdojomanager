@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { ArrowLeft, ArrowRight, Check, Minus, Sparkles } from "lucide-react";
@@ -8,7 +9,9 @@ import { dojoPageHead, dojoSoftwareApplication } from "@/lib/dojo/seo";
 import {
   PLAN_COMPARISON,
   SAAS_PLANS,
+  SAAS_PLAN_CODES,
   SAAS_PLAN_ORDER,
+  annualPrice,
   formatBRL,
   planHasFeature,
   type ComparisonRow,
@@ -19,7 +22,7 @@ import {
 // (/dojo/auth?mode=signup&plan=…). O teste de 14 dias já começa nesse plano.
 
 const searchSchema = z.object({
-  plan: z.enum(["essencial", "profissional", "premium"]).optional().catch(undefined),
+  plan: z.enum(SAAS_PLAN_CODES).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/dojo/planos")({
@@ -27,7 +30,7 @@ export const Route = createFileRoute("/dojo/planos")({
   head: () =>
     dojoPageHead({
       title: "Planos e preços do sistema para academias | AMT Dojo Manager",
-      description: `Compare os planos Essencial, Profissional e Premium do AMT Dojo Manager a partir de R$ ${SAAS_PLANS.essencial.price.toFixed(2).replace(".", ",")}/mês. Teste grátis por 14 dias no plano escolhido, sem cartão.`,
+      description: `Compare os planos Início, Essencial, Profissional e Premium do AMT Dojo Manager a partir de R$ ${formatBRL(SAAS_PLANS.inicio.price)}/mês, ou no anual com 2 meses grátis. Teste grátis por 14 dias no plano escolhido, sem cartão.`,
       path: "/dojo/planos",
       jsonLd: [dojoSoftwareApplication()],
       breadcrumb: [
@@ -44,6 +47,8 @@ function PlansPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const selected: SaasPlanCode = search.plan ?? FEATURED;
+  // Só muda a vitrine: o período (mensal ou anual) é escolhido ao assinar, depois do teste.
+  const [annual, setAnnual] = useState(false);
 
   const select = (plan: SaasPlanCode) =>
     navigate({ to: "/dojo/planos", search: { plan }, replace: true, resetScroll: false });
@@ -80,14 +85,39 @@ function PlansPage() {
             Compare o que cada plano inclui, escolha o seu e crie a conta. O teste grátis já começa no plano escolhido — e
             você pode trocar quando quiser.
           </p>
+          <div
+            role="radiogroup"
+            aria-label="Forma de pagamento"
+            className="mx-auto mt-6 inline-flex rounded-full border border-black/10 bg-white p-1 text-sm font-semibold shadow-sm"
+          >
+            {[
+              { value: false, label: "Mensal" },
+              { value: true, label: "Anual · 2 meses grátis" },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                role="radio"
+                aria-checked={annual === o.value}
+                onClick={() => setAnnual(o.value)}
+                className={
+                  "rounded-full px-4 py-2 transition " +
+                  (annual === o.value ? "bg-[#111111] text-white" : "text-[#111111]/70 hover:text-[#111111]")
+                }
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Cartões */}
-        <div role="radiogroup" aria-label="Planos" className="mx-auto mt-10 grid max-w-6xl gap-5 md:grid-cols-3">
+        <div role="radiogroup" aria-label="Planos" className="mx-auto mt-10 grid max-w-7xl gap-5 md:grid-cols-2 xl:grid-cols-4">
           {SAAS_PLAN_ORDER.map((code) => {
             const p = SAAS_PLANS[code];
             const isSel = selected === code;
-            const [reais, centavos] = formatBRL(p.price).split(",");
+            const yearly = annualPrice(code);
+            const [reais, centavos] = formatBRL(annual ? Math.floor((yearly / 12) * 100) / 100 : p.price).split(",");
             return (
               <div
                 key={code}
@@ -134,6 +164,11 @@ function PlansPage() {
                   </span>
                   <span className="text-sm font-medium text-[#111111]/60">/mês</span>
                 </div>
+                <p className="mt-1 text-xs text-[#111111]/55">
+                  {annual
+                    ? `R$ ${formatBRL(yearly)} por ano (10 meses pagos, 12 de uso)`
+                    : `ou R$ ${formatBRL(yearly)} no anual (2 meses grátis)`}
+                </p>
                 <ul className="mt-5 flex-1 space-y-2 text-sm">
                   {p.highlights.map((h) => (
                     <li key={h} className="flex items-start gap-2">
@@ -167,10 +202,10 @@ function PlansPage() {
             Compare tudo o que cada plano inclui
           </h2>
           <div className="mt-8 overflow-x-auto rounded-3xl border border-black/10 bg-white shadow-sm">
-            <table className="w-full min-w-[640px] border-collapse text-sm">
+            <table className="w-full min-w-[760px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-black/10">
-                  <th scope="col" className="w-[40%] px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#111111]/50">
+                  <th scope="col" className="w-[34%] px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-[#111111]/50">
                     Recurso
                   </th>
                   {SAAS_PLAN_ORDER.map((code) => (
@@ -194,7 +229,7 @@ function PlansPage() {
                   <tr>
                     <th
                       scope="colgroup"
-                      colSpan={4}
+                      colSpan={SAAS_PLAN_ORDER.length + 1}
                       className="bg-[#fafafa] px-5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-[#111111]/55"
                     >
                       {g.group}

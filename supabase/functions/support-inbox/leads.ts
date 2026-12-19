@@ -179,7 +179,7 @@ export function leadMessage(step: number, ctx: LeadMessageCtx): string {
   }
   if (step === 3) {
     const perDay = brl(Math.ceil((ctx.cheapest.price / 30) * 100) / 100);
-    return `${hi} Sobre o investimento: o plano *${ctx.cheapest.name}* custa ${brl(ctx.cheapest.price)} por mês, cerca de ${perDay} por dia. *Sem fidelidade e sem multa*: você cancela quando quiser, pelo próprio painel.\n\nE o que mais toma tempo do professor, cobrar mensalidade e conferir quem pagou, fica no automático:\n• O aluno vê a mensalidade no app e paga com o Pix da sua academia, direto na sua conta\n• Ele manda o comprovante e o sistema confere e dá baixa sozinho\n• No plano Profissional, o lembrete do vencimento vai sozinho pelo WhatsApp da academia, já com o Pix copia e cola\n\n${TRIAL_DAYS} dias grátis para testar, sem cartão de crédito:\n${TRIAL_URL}\n\nFicou dúvida sobre qual plano escolher? Me pergunta aqui.${SIGN}${OUT}`;
+    return `${hi} Sobre o investimento: o plano *${ctx.cheapest.name}* custa ${brl(ctx.cheapest.price)} por mês, cerca de ${perDay} por dia. *Sem fidelidade e sem multa*: você cancela quando quiser, pelo próprio painel. No plano anual, você paga 10 meses e usa 12.\n\nE o que mais toma tempo do professor, cobrar mensalidade e conferir quem pagou, fica no automático:\n• O aluno vê a mensalidade no app e paga com o Pix da sua academia, direto na sua conta\n• Ele manda o comprovante e o sistema confere e dá baixa sozinho\n• A partir do plano Essencial, o lembrete do vencimento vai sozinho pelo WhatsApp da academia, já com o Pix copia e cola\n\n${TRIAL_DAYS} dias grátis para testar, sem cartão de crédito:\n${TRIAL_URL}\n\nFicou dúvida sobre qual plano escolher? Me pergunta aqui.${SIGN}${OUT}`;
   }
   return `${hi} Vou parar de te mandar mensagens por aqui para não incomodar. 🙏\n\nQuando quiser organizar a academia, o teste grátis continua valendo: ${TRIAL_DAYS} dias sem cartão de crédito e implantação gratuita.\n${TRIAL_URL}\n\nQualquer dúvida, é só chamar aqui. Bons treinos! 🥋${SIGN}`;
 }
@@ -477,7 +477,7 @@ export async function runLeads(
   }
   if (!opts.ignoreHours && !isLeadHours(now)) return { ...result, skipped: "fora do horário (8h às 21h)" };
 
-  const cheap = due.length ? await cheapest() : { name: "Essencial", price: 99.9 };
+  const cheap = due.length ? await cheapest() : { name: "Início", price: 69.9 };
   // Uma mensagem automática a cada 2 dias por celular, contando as outras sequências (pacing.ts).
   const autoSends = due.length ? await loadAutoSends(sb) : emptyAutoSends();
   for (const { lead, step } of due) {

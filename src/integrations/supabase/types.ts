@@ -8810,6 +8810,7 @@ export type Database = {
       }
       dojo_subscriptions: {
         Row: {
+          billing_period: string
           cancelled_at: string | null
           created_at: string
           currency: string
@@ -8834,6 +8835,7 @@ export type Database = {
           payment_method: string | null
           plan_amount: number
           plan_code: string
+          price_table: string
           status: string
           subscription_type: string | null
           trial_ends_at: string | null
@@ -8841,6 +8843,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          billing_period?: string
           cancelled_at?: string | null
           created_at?: string
           currency?: string
@@ -8865,12 +8868,14 @@ export type Database = {
           payment_method?: string | null
           plan_amount?: number
           plan_code?: string
+          price_table?: string
           status?: string
           subscription_type?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
         Update: {
+          billing_period?: string
           cancelled_at?: string | null
           created_at?: string
           currency?: string
@@ -8895,6 +8900,7 @@ export type Database = {
           payment_method?: string | null
           plan_amount?: number
           plan_code?: string
+          price_table?: string
           status?: string
           subscription_type?: string | null
           trial_ends_at?: string | null

@@ -127,14 +127,14 @@ export async function fetchMpPayment(paymentId: string): Promise<any> {
 }
 
 /**
- * Pagamento PIX aprovado: ativa a assinatura e avança o vencimento um mês a
- * partir do vencimento do ciclo (pagar adiantado não encurta o mês seguinte).
+ * Pagamento PIX aprovado: ativa a assinatura e avança o vencimento um mês (ou 12, no plano anual) a
+ * partir do vencimento do ciclo (pagar adiantado não encurta o período seguinte).
  * Idempotente: só avança uma vez por pagamento.
  */
 export async function applyApprovedSubscriptionPix(admin: Admin, subId: string, payment: any): Promise<boolean> {
   const { data: sub } = await admin
     .from("dojo_subscriptions")
-    .select("id, owner_id, last_payment_id, current_payment_status, next_due_date, next_charge_due_date")
+    .select("id, owner_id, last_payment_id, current_payment_status, next_due_date, next_charge_due_date, billing_period")
     .eq("id", subId)
     .maybeSingle();
   if (!sub) return false;
@@ -149,7 +149,7 @@ export async function applyApprovedSubscriptionPix(admin: Admin, subId: string, 
   const today = new Date().toISOString().slice(0, 10);
   const base = sub.next_due_date && sub.next_due_date > today ? sub.next_due_date : today;
   const next = addDays(base, 0);
-  next.setMonth(next.getMonth() + 1);
+  next.setMonth(next.getMonth() + (sub.billing_period === "annual" ? 12 : 1));
   const nextISO = next.toISOString().slice(0, 10);
 
   const { data: changed } = await admin

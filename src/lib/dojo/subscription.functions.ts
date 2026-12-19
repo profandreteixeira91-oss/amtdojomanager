@@ -1,7 +1,10 @@
 // Assinatura SaaS do AMT Dojo Manager — Mercado Pago Assinaturas (preapproval).
-// Planos (saas-plans.ts): Essencial, Profissional e Premium para contas novas,
-// com 14 dias de teste no Premium. Contas anteriores aos planos ficam em
-// `legacy` e continuam cobradas exatamente como antes (PLAN_AMOUNT).
+// Planos (saas-plans.ts): Início, Essencial, Profissional e Premium para contas
+// novas, com 14 dias de teste. Contas anteriores aos planos ficam em `legacy` e
+// continuam cobradas exatamente como antes (PLAN_AMOUNT). Valor de cada cobrança:
+// `planChargeAmount` com a tabela de preços da assinatura (`price_table`: quem
+// assinava antes de dez/2026 mantém o preço), o período (mensal ou anual) e, no
+// Premium da tabela atual, as unidades extras.
 // Usa o MERCADOPAGO_ACCESS_TOKEN da própria AMT (não o do dono).
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
@@ -11,13 +14,19 @@ import { DOJO_HOST, dojoOriginFromRequest } from "@/lib/dojo-hosts";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 import {
   SAAS_PLANS,
+  SAAS_PLAN_CODES,
   effectivePlanCode,
+  extraUnits,
   isSaasPlanCode,
+  normalizePriceTable,
+  planChargeAmount,
   planLimits,
+  type BillingPeriod,
   type SaasPlanCode,
 } from "@/lib/dojo/saas-plans";
 
-const planCodeSchema = z.enum(["essencial", "profissional", "premium"]);
+const planCodeSchema = z.enum(SAAS_PLAN_CODES);
+const billingPeriodSchema = z.enum(["monthly", "annual"]);
 
 const MP_BASE = "https://api.mercadopago.com";
 
@@ -56,13 +65,48 @@ function isInTrial(sub: { status?: string | null; trial_ends_at?: string | null 
   return sub.status === "trialing" || sub.status === "pending";
 }
 
-/** Valor mensal de uma assinatura: legacy mantém o valor antigo. */
-export function subscriptionAmount(sub: SubscriptionAmountInput): number {
-  return chargeOverride(sub) ?? (isSaasPlanCode(sub.plan_code) ? SAAS_PLANS[sub.plan_code].price : PLAN_AMOUNT);
+/**
+ * Valor da próxima cobrança: legacy mantém o valor antigo; plano novo usa a tabela da assinatura, o período e as
+ * unidades ativas (Premium da tabela atual). Um valor avulso da AMT para o vencimento vale por cima.
+ */
+export function subscriptionAmount(sub: SubscriptionAmountInput, activeUnits = 0): number {
+  return (
+    chargeOverride(sub) ??
+    (isSaasPlanCode(sub.plan_code)
+      ? planChargeAmount({
+          planCode: sub.plan_code,
+          priceTable: sub.price_table,
+          billingPeriod: sub.billing_period,
+          activeUnits,
+        })
+      : PLAN_AMOUNT)
+  );
+}
+
+/** Igual a `subscriptionAmount`, contando as unidades ativas quando o plano cobra unidade extra. */
+export async function subscriptionAmountNow(sub: SubscriptionAmountInput & { owner_id: string }): Promise<number> {
+  const units = needsUnitCount(sub) ? await countActiveUnits(sub.owner_id) : 0;
+  return subscriptionAmount(sub, units);
+}
+
+function needsUnitCount(sub: SubscriptionAmountInput): boolean {
+  return isSaasPlanCode(sub.plan_code) && extraUnits(sub.plan_code, normalizePriceTable(sub.price_table), 1_000_000) > 0;
+}
+
+async function countActiveUnits(ownerId: string): Promise<number> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { count } = await supabaseAdmin
+    .from("dojo_units")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", ownerId)
+    .eq("active", true);
+  return count ?? 0;
 }
 
 export type SubscriptionAmountInput = {
   plan_code?: string | null;
+  price_table?: string | null;
+  billing_period?: string | null;
   next_due_date?: string | null;
   next_charge_amount?: number | string | null;
   next_charge_due_date?: string | null;
@@ -80,10 +124,17 @@ export function chargeOverride(sub: SubscriptionAmountInput): number | null {
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : null;
 }
 
-function subscriptionReason(planCode: string | null | undefined): string {
+function subscriptionReason(planCode: string | null | undefined, period?: string | null): string {
   return isSaasPlanCode(planCode)
-    ? `AMT Dojo Manager — Plano ${SAAS_PLANS[planCode].name}`
+    ? `AMT Dojo Manager — Plano ${SAAS_PLANS[planCode].name}${period === "annual" ? " (anual)" : ""}`
     : "AMT Dojo Manager — Assinatura mensal";
+}
+
+/** Recorrência do Mercado Pago: todo mês ou a cada 12 meses (anual). */
+function mpRecurrence(period: string | null | undefined) {
+  return period === "annual"
+    ? { frequency: 12, frequency_type: "months" as const }
+    : { frequency: 1, frequency_type: "months" as const };
 }
 
 /**
@@ -92,25 +143,51 @@ function subscriptionReason(planCode: string | null | undefined): string {
  * servidor (o dono não altera plano/valor — trigger no banco).
  */
 async function preparePlanForCheckout(
-  sub: { id: string } & SubscriptionAmountInput,
+  sub: { id: string; owner_id: string } & SubscriptionAmountInput,
   planCode: SaasPlanCode | undefined,
-): Promise<{ amount: number; planCode: string }> {
+  period?: BillingPeriod,
+): Promise<{ amount: number; planCode: string; period: BillingPeriod }> {
   if (!isSaasPlanCode(sub.plan_code)) {
-    return { amount: chargeOverride(sub) ?? PLAN_AMOUNT, planCode: "legacy" };
+    return { amount: chargeOverride(sub) ?? PLAN_AMOUNT, planCode: "legacy", period: "monthly" };
   }
   const chosen = planCode ?? sub.plan_code;
-  // Valor avulso do vencimento atual (pró-rata) vale enquanto o plano não muda.
-  const override = chosen === sub.plan_code ? chargeOverride(sub) : null;
-  const price = override ?? SAAS_PLANS[chosen].price;
+  const chosenPeriod: BillingPeriod = period ?? (sub.billing_period === "annual" ? "annual" : "monthly");
   if (chosen !== sub.plan_code) {
+    // Limites do plano escolhido: não dá para ativar um plano menor que o uso atual.
+    await assertUsageFits(sub.owner_id, chosen);
+  }
+  const same = chosen === sub.plan_code && chosenPeriod === (sub.billing_period ?? "monthly");
+  // Valor avulso do vencimento atual (pró-rata) vale enquanto plano e período não mudam.
+  const override = same ? chargeOverride(sub) : null;
+  const units = await countActiveUnits(sub.owner_id);
+  const price =
+    override ??
+    planChargeAmount({ planCode: chosen, priceTable: sub.price_table, billingPeriod: chosenPeriod, activeUnits: units });
+  if (!same || Number((sub as { plan_amount?: unknown }).plan_amount) !== price) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("dojo_subscriptions")
-      .update({ plan_code: chosen, plan_amount: price } as never)
+      .update({ plan_code: chosen, plan_amount: price, billing_period: chosenPeriod } as never)
       .eq("id", sub.id);
     if (error) throw new Error(error.message);
   }
-  return { amount: price, planCode: chosen };
+  return { amount: price, planCode: chosen, period: chosenPeriod };
+}
+
+/** O uso atual (alunos ativos, unidades, logins de equipe) cabe nos limites do plano? Senão, explica o que passa. */
+async function assertUsageFits(ownerId: string, planCode: SaasPlanCode): Promise<void> {
+  const target = SAAS_PLANS[planCode];
+  const usage = await countPlanUsage(ownerId);
+  const over: string[] = [];
+  if (target.limits.students !== null && usage.students > target.limits.students)
+    over.push(`${usage.students} alunos ativos (limite ${target.limits.students})`);
+  if (target.limits.units !== null && usage.units > target.limits.units)
+    over.push(`${usage.units} unidades ativas (limite ${target.limits.units})`);
+  if (target.limits.systemUsers !== null && usage.systemUsers > target.limits.systemUsers)
+    over.push(`${usage.systemUsers} usuários do sistema (limite ${target.limits.systemUsers})`);
+  if (over.length) {
+    throw new Error(`O plano ${target.name} não comporta o uso atual: ${over.join(", ")}.`);
+  }
 }
 
 /** Quantos alunos ativos, unidades ativas e logins de equipe o dojo usa hoje. */
@@ -152,17 +229,20 @@ export const getMyPlan = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: sub } = await supabaseAdmin
       .from("dojo_subscriptions")
-      .select("plan_code, plan_amount, status")
+      .select("plan_code, plan_amount, status, price_table, billing_period")
       .eq("owner_id", identity.ownerId)
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     const effective = effectivePlanCode(sub);
     const usage = identity.isOwner ? await countPlanUsage(identity.ownerId) : null;
+    const row = sub as { price_table?: string | null; billing_period?: string | null } | null;
     return {
       planCode: (sub?.plan_code ?? "premium") as string,
       effective,
       status: (sub?.status ?? "trialing") as string,
+      priceTable: normalizePriceTable(row?.price_table),
+      billingPeriod: (row?.billing_period === "annual" ? "annual" : "monthly") as BillingPeriod,
       isLegacy: effective === "legacy",
       limits: planLimits(effective),
       usage,
@@ -197,7 +277,7 @@ export const changeMyPlan = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: sub } = await context.supabase
       .from("dojo_subscriptions")
-      .select("id, plan_code, status, mp_preapproval_id, subscription_type")
+      .select("id, plan_code, status, mp_preapproval_id, subscription_type, price_table, billing_period")
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (!sub) throw new Error("Assinatura não encontrada.");
@@ -208,27 +288,28 @@ export const changeMyPlan = createServerFn({ method: "POST" })
       throw new Error("Escolha o plano ao ativar a assinatura.");
     }
     if (sub.plan_code === data.planCode) return { ok: true as const, planCode: data.planCode };
+    const row = sub as typeof sub & { price_table?: string | null; billing_period?: string | null };
+    if (row.billing_period === "annual") {
+      // O ano já foi pago num plano: a troca no meio do período tem diferença a acertar, feita pela equipe.
+      throw new Error("No plano anual, a troca de plano é feita pela equipe AMT (acertamos a diferença do período). Fale com o suporte.");
+    }
 
     // Downgrade só se o uso atual cabe no plano novo.
-    const target = SAAS_PLANS[data.planCode];
-    const usage = await countPlanUsage(context.userId);
-    const over: string[] = [];
-    if (target.limits.students !== null && usage.students > target.limits.students)
-      over.push(`${usage.students} alunos ativos (limite ${target.limits.students})`);
-    if (target.limits.units !== null && usage.units > target.limits.units)
-      over.push(`${usage.units} unidades ativas (limite ${target.limits.units})`);
-    if (target.limits.systemUsers !== null && usage.systemUsers > target.limits.systemUsers)
-      over.push(`${usage.systemUsers} usuários do sistema (limite ${target.limits.systemUsers})`);
-    if (over.length) {
-      throw new Error(`O plano ${target.name} não comporta o uso atual: ${over.join(", ")}.`);
-    }
+    await assertUsageFits(context.userId, data.planCode);
+    // A tabela de preços da assinatura vale também na troca: cliente antigo segue com o preço antigo.
+    const price = planChargeAmount({
+      planCode: data.planCode,
+      priceTable: row.price_table,
+      billingPeriod: row.billing_period,
+      activeUnits: await countActiveUnits(context.userId),
+    });
 
     if (sub.mp_preapproval_id && sub.subscription_type !== "pix") {
       await mpAmt(`/preapproval/${sub.mp_preapproval_id}`, {
         method: "PUT",
         body: JSON.stringify({
-          reason: subscriptionReason(data.planCode),
-          auto_recurring: { transaction_amount: target.price, currency_id: "BRL" },
+          reason: subscriptionReason(data.planCode, row.billing_period),
+          auto_recurring: { transaction_amount: price, currency_id: "BRL" },
         }),
       });
     }
@@ -236,7 +317,7 @@ export const changeMyPlan = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("dojo_subscriptions")
-      .update({ plan_code: data.planCode, plan_amount: target.price } as never)
+      .update({ plan_code: data.planCode, plan_amount: price } as never)
       .eq("id", sub.id);
     if (error) throw new Error(error.message);
 
@@ -279,6 +360,35 @@ async function mpAmt<T = any>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/**
+ * Premium da tabela atual cobra cada unidade ativa além das incluídas: depois de criar, ativar, desativar ou apagar
+ * uma unidade, o valor da assinatura acompanha (cartão: atualiza o preapproval no MP; PIX: a próxima cobrança já
+ * sai com o valor novo, contado na hora). No anual, a diferença entra na renovação. Nunca quebra quem chamou.
+ */
+export async function syncSubscriptionUnitPrice(ownerId: string): Promise<void> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: sub } = await supabaseAdmin
+      .from("dojo_subscriptions")
+      .select("id, plan_code, plan_amount, status, subscription_type, mp_preapproval_id, price_table, billing_period")
+      .eq("owner_id", ownerId)
+      .maybeSingle();
+    if (!sub || !needsUnitCount(sub as SubscriptionAmountInput)) return;
+    const row = sub as typeof sub & SubscriptionAmountInput;
+    const amount = subscriptionAmount({ ...row, next_charge_amount: null }, await countActiveUnits(ownerId));
+    if (amount === Number(sub.plan_amount)) return;
+    if (sub.status === "active" && sub.subscription_type === "card" && sub.mp_preapproval_id) {
+      await mpAmt(`/preapproval/${sub.mp_preapproval_id}`, {
+        method: "PUT",
+        body: JSON.stringify({ auto_recurring: { transaction_amount: amount, currency_id: "BRL" } }),
+      });
+    }
+    await supabaseAdmin.from("dojo_subscriptions").update({ plan_amount: amount } as never).eq("id", sub.id);
+  } catch (err) {
+    console.error("[assinatura] valor das unidades não atualizado:", (err as Error)?.message ?? err);
+  }
+}
+
 /** Retorna a assinatura atual do dono (ou null). */
 export const getMySubscription = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -313,7 +423,7 @@ export const getMySubscription = createServerFn({ method: "GET" })
 export const startMySubscription = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((i: unknown) =>
-    z.object({ planCode: planCodeSchema.optional() }).parse(i ?? {}),
+    z.object({ planCode: planCodeSchema.optional(), period: billingPeriodSchema.optional() }).parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { data: sub } = await context.supabase
@@ -322,7 +432,7 @@ export const startMySubscription = createServerFn({ method: "POST" })
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (!sub) throw new Error("Assinatura não inicializada");
-    const checkout = await preparePlanForCheckout(sub, data.planCode);
+    const checkout = await preparePlanForCheckout(sub, data.planCode, data.period);
 
     const { data: user } = await context.supabase.auth.getUser();
     const email = user.user?.email;
@@ -336,14 +446,13 @@ export const startMySubscription = createServerFn({ method: "POST" })
     const preapproval = await mpAmt<any>("/preapproval", {
       method: "POST",
       body: JSON.stringify({
-        reason: subscriptionReason(checkout.planCode),
+        reason: subscriptionReason(checkout.planCode, checkout.period),
         external_reference: `dojo_sub:${sub.id}`,
         payer_email: email,
         back_url: backUrl,
         status: "pending",
         auto_recurring: {
-          frequency: 1,
-          frequency_type: "months",
+          ...mpRecurrence(checkout.period),
           transaction_amount: checkout.amount,
           currency_id: "BRL",
         },
@@ -401,6 +510,7 @@ export const subscribeWithCardToken = createServerFn({ method: "POST" })
         cardTokenId: z.string().min(4),
         payerEmail: z.string().email().optional(),
         planCode: planCodeSchema.optional(),
+        period: billingPeriodSchema.optional(),
       })
       .parse(i),
   )
@@ -411,7 +521,7 @@ export const subscribeWithCardToken = createServerFn({ method: "POST" })
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (!sub) throw new Error("Assinatura não inicializada");
-    const checkout = await preparePlanForCheckout(sub, data.planCode);
+    const checkout = await preparePlanForCheckout(sub, data.planCode, data.period);
 
     const { data: userRes } = await context.supabase.auth.getUser();
     const email = data.payerEmail || userRes.user?.email;
@@ -425,15 +535,14 @@ export const subscribeWithCardToken = createServerFn({ method: "POST" })
     const preapproval = await mpAmt<any>("/preapproval", {
       method: "POST",
       body: JSON.stringify({
-        reason: subscriptionReason(checkout.planCode),
+        reason: subscriptionReason(checkout.planCode, checkout.period),
         external_reference: `dojo_sub:${sub.id}`,
         payer_email: email,
         card_token_id: data.cardTokenId,
         back_url: backUrl,
         status: "authorized",
         auto_recurring: {
-          frequency: 1,
-          frequency_type: "months",
+          ...mpRecurrence(checkout.period),
           transaction_amount: checkout.amount,
           currency_id: "BRL",
         },
@@ -525,7 +634,7 @@ export const listMySubscriptionPayments = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data: sub } = await context.supabase
       .from("dojo_subscriptions")
-      .select("id, mp_preapproval_id, status, plan_amount, current_period_end, trial_ends_at")
+      .select("id, mp_preapproval_id, status, plan_amount, current_period_end, trial_ends_at, billing_period")
       .eq("owner_id", context.userId)
       .maybeSingle();
 
@@ -533,7 +642,10 @@ export const listMySubscriptionPayments = createServerFn({ method: "GET" })
     if (sub?.current_period_end && (sub.status === "active" || sub.status === "trialing")) {
       upcoming.push({
         id: `next-${sub.id}`,
-        description: "Próxima mensalidade — AMT Dojo Manager",
+        description:
+          (sub as { billing_period?: string | null }).billing_period === "annual"
+            ? "Próxima anuidade — AMT Dojo Manager"
+            : "Próxima mensalidade — AMT Dojo Manager",
         amount: Number(sub.plan_amount ?? PLAN_AMOUNT),
         due_date: sub.current_period_end,
         paid_at: null,
@@ -639,6 +751,7 @@ export const subscribeWithPix = createServerFn({ method: "POST" })
       .object({
         payerEmail: z.string().email().optional(),
         planCode: planCodeSchema.optional(),
+        period: billingPeriodSchema.optional(),
       })
       .parse(i ?? {}),
   )
@@ -649,7 +762,7 @@ export const subscribeWithPix = createServerFn({ method: "POST" })
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (!sub) throw new Error("Assinatura não inicializada");
-    const checkout = await preparePlanForCheckout(sub, data.planCode);
+    const checkout = await preparePlanForCheckout(sub, data.planCode, data.period);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createSubscriptionPixCharge, fetchMpPayment } = await import("@/lib/dojo/subscription-pix.server");
@@ -681,7 +794,7 @@ export const subscribeWithPix = createServerFn({ method: "POST" })
     const charge = await createSubscriptionPixCharge(supabaseAdmin, sub, {
       amount: checkout.amount,
       payerEmail: email,
-      description: `${subscriptionReason(checkout.planCode)} (PIX)`,
+      description: `${subscriptionReason(checkout.planCode, checkout.period)} (PIX)`,
       notificationUrl: mpNotificationUrl(dojoOriginFromRequest(getRequest())),
     });
 

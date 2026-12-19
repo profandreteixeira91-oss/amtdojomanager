@@ -160,6 +160,14 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
 - Novidades: recurso que o dono percebe entra como item de um pacote em `src/lib/dojo/whats-new.ts` (pacote novo no topo,
   `id` = data do lançamento, só o que já está em produção). A janela abre sozinha uma vez por pacote para donos com conta
   anterior a ele e fica em Ajuda › Novidades.
+- Tabela de preços da assinatura (`src/lib/dojo/saas-plans.ts`): Início, Essencial, Profissional e Premium, mensal ou anual
+  (anual = 10 mensalidades por 12 meses). Preço novo vale só para assinatura nova: cada assinatura guarda a sua tabela em
+  `dojo_subscriptions.price_table` (`2026-11` = clientes anteriores, preço mantido) e o período em `billing_period`; todo valor
+  cobrado (checkout, troca de plano, renovação PIX, cartão) sai de `planChargeAmount`, nunca de `SAAS_PLANS[...].price`
+  direto. No Premium da tabela atual, 2 unidades incluídas e cada unidade ativa a mais soma `extraUnitPrice` por mês
+  (`syncSubscriptionUnitPrice` ao salvar/excluir unidade). No anual, troca de plano só pela equipe AMT. Tabela nova = novo
+  `PriceTable` (as antigas ficam), migration em `price_table`/`dojo_plan_price`/`dojo_plan_limit`, catálogo do Control Center
+  (`manager_planos`, que alimenta o bot do suporte) e textos de `support-inbox` (`bot.ts`, `leads.ts`).
 - Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
   8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no

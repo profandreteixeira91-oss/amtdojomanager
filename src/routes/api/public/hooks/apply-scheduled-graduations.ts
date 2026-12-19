@@ -117,7 +117,7 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
 
         const { data: subsToRenew } = await (supabaseAdmin as any)
           .from("dojo_subscriptions")
-          .select("id, owner_id, status, subscription_type, next_due_date, current_payment_status, plan_code, last_payment_id, next_charge_amount, next_charge_due_date")
+          .select("id, owner_id, status, subscription_type, next_due_date, current_payment_status, plan_code, last_payment_id, next_charge_amount, next_charge_due_date, price_table, billing_period")
           .eq("subscription_type", "pix")
           .eq("status", "active")
           .lte("next_due_date", threeDaysAheadISO)
@@ -127,8 +127,10 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
         let pixRenewals = 0;
         let creditsUsed = 0;
         if (subsToRenew?.length) {
-          // Legacy renova no valor antigo; contas novas, no valor do plano (ou no valor avulso do vencimento, se houver).
-          const { subscriptionAmount } = await import("@/lib/dojo/subscription.functions");
+          // Legacy renova no valor antigo; contas novas, no valor do plano pela tabela de preços da assinatura (quem
+          // assinava antes de dez/2026 mantém o preço), mensal ou anual e com as unidades extras do Premium (ou no
+          // valor avulso do vencimento, se houver).
+          const { subscriptionAmountNow } = await import("@/lib/dojo/subscription.functions");
           const { createSubscriptionPixCharge } = await import("@/lib/dojo/subscription-pix.server");
           const { SAAS_PLANS, isSaasPlanCode } = await import("@/lib/dojo/saas-plans");
           type SaasPlanCode = keyof typeof SAAS_PLANS;
@@ -147,10 +149,10 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
               // PIX recorrente: a cobrança do ciclo fica salva e o QR Code aparece no
               // painel do dono (Assinatura e aviso no topo) — sem depender de e-mail.
               await createSubscriptionPixCharge(supabaseAdmin, sub, {
-                amount: subscriptionAmount(sub),
+                amount: await subscriptionAmountNow(sub),
                 payerEmail: email,
                 description: isSaasPlanCode(sub.plan_code)
-                  ? `AMT Dojo Manager — Plano ${SAAS_PLANS[sub.plan_code as SaasPlanCode].name} (PIX)`
+                  ? `AMT Dojo Manager — Plano ${SAAS_PLANS[sub.plan_code as SaasPlanCode].name}${sub.billing_period === "annual" ? " (anual)" : ""} (PIX)`
                   : "Renovação AMT Dojo Manager — PIX",
               });
               pixRenewals++;

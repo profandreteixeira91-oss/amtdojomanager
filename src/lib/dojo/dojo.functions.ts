@@ -82,14 +82,17 @@ export const saveDojoUnit = createServerFn({ method: "POST" })
       if (v !== undefined) payload[k] = v;
     }
     if (payload.active === undefined) payload.active = true;
+    const { syncSubscriptionUnitPrice } = await import("@/lib/dojo/subscription.functions");
     if (id) {
       const { error } = await (context.supabase.from("dojo_units") as any).update(payload).eq("id", id);
       if (error) throw new Error(error.message);
+      await syncSubscriptionUnitPrice(ownerId(context)); // Premium: unidade extra muda o valor
       return { id };
     }
     const { data: row, error } = await (context.supabase
       .from("dojo_units") as any).insert({ ...payload, owner_id: ownerId(context) }).select("id").single();
     if (error) throw new Error(error.message);
+    await syncSubscriptionUnitPrice(ownerId(context));
     return { id: row.id };
   });
 
@@ -99,6 +102,8 @@ export const deleteDojoUnit = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("dojo_units").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    const { syncSubscriptionUnitPrice } = await import("@/lib/dojo/subscription.functions");
+    await syncSubscriptionUnitPrice(ownerId(context));
     return { ok: true };
   });
 

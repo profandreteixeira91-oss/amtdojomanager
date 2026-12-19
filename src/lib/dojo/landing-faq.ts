@@ -10,7 +10,7 @@ export const LANDING_FAQS: Array<{ q: string; a: string }> = [
   { q: "Como funciona o teste gratuito?", a: "Você escolhe o plano e usa tudo o que ele inclui por 14 dias, sem cartão de crédito. Cadastra a academia, importa alunos, testa de verdade e pode trocar de plano quando quiser." },
   { q: "Existe suporte?", a: "Sim. Suporte humano por WhatsApp e e-mail, além de tutorial guiado dentro do próprio sistema para você começar sozinho." },
   { q: "Posso importar meus alunos?", a: "Sim. Você pode importar sua planilha de alunos e graduações ou cadastrar pelo wizard guiado, com máscaras de CPF, CEP e busca de endereço automática." },
-  { q: "Posso controlar várias unidades?", a: "Sim, no plano Premium. É possível gerenciar múltiplas unidades e filiais com dados isolados e visão consolidada da rede." },
+  { q: "Posso controlar várias unidades?", a: "Sim, no plano Premium, que já inclui 2 unidades (cada unidade a mais custa R$ 49,90/mês). É possível gerenciar múltiplas unidades e filiais com dados isolados e visão consolidada da rede." },
   { q: "Há integração com a AMT Fight Wear?", a: "Sim. Você solicita faixas, kimonos e patches personalizados direto pelo sistema, com preço de atacado e acompanhamento da fila de produção." },
   { q: "Quais formas de pagamento os alunos podem usar?", a: "PIX, cartão de crédito e boleto, com cobrança recorrente automática, baixa do pagamento e controle de inadimplência pelo AMT Pay." },
 ];

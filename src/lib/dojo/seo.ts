@@ -37,7 +37,7 @@ export const DOJO_PUBLIC_PAGES: Array<{
   {
     path: "/dojo/planos",
     title: "Planos e preços",
-    summary: "Comparativo dos planos Essencial, Profissional e Premium, com limites e recursos.",
+    summary: "Comparativo dos planos Início, Essencial, Profissional e Premium, com limites, recursos e plano anual.",
     priority: "0.9",
     changefreq: "monthly",
     lastmod: "2026-11-10",

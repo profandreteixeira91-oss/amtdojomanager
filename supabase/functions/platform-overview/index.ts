@@ -26,18 +26,20 @@ type FunnelAccount = {
 };
 type FunnelReport = { accounts?: FunnelAccount[] } & Record<string, unknown>;
 
-// Planos do Dojo Manager. Manter igual a SAAS_PLANS em src/lib/dojo/saas-plans.ts e a dojo_plan_price() no banco.
+// Planos do Dojo Manager (preço de tabela atual, dez/2026). Manter igual a SAAS_PLANS em src/lib/dojo/saas-plans.ts e a
+// dojo_plan_price() no banco. Quem assinava antes (price_table "2026-11") paga o preço antigo: o MRR usa plan_amount.
 const PLANS = [
+  { code: "inicio", name: "Início", price: 69.9 },
   { code: "essencial", name: "Essencial", price: 99.9 },
   { code: "profissional", name: "Profissional", price: 159.9 },
-  { code: "premium", name: "Premium", price: 229.9 },
+  { code: "premium", name: "Premium", price: 269.9 },
   { code: "legacy", name: "Legado", price: null },
 ] as const;
 const PLAN_BY_CODE = new Map<string, (typeof PLANS)[number]>(PLANS.map((plan) => [plan.code, plan]));
 const PAYMENT_METHOD: Record<string, string> = { pix: "Pix", card: "Cartão" };
 
 type Subscription = {
-  owner_id: string; status: string; plan_code: string | null; plan_amount: number | null; trial_ends_at: string | null;
+  owner_id: string; status: string; plan_code: string | null; plan_amount: number | null; billing_period?: string | null; trial_ends_at: string | null;
   current_period_end: string | null; next_due_date: string | null; current_payment_status: string | null;
   subscription_type: string | null; cancelled_at: string | null; created_at: string; updated_at: string;
 };
@@ -128,7 +130,7 @@ Deno.serve(async (req: Request) => {
 
     const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
     const [subscriptions, profiles, users, students, apkVersions, apkDownloads, tickets, fees] = await Promise.all([
-      admin.from("dojo_subscriptions").select("owner_id, status, plan_code, plan_amount, trial_ends_at, current_period_end, next_due_date, current_payment_status, subscription_type, cancelled_at, created_at, updated_at"),
+      admin.from("dojo_subscriptions").select("owner_id, status, plan_code, plan_amount, billing_period, trial_ends_at, current_period_end, next_due_date, current_payment_status, subscription_type, cancelled_at, created_at, updated_at"),
       admin.from("dojo_academy_profile").select("owner_id, trade_name, legal_name, email, phone, whatsapp, city, state, slug, created_at"),
       admin.from("dojo_users").select("owner_id, role, name, email").eq("role", "owner"),
       admin.from("dojo_students").select("owner_id, status"),
@@ -198,7 +200,10 @@ Deno.serve(async (req: Request) => {
         payment_method: subscription?.subscription_type ? PAYMENT_METHOD[subscription.subscription_type] ?? subscription.subscription_type : null,
         status: subscription?.status ?? null,
         group: groupOf(subscription, now),
-        amount_monthly: subscription?.plan_amount === null || subscription?.plan_amount === undefined ? null : Number(subscription.plan_amount),
+        // No anual, plan_amount é o valor do ano: o MRR conta 1/12.
+        amount_monthly: subscription?.plan_amount === null || subscription?.plan_amount === undefined
+          ? null
+          : Math.round((Number(subscription.plan_amount) / (subscription.billing_period === "annual" ? 12 : 1)) * 100) / 100,
         trial_ends_at: subscription?.trial_ends_at ?? null,
         current_period_end: subscription?.current_period_end ?? null,
         next_due_date: subscription?.next_due_date ?? null,

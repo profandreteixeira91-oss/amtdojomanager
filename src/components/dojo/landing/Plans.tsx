@@ -1,7 +1,7 @@
 import { Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Section, FadeIn } from "./Section";
-import { SAAS_PLANS, SAAS_PLAN_ORDER, formatBRL, type SaasPlanCode } from "@/lib/dojo/saas-plans";
+import { SAAS_PLANS, SAAS_PLAN_ORDER, annualPrice, formatBRL, type SaasPlanCode } from "@/lib/dojo/saas-plans";
 
 // Preços, limites e itens vêm de saas-plans.ts (mesma fonte da assinatura e
 // do bloqueio de módulos no painel).
@@ -13,11 +13,11 @@ export function Plans() {
       id="planos"
       eyebrow="Planos"
       title="Um plano para cada fase da sua academia."
-      description="Escolha o plano que cabe na sua academia e teste 14 dias grátis, sem cartão — e mude quando quiser."
+      description="Escolha o plano que cabe na sua academia e teste 14 dias grátis, sem cartão — e mude quando quiser. No anual, 2 meses grátis."
       className="bg-white"
     >
       <FadeIn>
-        <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-3">
+        <div className="mx-auto grid max-w-7xl gap-6 md:grid-cols-2 xl:grid-cols-4">
           {SAAS_PLAN_ORDER.map((code) => {
             const p = SAAS_PLANS[code];
             const featured = code === FEATURED;
@@ -75,7 +75,7 @@ export function Plans() {
                     featured ? "mt-1 text-xs text-white/50" : "mt-1 text-xs text-[#111111]/50"
                   }
                 >
-                  Cobrança recorrente · cancele quando quiser
+                  ou R$ {formatBRL(annualPrice(code))} no anual (2 meses grátis)
                 </p>
 
                 <ul className="mt-6 flex-1 space-y-2.5 text-sm">

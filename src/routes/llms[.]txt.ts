@@ -37,7 +37,7 @@ O ${DOJO_SITE_NAME} é um sistema online (navegador e app instalável no celular
 ## O que o sistema faz
 ${DOJO_FEATURES.map((feature) => `- ${feature}`).join("\n")}
 
-## Planos (preço mensal, sem fidelidade)
+## Planos (preço mensal, sem fidelidade; no anual, 12 meses pelo preço de 10)
 ${plans}
 
 ## Páginas

@@ -23,10 +23,16 @@ import {
   PLAN_AMOUNT,
 } from "@/lib/dojo/subscription.functions";
 import {
+  ANNUAL_PAID_MONTHS,
   SAAS_PLANS,
   SAAS_PLAN_ORDER,
+  extraUnits,
   formatBRL,
   isSaasPlanCode,
+  normalizePriceTable,
+  planChargeAmount,
+  planMonthlyPrice,
+  type BillingPeriod,
   type SaasPlanCode,
 } from "@/lib/dojo/saas-plans";
 import { NativePixCheckout, PixChargeView } from "@/components/dojo/NativePixCheckout";
@@ -105,7 +111,6 @@ function SubscriptionPage() {
     if (currentPlan) setSelected(currentPlan);
   }, [currentPlan]);
   const selectedPlan = SAAS_PLANS[selected];
-  const amount = isLegacy ? PLAN_AMOUNT : selectedPlan.price;
 
   const getPlan = useServerFn(getMyPlan);
   const { data: planInfo } = useQuery({
@@ -115,9 +120,23 @@ function SubscriptionPage() {
   });
   const change = useServerFn(changeMyPlan);
 
+  // Preços pela tabela da conta: quem assinava antes de dez/2026 continua com o preço antigo.
+  const priceTable = normalizePriceTable((sub as { price_table?: string | null } | undefined)?.price_table);
+  const activeUnits = planInfo?.usage?.units ?? 0;
+  const savedPeriod: BillingPeriod =
+    (sub as { billing_period?: string | null } | undefined)?.billing_period === "annual" ? "annual" : "monthly";
+  const [period, setPeriod] = useState<BillingPeriod>("monthly");
+  useEffect(() => setPeriod(savedPeriod), [savedPeriod]);
+  const monthlyOf = (code: SaasPlanCode) => planMonthlyPrice(code, priceTable, activeUnits);
+  const amount = isLegacy
+    ? PLAN_AMOUNT
+    : planChargeAmount({ planCode: selected, priceTable, billingPeriod: period, activeUnits });
+  const unitsExtra = isLegacy ? 0 : extraUnits(selected, priceTable, activeUnits);
+  const perLabel = period === "annual" && !isLegacy ? "/ano" : "/mês";
+
   async function doChangePlan(planCode: SaasPlanCode) {
     const target = SAAS_PLANS[planCode];
-    if (!confirm(`Mudar para o plano ${target.name} (R$ ${formatBRL(target.price)}/mês)? A mudança vale agora e o novo valor entra na próxima cobrança.`)) return;
+    if (!confirm(`Mudar para o plano ${target.name} (R$ ${formatBRL(monthlyOf(planCode))}/mês)? A mudança vale agora e o novo valor entra na próxima cobrança.`)) return;
     setBusy(true);
     try {
       await change({ data: { planCode } });
@@ -166,7 +185,7 @@ function SubscriptionPage() {
       />
 
       {!isLegacy && (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {SAAS_PLAN_ORDER.map((code) => {
             const p = SAAS_PLANS[code];
             const isCurrent = status === "active" && currentPlan === code;
@@ -186,7 +205,7 @@ function SubscriptionPage() {
                   {isCurrent && <Badge className="bg-emerald-100 text-emerald-800">Seu plano</Badge>}
                 </div>
                 <div className="mt-2 text-2xl font-black">
-                  R$ {formatBRL(p.price)}
+                  R$ {formatBRL(monthlyOf(code))}
                   <span className="ml-1 text-sm font-normal text-neutral-400">/mês</span>
                 </div>
                 <p className="mt-1 text-xs text-neutral-500">{p.tagline}</p>
@@ -211,10 +230,20 @@ function SubscriptionPage() {
               </div>
               <CardTitle className="text-4xl font-black">
                 R$ {formatBRL(amount)}
-                <span className="text-lg font-normal text-neutral-400 ml-1">/mês</span>
+                <span className="text-lg font-normal text-neutral-400 ml-1">{perLabel}</span>
               </CardTitle>
               <CardDescription className="text-neutral-500 mt-2">
                 {isLegacy ? "Acesso total a todas as ferramentas de gestão do seu Dojo." : selectedPlan.tagline}
+                {!isLegacy && period === "annual" && (
+                  <span className="mt-1 block text-xs">
+                    Anual: {ANNUAL_PAID_MONTHS} meses pagos, 12 de uso (R$ {formatBRL(monthlyOf(selected))}/mês no mensal).
+                  </span>
+                )}
+                {unitsExtra > 0 && (
+                  <span className="mt-1 block text-xs">
+                    Inclui {unitsExtra} unidade(s) extra(s) a R$ {formatBRL(selectedPlan.extraUnitPrice ?? 0)}/mês cada.
+                  </span>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-8 space-y-6">
@@ -310,6 +339,30 @@ function SubscriptionPage() {
                 <CardDescription>Escolha como deseja pagar</CardDescription>
               </CardHeader>
               <CardContent>
+                {!isLegacy && (
+                  <div role="radiogroup" aria-label="Período" className="mb-5 grid grid-cols-2 gap-2">
+                    {(["monthly", "annual"] as const).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        role="radio"
+                        aria-checked={period === p}
+                        onClick={() => setPeriod(p)}
+                        className={cn(
+                          "rounded-xl border p-3 text-left text-sm transition",
+                          period === p ? "border-red-600 ring-2 ring-red-600/20" : "border-neutral-200 hover:border-neutral-300",
+                        )}
+                      >
+                        <span className="block font-bold">{p === "monthly" ? "Mensal" : "Anual"}</span>
+                        <span className="block text-xs text-neutral-500">
+                          {p === "monthly"
+                            ? `R$ ${formatBRL(planChargeAmount({ planCode: selected, priceTable, activeUnits }))}/mês`
+                            : `R$ ${formatBRL(planChargeAmount({ planCode: selected, priceTable, billingPeriod: "annual", activeUnits }))}/ano · 2 meses grátis`}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <Tabs defaultValue="card" className="w-full">
                   <TabsList className="grid w-full grid-cols-2 mb-6 h-12 p-1 bg-neutral-100/50">
                     <TabsTrigger value="card" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
@@ -328,7 +381,9 @@ function SubscriptionPage() {
                       <div className="space-y-1">
                         <p className="font-bold text-neutral-900">Assinatura Recorrente</p>
                         <p className="text-xs text-neutral-500 leading-relaxed">
-                          O valor será debitado automaticamente todos os meses do seu cartão de crédito.
+                          {period === "annual" && !isLegacy
+                            ? "O valor será debitado do seu cartão de crédito uma vez por ano."
+                            : "O valor será debitado automaticamente todos os meses do seu cartão de crédito."}
                         </p>
                       </div>
                     </div>
@@ -338,7 +393,7 @@ function SubscriptionPage() {
                         setBusy(true);
                         try {
                           const res = await startSubscription({
-                            data: isLegacy ? {} : { planCode: selected },
+                            data: isLegacy ? {} : { planCode: selected, period },
                           });
                           if (res.init_point) {
                             window.location.href = res.init_point;
@@ -366,6 +421,7 @@ function SubscriptionPage() {
                       defaultEmail={ownerEmail}
                       planCode={isLegacy ? undefined : selected}
                       amount={amount}
+                      period={isLegacy ? undefined : period}
                       onSuccess={refreshAfterPayment}
                     />
                   </TabsContent>
@@ -392,6 +448,7 @@ function SubscriptionPage() {
                 <NativePixCheckout
                   planCode={currentPlan ?? undefined}
                   amount={amount}
+                  period={isLegacy ? undefined : savedPeriod}
                   onSuccess={refreshAfterPayment}
                 />
               </CardContent>

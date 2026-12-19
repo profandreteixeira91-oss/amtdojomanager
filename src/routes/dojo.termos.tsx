@@ -64,8 +64,20 @@ function TermsPage() {
           ))}
           . Os limites de alunos ativos, unidades e usuários de cada plano são aplicados pelo sistema.
         </li>
-        <li>A assinatura é cobrada por mês, por Pix ou cartão de crédito, pelo meio de pagamento escolhido no painel.</li>
+        <li>
+          No plano Premium, {SAAS_PLANS.premium.includedUnits} unidades estão incluídas e cada unidade ativa a mais soma{" "}
+          {brl(SAAS_PLANS.premium.extraUnitPrice ?? 0)} por mês à assinatura.
+        </li>
+        <li>
+          A assinatura é cobrada por mês ou por ano (plano anual: 12 meses de uso pelo preço de 10), por Pix ou cartão de
+          crédito, pelo meio de pagamento escolhido no painel.
+        </li>
+        <li>No plano anual, a troca de plano durante a vigência é feita pela equipe AMT, pelo suporte.</li>
         <li>A academia pode trocar de plano pelo painel. Se os dados atuais passarem do limite do plano novo, a troca pode exigir ajustes antes.</li>
+        <li>
+          Os preços acima valem para novas assinaturas. Quem já assinava antes de uma mudança da tabela continua pagando o
+          valor do seu plano.
+        </li>
         <li>Mudanças de preço são avisadas com antecedência pelo painel ou por e-mail e valem a partir da cobrança seguinte.</li>
         <li>Sem pagamento, o acesso ao painel pode ser suspenso até a regularização. Os dados não são apagados por isso.</li>
       </ul>

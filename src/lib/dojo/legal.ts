@@ -5,5 +5,5 @@ export const DOJO_LEGAL = {
   operator: "AMT Sistemas",
   email: "contato@amtsistemas.com.br",
   site: "https://amtsistemas.com.br",
-  updated: "10 de novembro de 2026",
+  updated: "19 de dezembro de 2026",
 } as const;

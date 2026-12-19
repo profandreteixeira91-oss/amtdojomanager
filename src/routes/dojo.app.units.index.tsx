@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { listDojoUnits, saveDojoUnit, deleteDojoUnit } from "@/lib/dojo/dojo.functions";
+import { getMyPlan } from "@/lib/dojo/subscription.functions";
+import { CURRENT_PRICE_TABLE, SAAS_PLANS, formatBRL } from "@/lib/dojo/saas-plans";
 import { listAffiliates, saveAffiliate, deleteAffiliate } from "@/lib/dojo/affiliates.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,6 +92,11 @@ function emptyUnit(): any {
 }
 
 function OwnUnitsPanel() {
+  const planFn = useServerFn(getMyPlan);
+  const planQ = useQuery({ queryKey: ["dojo-my-plan"], queryFn: () => planFn() });
+  // Só a tabela de dez/2026 cobra unidade extra no Premium; assinaturas anteriores mantêm o valor antigo.
+  const chargesExtraUnits =
+    planQ.data?.effective === "premium" && planQ.data?.priceTable === CURRENT_PRICE_TABLE;
   const listFn = useServerFn(listDojoUnits);
   const saveFn = useServerFn(saveDojoUnit);
   const delFn = useServerFn(deleteDojoUnit);
@@ -169,6 +176,14 @@ function OwnUnitsPanel() {
           <UnitDialog form={form} setForm={setForm} onSave={onSave} saving={saving} />
         </Dialog>
       </div>
+
+      {chargesExtraUnits && (
+        <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          Seu plano Premium inclui {SAAS_PLANS.premium.includedUnits} unidades ativas. Cada unidade ativa a mais soma R${" "}
+          {formatBRL(SAAS_PLANS.premium.extraUnitPrice ?? 0)}/mês à assinatura (no plano anual, a diferença entra na
+          renovação).
+        </p>
+      )}
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((u: any) => (

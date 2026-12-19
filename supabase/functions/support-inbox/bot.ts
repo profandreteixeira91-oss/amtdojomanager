@@ -76,9 +76,10 @@ const FALLBACK: Record<"amt-dojo-manager" | "amt-optione", Catalog> = {
   "amt-dojo-manager": {
     trial: 14,
     plans: [
+      { slug: "inicio", nome: "Início", preco_mensal: 69.9, recursos: [], limites: { alunos: 40, unidades: 1, usuarios: 1 } },
       { slug: "essencial", nome: "Essencial", preco_mensal: 99.9, recursos: [], limites: { alunos: 100, unidades: 1, usuarios: 2 } },
       { slug: "profissional", nome: "Profissional", preco_mensal: 159.9, recursos: [], limites: { alunos: 300, unidades: 1, usuarios: 5 } },
-      { slug: "premium", nome: "Premium", preco_mensal: 229.9, recursos: [], limites: { alunos: null, unidades: null, usuarios: null } },
+      { slug: "premium", nome: "Premium", preco_mensal: 269.9, recursos: [], limites: { alunos: null, unidades: 2, usuarios: null } },
     ],
   },
   "amt-optione": {
@@ -615,7 +616,7 @@ async function dojoTrial(chat: ChatRow, state: BotState): Promise<Outcome> {
         caption:
           `*AMT Dojo Manager* é o sistema de gestão para academias de artes marciais: alunos, mensalidades, check-in, graduações e app do aluno, no computador e no celular. 🥋\n\n✅ *Teste grátis de ${trial} dias*, sem cartão de crédito\n✅ *Implantação gratuita*: a nossa equipe cadastra os seus alunos, planos e turmas`,
       },
-      `💰 *Planos* (depois do teste)\n${prices}\nSem fidelidade e sem multa.\n\n👉 *Crie a sua conta agora* (leva 2 minutos):\n${trialLink(DOJO_PLANS_URL, chat.lead_origin, "assistente")}\n\n1. Toque em *Testar grátis* no plano que combina com a sua academia\n2. Preencha nome, e-mail, WhatsApp e uma senha\n3. Toque em *Receber código no WhatsApp*\n4. Digite o código de 6 números e toque em *Confirmar e entrar*`,
+      `💰 *Planos* (depois do teste)\n${prices}\nNo plano anual, 2 meses grátis. Sem fidelidade e sem multa.\n\n👉 *Crie a sua conta agora* (leva 2 minutos):\n${trialLink(DOJO_PLANS_URL, chat.lead_origin, "assistente")}\n\n1. Toque em *Testar grátis* no plano que combina com a sua academia\n2. Preencha nome, e-mail, WhatsApp e uma senha\n3. Toque em *Receber código no WhatsApp*\n4. Digite o código de 6 números e toque em *Confirmar e entrar*`,
       "Ficou alguma dúvida? Responda com o número:\n*1* Ver como o sistema funciona (1 minuto)\n*2* Descobrir o plano ideal (3 perguntas)\n\nOu escreva a sua pergunta que o Sensei André, da equipe AMT, te responde por aqui.",
     ],
     state: { ...state, step: "dojo_trial", answers: {}, invalid: 0 },

@@ -106,7 +106,7 @@ const priceBRL = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const PRICE_ROW: [string, string, string, string] = [
-  `A partir de ${priceBRL(SAAS_PLANS.essencial.price)}/mês`,
+  `A partir de ${priceBRL(SAAS_PLANS.inicio.price)}/mês`,
   "De cerca de R$ 80 a mais de R$ 600/mês, ou só sob consulta",
   "De grátis (com limite de alunos) a cerca de R$ 350/mês",
   "Grátis, mas custa horas de trabalho",

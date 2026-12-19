@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isPasswordStrong } from "@/components/auth/PasswordStrength";
 import { signupOriginSchema } from "@/lib/dojo/funnel";
 import { referralCodeSchema } from "@/lib/dojo/referral";
+import { SAAS_PLAN_CODES } from "@/lib/dojo/saas-plans";
 
 /**
  * Cadastro de dono do Dojo Manager com código de confirmação por WhatsApp.
@@ -204,7 +205,7 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
         codeId: z.guid(),
         code: z.string().trim().regex(/^\d{6}$/, "O código tem 6 números."),
         password: z.string().min(8).max(72),
-        planCode: z.enum(["essencial", "profissional", "premium"]),
+        planCode: z.enum(SAAS_PLAN_CODES),
         origin: signupOriginSchema,
         referralCode: referralCodeSchema,
       })
@@ -263,12 +264,12 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
 
     // Teste grátis já no plano escolhido (gravado pelo servidor: o dono não
     // altera plano/valor — trigger no banco).
-    const { SAAS_PLANS } = await import("@/lib/dojo/saas-plans");
+    const { planChargeAmount } = await import("@/lib/dojo/saas-plans");
     const { TRIAL_DAYS } = await import("@/lib/dojo/subscription.functions");
     const { error: subErr } = await db.from("dojo_subscriptions").insert({
       owner_id: created.user.id,
       plan_code: data.planCode,
-      plan_amount: SAAS_PLANS[data.planCode].price,
+      plan_amount: planChargeAmount({ planCode: data.planCode }), // tabela atual (price_table padrão do banco)
       currency: "BRL",
       status: "trialing",
       trial_ends_at: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString(),

@@ -5,7 +5,7 @@ import { Loader2, QrCode, Copy, Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { subscribeWithPix, syncPixPayment, PLAN_AMOUNT } from "@/lib/dojo/subscription.functions";
-import type { SaasPlanCode } from "@/lib/dojo/saas-plans";
+import type { BillingPeriod, SaasPlanCode } from "@/lib/dojo/saas-plans";
 
 export type PixChargeData = {
   paymentId: string;
@@ -104,6 +104,8 @@ interface Props {
   planCode?: SaasPlanCode;
   /** Valor exibido; padrão = valor das contas legacy. */
   amount?: number;
+  /** Mensal ou anual (contas novas). */
+  period?: BillingPeriod;
   /** Mantido por compatibilidade: o e-mail da conta é usado automaticamente. */
   defaultEmail?: string;
 }
@@ -113,7 +115,7 @@ interface Props {
  * e-mail). Nos meses seguintes o sistema gera o PIX da mensalidade sozinho,
  * 3 dias antes do vencimento, e ele aparece em Minha conta › Assinatura.
  */
-export function NativePixCheckout({ onSuccess, planCode, amount = PLAN_AMOUNT }: Props) {
+export function NativePixCheckout({ onSuccess, planCode, amount = PLAN_AMOUNT, period }: Props) {
   const subscribePix = useServerFn(subscribeWithPix);
   const [busy, setBusy] = useState(false);
   const [charge, setCharge] = useState<PixChargeData | null>(null);
@@ -121,7 +123,7 @@ export function NativePixCheckout({ onSuccess, planCode, amount = PLAN_AMOUNT }:
   async function generate() {
     setBusy(true);
     try {
-      const res = await subscribePix({ data: { planCode } });
+      const res = await subscribePix({ data: { planCode, period } });
       setCharge({ ...res, amount });
     } catch (err: any) {
       toast.error(err?.message ?? "Falha ao gerar o PIX");
@@ -141,8 +143,8 @@ export function NativePixCheckout({ onSuccess, planCode, amount = PLAN_AMOUNT }:
           </span>
           PIX recorrente
         </div>
-        O QR Code aparece aqui na tela. Nos meses seguintes, o PIX da mensalidade é gerado automaticamente
-        3 dias antes do vencimento e fica disponível em <b>Minha conta › Assinatura</b> — você recebe o aviso no
+        O QR Code aparece aqui na tela. {period === "annual" ? "Na renovação do ano seguinte" : "Nos meses seguintes"}, o PIX{" "}
+        {period === "annual" ? "da anuidade" : "da mensalidade"} é gerado automaticamente 3 dias antes do vencimento e fica disponível em <b>Minha conta › Assinatura</b> — você recebe o aviso no
         próprio painel, sem depender de e-mail.
       </div>
       <Button
