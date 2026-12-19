@@ -80,6 +80,7 @@ import { listDojoBelts } from "@/lib/dojo/dojo.functions";
 import { syncBeltTerms } from "@/lib/dojo/belt-terms";
 import { UnitScopeProvider } from "@/components/dojo/UnitScope";
 import { UnitSwitcher } from "@/components/dojo/UnitSwitcher";
+import { PlanPreviewSwitcher } from "@/components/dojo/PlanPreviewSwitcher";
 import { DojoSplash } from "@/components/dojo/DojoSplash";
 import { DojoCommandPalette } from "@/components/dojo/DojoCommandPalette";
 import { AssistantLauncher, toggleAssistant } from "@/components/dojo/assistant/AssistantLauncher";
@@ -624,6 +625,7 @@ function DojoLayoutInner({
             </div>
           </div>
 
+          <PlanPreviewSwitcher />
           <TrialBadge />
           <div className="hidden md:block">
             <UnitSwitcher />

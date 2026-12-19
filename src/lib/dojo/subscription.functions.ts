@@ -166,8 +166,25 @@ export const getMyPlan = createServerFn({ method: "GET" })
       isLegacy: effective === "legacy",
       limits: planLimits(effective),
       usage,
+      planPreview: identity.isOwner ? await canPreviewPlans(identity.ownerId) : false,
     };
   });
+
+/**
+ * Contas da AMT que apresentam o sistema aos professores: o dono escolhe no topo do painel qual plano simular
+ * (menu e telas como numa conta daquele plano). Lista em `app_settings.dojo_plan_preview` = { owner_ids: [...] }.
+ * Só muda a tela de quem está apresentando: assinatura, cobrança e limites do banco continuam os da conta.
+ */
+async function canPreviewPlans(ownerId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("app_settings")
+    .select("value")
+    .eq("key", "dojo_plan_preview")
+    .maybeSingle();
+  const ids = (data?.value as { owner_ids?: unknown } | null)?.owner_ids;
+  return Array.isArray(ids) && ids.includes(ownerId);
+}
 
 /**
  * Troca de plano de uma assinatura já paga (conta nova). Vale na hora; o valor
