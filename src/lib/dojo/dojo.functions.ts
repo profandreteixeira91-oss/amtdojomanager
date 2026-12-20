@@ -360,22 +360,42 @@ export const getDojoStudent = createServerFn({ method: "GET" })
 
   });
 
+/** Todas as linhas de uma consulta, de 1000 em 1000 (o limite do PostgREST). A consulta precisa de ordem estável. */
+async function allRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const PAGE = 1000;
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGE) return out;
+  }
+}
+
 // Retorna, para todos os alunos do dojo, o progresso rumo à próxima graduação:
 // - contagem de check-ins desde a última graduação (ou desde sempre, quando não há)
 // - critério efetivo (override do aluno > carência/mín. aulas da faixa atual)
 export const listGraduationProgress = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const [studentsRes, beltsRes, gradsRes, attRes] = await Promise.all([
+    // Presenças e graduações vêm em páginas: o PostgREST devolve no máximo 1000 linhas por pedido, e uma academia
+    // passa disso em poucos meses (a contagem de aulas saía cortada e "Critério cumprido" escondia quem já podia graduar).
+    const [studentsRes, beltsRes, gradsRows, attRows] = await Promise.all([
       context.supabase.from("dojo_students").select("id, full_name, current_belt_id, current_degree, graduation_criteria_mode, graduation_min_classes, graduation_min_months, created_at"),
       context.supabase.from("dojo_belts").select("id, name, modality, min_months, min_classes, criteria_mode, sort_order, max_degrees, color_hex, stripe_hex"),
-      context.supabase.from("dojo_graduations").select("student_id, belt_id, graduation_date, degree").not("applied_at", "is", null),
-      context.supabase.from("dojo_attendance").select("student_id, checked_in_at").not("student_id", "is", null),
+      allRows((from, to) =>
+        context.supabase.from("dojo_graduations").select("student_id, belt_id, graduation_date, degree")
+          .not("applied_at", "is", null).order("id").range(from, to)),
+      allRows((from, to) =>
+        context.supabase.from("dojo_attendance").select("student_id, checked_in_at")
+          .not("student_id", "is", null).order("id").range(from, to)),
     ]);
     if (studentsRes.error) throw new Error(studentsRes.error.message);
     if (beltsRes.error) throw new Error(beltsRes.error.message);
-    if (gradsRes.error) throw new Error(gradsRes.error.message);
-    if (attRes.error) throw new Error(attRes.error.message);
+    const gradsRes = { data: gradsRows };
+    const attRes = { data: attRows };
 
     const belts = beltsRes.data ?? [];
     const beltById = new Map(belts.map((b: any) => [b.id, b]));
