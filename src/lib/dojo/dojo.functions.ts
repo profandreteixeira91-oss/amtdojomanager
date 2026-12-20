@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { addMonthsISO, calendarISO, monthEndISO, monthStartISO, todayISO, utcCalendarISO } from "@/lib/dates";
@@ -374,6 +376,32 @@ async function allRows<T>(
   }
 }
 
+/**
+ * Todas as presenças (com aluno) da academia, do check-in mais novo ao mais antigo, 1000 por pedido. Paginação por
+ * cursor (data + id), não por offset: a RLS da tabela custa por linha lida, e o offset relê as páginas anteriores.
+ */
+async function allAttendance(
+  sb: SupabaseClient<Database>,
+  owner: string,
+): Promise<{ id: string; student_id: string | null; checked_in_at: string }[]> {
+  const PAGE = 1000;
+  const out: { id: string; student_id: string | null; checked_in_at: string }[] = [];
+  let cursor: { t: string; id: string } | null = null;
+  for (;;) {
+    let q = sb.from("dojo_attendance").select("id, student_id, checked_in_at")
+      .eq("owner_id", owner).not("student_id", "is", null);
+    if (cursor) q = q.or(`checked_in_at.lt."${cursor.t}",and(checked_in_at.eq."${cursor.t}",id.lt.${cursor.id})`);
+    const { data, error } = await q
+      .order("checked_in_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as { id: string; student_id: string | null; checked_in_at: string }[];
+    out.push(...rows);
+    if (rows.length < PAGE) return out;
+    const last = rows[rows.length - 1];
+    cursor = { t: last.checked_in_at, id: last.id };
+  }
+}
+
 // Retorna, para todos os alunos do dojo, o progresso rumo à próxima graduação:
 // - contagem de check-ins desde a última graduação (ou desde sempre, quando não há)
 // - critério efetivo (override do aluno > carência/mín. aulas da faixa atual)
@@ -382,15 +410,15 @@ export const listGraduationProgress = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     // Presenças e graduações vêm em páginas: o PostgREST devolve no máximo 1000 linhas por pedido, e uma academia
     // passa disso em poucos meses (a contagem de aulas saía cortada e "Critério cumprido" escondia quem já podia graduar).
+    // O filtro por dono repete a RLS de propósito: sem ele o banco avalia a RLS na tabela inteira e estoura o tempo.
+    const owner = context.userId;
     const [studentsRes, beltsRes, gradsRows, attRows] = await Promise.all([
       context.supabase.from("dojo_students").select("id, full_name, current_belt_id, current_degree, graduation_criteria_mode, graduation_min_classes, graduation_min_months, created_at"),
       context.supabase.from("dojo_belts").select("id, name, modality, min_months, min_classes, criteria_mode, sort_order, max_degrees, color_hex, stripe_hex"),
       allRows((from, to) =>
         context.supabase.from("dojo_graduations").select("student_id, belt_id, graduation_date, degree")
-          .not("applied_at", "is", null).order("id").range(from, to)),
-      allRows((from, to) =>
-        context.supabase.from("dojo_attendance").select("student_id, checked_in_at")
-          .not("student_id", "is", null).order("id").range(from, to)),
+          .eq("owner_id", owner).not("applied_at", "is", null).order("id").range(from, to)),
+      allAttendance(context.supabase, owner),
     ]);
     if (studentsRes.error) throw new Error(studentsRes.error.message);
     if (beltsRes.error) throw new Error(beltsRes.error.message);
