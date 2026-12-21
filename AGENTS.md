@@ -101,6 +101,13 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   equipe marca e desmarca à mão. Conversa com a etiqueta sai das outras caixas e nunca recebe o menu do Dojo. Código,
   avisos e PIX do app não contam como "equipe" (`isVivaRotaAutomatic`): ao mudar esses textos no `viva-rota-milagres`,
   confira essa regra.
+- Prospecção da AMT Sistemas (sites, sistemas e automações) pelo número do suporte (decisão do dono, 21/12/2026): a Edge
+  Function `prospeccao` do repositório amtsistemas manda a 1ª mensagem e os follow-ups pela instância do suporte. Toda
+  mensagem dela termina com a linha fixa do SAIR, que `support-inbox/amt-sistemas.ts` reconhece (`isAmtSistemasProspect`):
+  a mensagem ganha `source = 'prospeccao'` (não é a equipe nem segura o assistente) e a conversa, a etiqueta
+  `AMT Sistemas`, com caixa própria no Control Center, fora das outras caixas. Conversa com a etiqueta nunca recebe o
+  menu, o teste do Dojo, a origem nem as sequências: o assistente agradece uma vez e passa para a equipe, ou confirma o
+  SAIR. Ao mudar essa linha no amtsistemas (`ia.ts`), mude a regra aqui e faça o deploy das duas funções.
 - WhatsApp do Control Center com dois números (`support-inbox`): o do suporte (`SUPPORT_WHATSAPP_INSTANCE`, anúncios,
   chat do site, clientes, assistente e sequências) e o da prospecção do AMT Social (`SUPPORT_PROSPECT_INSTANCE`, padrão
   `amtdojomanager`), que só grava as conversas para a equipe ler e responder. Cada conversa guarda o número em

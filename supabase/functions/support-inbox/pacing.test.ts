@@ -4,6 +4,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { AUTO_GAP_MS, autoBlocked, autoReadyAt, brDayStart, emptyAutoSends, markAutoSend, markContact, markTakenOver, phoneKey } from "./pacing.ts";
 import { isSystemText, isTakenOver, isTeamMessage, TAKEOVER_UNTIL } from "./takeover.ts";
 import { isVivaRotaChat, mentionsVivaRota, VIVA_ROTA_TAG, VIVA_ROTA_TAGS_FILTER } from "./viva-rota.ts";
+import { AMT_SISTEMAS_TAGS_FILTER, isAmtSistemasChat, isAmtSistemasProspect, isAutoReply, wantsOptOut } from "./amt-sistemas.ts";
 import { LEAD_STEPS, planLead } from "./leads.ts";
 import { ONBOARDING_STEPS, planOnboarding } from "./onboarding.ts";
 
@@ -86,6 +87,30 @@ Deno.test("Viva Rota: código de login, avisos e PIX do app não são a equipe; 
   assert(isVivaRotaChat(["Site", VIVA_ROTA_TAG]));
   assertEquals(isVivaRotaChat([]), false);
   assertEquals(VIVA_ROTA_TAGS_FILTER, '{"Viva Rota"}');
+});
+
+Deno.test("AMT Sistemas: a mensagem da prospecção não é a equipe e leva a conversa para a caixa própria", () => {
+  const first = "Olá, equipe da Padaria Sol! Sou o André, da AMT Sistemas.\n\nSe não quiser receber contato da AMT Sistemas, é só responder SAIR.";
+  const old = "Oi! Vi a Oficina Norte no mapa.\n\nSe não quiser receber nosso contato, é só responder SAIR.";
+  const followup = "Passando para retomar a ideia do site.\n\nSe preferir não receber mais mensagens, responda SAIR.";
+  for (const body of [first, old, followup]) {
+    assert(isAmtSistemasProspect(body), body.slice(0, 30));
+    assertEquals(isTeamMessage({ from_me: true, source: "whatsapp", body }), false, body.slice(0, 30));
+  }
+  assertEquals(isTeamMessage({ from_me: true, source: "prospeccao", body: "qualquer texto" }), false);
+  assertEquals(isAmtSistemasProspect("Oi! Quer testar o Dojo Manager?"), false);
+  assert(isTeamMessage({ from_me: true, source: "whatsapp", body: "Oi! Sobre o site da padaria, posso te ligar?" }));
+  for (const t of ["SAIR", "sair por favor", "Não quero", "nao tenho interesse", " Parar"]) assert(wantsOptOut(t), t);
+  assertEquals(wantsOptOut("Quero saber o preço do site"), false);
+  assert(isAmtSistemasProspect("Quer ver exemplos?*\n\n_Se não quiser receber nossas mensagens, responda SAIR._"), "texto de dez/2026");
+  // Respostas automáticas do WhatsApp Business das empresas (vistas em 03/12/2026) não são resposta de uma pessoa.
+  for (const t of ["‎Dona Coxita agradece seu contato. Como podemos ajudar?", "Boa noite, estamos fechados! Funcionamento das 18 às 00 horas",
+    "Seja bem-vindo ao Mahr Gastronomia!", "Já nos segue no Instagram? Seguimos de volta"]) assert(isAutoReply(t, 3600), t);
+  assert(isAutoReply("Quanto custa?", 20), "chegou 20 s depois: automática");
+  assertEquals(isAutoReply("Oi, quanto custa um site?", 3600), false);
+  assertEquals(isAutoReply("Tenho interesse, me liga amanhã", null), false);
+  assert(isAmtSistemasChat(["AMT Sistemas"]));
+  assertEquals(AMT_SISTEMAS_TAGS_FILTER, '{"AMT Sistemas"}');
 });
 
 Deno.test("boas-vindas: o passo 2 espera 2 dias depois da 1ª mensagem", () => {

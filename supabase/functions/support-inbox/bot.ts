@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { originText, trialLink } from "./origin.ts";
 import { isVivaRotaChat, mentionsVivaRota, VIVA_ROTA_URL } from "./viva-rota.ts";
+import { isAmtSistemasChat, isAutoReply, wantsOptOut } from "./amt-sistemas.ts";
 
 // Assistente Virtual AMT Sistemas: atendimento por regras no WhatsApp do suporte (sem IA).
 //
@@ -350,7 +351,7 @@ async function runBot(sb: SupabaseClient, chatId: string, messageId: string, dep
     .from("support_wa_messages")
     .select("id", { count: "exact", head: true })
     .eq("chat_id", chatId).eq("from_me", true).eq("hidden", false)
-    .not("source", "in", "(bot,auto,relay)")
+    .not("source", "in", "(bot,auto,relay,prospeccao)")
     .gte("sent_at", new Date(Date.now() - QUIET_AFTER_HUMAN_MS).toISOString());
   if ((human ?? 0) > 0) return;
 
@@ -449,6 +450,24 @@ export async function decide(sb: SupabaseClient, chat: ChatRow, state: BotState,
     handoff: reason,
   });
 
+  if (isAmtSistemasChat(chat.tags)) {
+    // Resposta à prospecção da AMT Sistemas (sites e sistemas): nada de menu nem teste do Dojo. Agradece uma vez e
+    // passa para a equipe; SAIR só recebe a confirmação (a função `prospeccao` grava o descadastro).
+    const first = chat.name ? `, ${chat.name.split(/\s+/)[0]}` : "";
+    if (text && wantsOptOut(text)) {
+      return { messages: [`Pronto${first}! Não vamos mais enviar mensagens. Desculpe o incômodo.`], state: { ...state, step: "done", invalid: 0 } };
+    }
+    if (state.step === "done" || !text || !normalize(text) || THANKS.test(normalize(text))) return { messages: [], state };
+    // Saudação ou ausência automática do WhatsApp Business da empresa: não é resposta de uma pessoa.
+    const { data: ours } = await sb.from("support_wa_messages").select("sent_at")
+      .eq("chat_id", chat.id).eq("from_me", true).eq("source", "prospeccao").order("sent_at", { ascending: false }).limit(1).maybeSingle();
+    const after = ours ? (new Date(incoming.sent_at).getTime() - new Date(ours.sent_at).getTime()) / 1000 : null;
+    if (isAutoReply(text, after)) return { messages: [], state };
+    return handoff(
+      "AMT Sistemas: empresa respondeu à prospecção",
+      `Obrigado pelo retorno${first}! 🙂 Já avisei a equipe da AMT Sistemas e uma pessoa continua a conversa por aqui em instantes.`,
+    );
+  }
   if (text && wantsHuman(text)) return handoff("Pediu para falar com um atendente");
   if (text && wantsVivaRota(text)) {
     return handoff(

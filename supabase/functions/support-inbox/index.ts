@@ -10,6 +10,7 @@ import { LEAD_ORIGINS, detectOrigin } from "./origin.ts";
 import { leadOnInbound, leadResume, leadsOverview, leadStop, runLeads, saveLeadSettings } from "./leads.ts";
 import { scheduleTakeoverCheck, takeOver } from "./takeover.ts";
 import { markVivaRota, mentionsVivaRota, VIVA_ROTA_TAG, VIVA_ROTA_TAGS_FILTER } from "./viva-rota.ts";
+import { AMT_SISTEMAS_TAG, AMT_SISTEMAS_TAGS_FILTER, isAmtSistemasChat, isAmtSistemasProspect, markAmtSistemas } from "./amt-sistemas.ts";
 import {
   onboardingOnInbound, onboardingOverview, onboardingResume, onboardingStop, runOnboarding, saveOnboardingSettings,
 } from "./onboarding.ts";
@@ -461,9 +462,15 @@ async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
       const inserted = await insertMessages(sb, chatId, [p]);
       // Fala do Viva Rota (código de login, aviso do app ou o comerciante): vai para a caixa Viva Rota.
       if (inserted && mentionsVivaRota(p.body)) await tagVivaRota(sb, chatId);
+      // Mensagem da prospecção da AMT Sistemas (sites e sistemas): vai para a caixa AMT Sistemas.
+      if (inserted && p.from_me && support && isAmtSistemasProspect(p.body)) await tagAmtSistemas(sb, chatId, p.message_id);
       // Mensagem nova do cliente (não reentrega): resposta a um follow-up do teste para a sequência;
       // senão, o Assistente Virtual decide se responde.
-      if (inserted && !p.from_me && support) {
+      if (inserted && !p.from_me && support && (await prospectChat(sb, chatId))) {
+        // Empresa respondendo à prospecção da AMT Sistemas: sem origem nem sequências do Dojo; o assistente só agradece
+        // e passa para a equipe (bot.ts). A função `prospeccao` (amtsistemas) marca a resposta ou o SAIR.
+        scheduleBot(sb, chatId, p.message_id, botDeps());
+      } else if (inserted && !p.from_me && support) {
         try {
           await recordOrigin(sb, chatId, raw, p.body);
         } catch (err) {
@@ -489,6 +496,22 @@ async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
       if (id && status) await updateStatus(sb, String(id), status);
     }
   }
+}
+
+async function tagAmtSistemas(sb: SupabaseClient, chatId: string, messageId: string) {
+  try {
+    // Automática: não é a equipe escrevendo (takeover.ts) nem segura o assistente por 24 h (bot.ts).
+    await sb.from("support_wa_messages").update({ source: "prospeccao" }).eq("message_id", messageId);
+    await markAmtSistemas(sb, chatId);
+  } catch (err) {
+    console.error("support-inbox: etiqueta AMT Sistemas", err instanceof Error ? err.message : err);
+  }
+}
+
+/** Conversa da prospecção da AMT Sistemas (etiqueta AMT Sistemas)? */
+async function prospectChat(sb: SupabaseClient, chatId: string): Promise<boolean> {
+  const { data } = await sb.from("support_wa_chats").select("tags").eq("id", chatId).maybeSingle();
+  return isAmtSistemasChat(data?.tags);
 }
 
 async function tagVivaRota(sb: SupabaseClient, chatId: string) {
@@ -648,17 +671,20 @@ const FILTERS = ["todas", "nao_lidas", "academias", "sem_academia", "retorno", "
  * - prospeccao: número da prospecção do AMT Social;
  * - clientes: número do suporte, conversa ligada a uma academia;
  * - viva_rota: conversa com a etiqueta "Viva Rota" (viva-rota.ts), de qualquer número; sai de todas as outras caixas;
+ * - amt_sistemas: conversa com a etiqueta "AMT Sistemas" (amt-sistemas.ts): prospecção de sites e sistemas pelo número
+ *   do suporte; sai de todas as outras caixas;
  * - outros: número do suporte, contato antigo sem origem e sem academia (OptiOne, fornecedores…).
  */
-type Box = "todas" | "anuncios" | "leads" | "prospeccao" | "clientes" | "viva_rota" | "outros";
-const BOXES: Box[] = ["todas", "anuncios", "leads", "prospeccao", "clientes", "viva_rota", "outros"];
+type Box = "todas" | "anuncios" | "leads" | "prospeccao" | "clientes" | "viva_rota" | "amt_sistemas" | "outros";
+const BOXES: Box[] = ["todas", "anuncios", "leads", "prospeccao", "clientes", "viva_rota", "amt_sistemas", "outros"];
 
 // deno-lint-ignore no-explicit-any
 function inBox<Q extends { eq: any; neq: any; is: any; not: any; contains: any }>(q: Q, box: Box): Q {
   const cfg = requireConfig();
   if (box === "todas") return q;
   if (box === "viva_rota") return q.contains("tags", [VIVA_ROTA_TAG]);
-  q = q.not("tags", "cs", VIVA_ROTA_TAGS_FILTER);
+  if (box === "amt_sistemas") return q.contains("tags", [AMT_SISTEMAS_TAG]);
+  q = q.not("tags", "cs", VIVA_ROTA_TAGS_FILTER).not("tags", "cs", AMT_SISTEMAS_TAGS_FILTER);
   if (box === "prospeccao") return q.eq("instance", cfg.prospectInstance);
   q = q.eq("instance", cfg.instance);
   if (box === "clientes") return q.not("academy_owner_id", "is", null);
@@ -681,7 +707,7 @@ async function boxCounts(sb: SupabaseClient) {
   await Promise.all(BOXES.map(async (box) => {
     const [total, unread] = await Promise.all([count(box), count(box, "unread")]);
     out[box] = { total, unread };
-    if (box === "prospeccao") out[box].replied = await count(box, "replied");
+    if (box === "prospeccao" || box === "amt_sistemas") out[box].replied = await count(box, "replied");
   }));
   const { count: tickets } = await sb.from("dojo_support_tickets").select("id", { count: "exact", head: true }).gt("unread_by_admin", 0);
   return { boxes: out, tickets_unread: tickets ?? 0 };

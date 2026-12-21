@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { isVivaRotaAutomatic } from "./viva-rota.ts";
+import { isAmtSistemasProspect } from "./amt-sistemas.ts";
 
 // Conversa assumida pela equipe (decidido pelo dono em 15/12/2026): quando alguém da equipe escreve para o contato,
 // pelo painel do Control Center ou direto pelo celular do número do suporte, o Assistente Virtual para na hora e
@@ -23,7 +24,8 @@ const SYSTEM_TEXT_RE = /seu c[oó]digo de confirma[cç][aã]o|[eé] o seu c[oó]
 const PIX_CODE_RE = /^000201\S*br\.gov\.bcb\.pix\S*$/i;
 
 /** Origens gravadas pelas automações (assistente, chat do site, sequências). */
-const AUTOMATED = new Set(["bot", "auto", "relay", "followup"]);
+/** prospeccao: 1ª mensagem e follow-ups da prospecção da AMT Sistemas (amt-sistemas.ts). */
+const AUTOMATED = new Set(["bot", "auto", "relay", "followup", "prospeccao"]);
 
 export type OutgoingMessage = { from_me: boolean; source: string | null; body: string | null };
 
@@ -33,6 +35,8 @@ export function isTeamMessage(m: OutgoingMessage): boolean {
   if (AUTOMATED.has(m.source ?? "")) return false;
   // Avisos automáticos do app Viva Rota (teste, mensalidade e o PIX deles) também saem pelo número do suporte.
   if (isVivaRotaAutomatic(m.body) || PIX_CODE_RE.test((m.body ?? "").trim())) return false;
+  // Prospecção automática da AMT Sistemas (função `prospeccao` do amtsistemas), pelo mesmo número.
+  if (isAmtSistemasProspect(m.body)) return false;
   return !isSystemText(m.body);
 }
 
