@@ -99,6 +99,13 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       throw new Error('Unauthorized: No user ID found in token');
     }
 
+    // Contas separadas por sistema (app_metadata.systems, gravado só pelo servidor): conta só da loja AMT Fight Wear não usa este
+    // site. Conta antiga sem a marca passa (todas as que existiam foram marcadas em 22/12/2026).
+    const systems = (data.claims.app_metadata as { systems?: unknown } | undefined)?.systems;
+    if (Array.isArray(systems) && !systems.includes("dojo")) {
+      throw new Error("Unauthorized: conta de outro sistema");
+    }
+
     return next({
       context: {
         supabase,

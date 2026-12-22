@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { certificateUploadPath } from "@/lib/dojo/certificates/upload-path";
+import { CERTIFICATE_BUCKET, certificateUploadPath } from "@/lib/dojo/certificates/upload-path";
 import { useStudioStore, CERT_FONTS, PAGE_PRESETS, type PagePreset } from "@/lib/dojo/certificates/studio-store";
 import { VARIABLE_MENU } from "@/lib/dojo/certificates/export";
 import { ORNAMENTS, svgToDataUrl, FONT_PAIRINGS, type SvgAsset } from "@/lib/dojo/certificates/ornaments";
@@ -273,9 +273,9 @@ function ImagesPanel() {
     setUploading(true);
     try {
       const path = await certificateUploadPath(`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
-      const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from(CERTIFICATE_BUCKET).upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
+      const { data } = supabase.storage.from(CERTIFICATE_BUCKET).getPublicUrl(path);
       addElement(makeImageElement(data.publicUrl, "image"));
     } catch (e: any) {
       toast.error(e.message ?? "Falha ao enviar imagem");
@@ -302,9 +302,9 @@ function LogoPanel() {
     setUploading(true);
     try {
       const path = await certificateUploadPath(`logo-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
-      const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from(CERTIFICATE_BUCKET).upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
+      const { data } = supabase.storage.from(CERTIFICATE_BUCKET).getPublicUrl(path);
       addElement(makeImageElement(data.publicUrl, "logo"));
     } catch (e: any) {
       toast.error(e.message ?? "Falha ao enviar logo");
@@ -333,9 +333,9 @@ function SignaturePanel() {
     setUploading(true);
     try {
       const path = await certificateUploadPath(`sig-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
-      const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from(CERTIFICATE_BUCKET).upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
+      const { data } = supabase.storage.from(CERTIFICATE_BUCKET).getPublicUrl(path);
       addElement(makeImageElement(data.publicUrl, "signature"));
     } catch (e: any) {
       toast.error(e.message ?? "Falha");
@@ -501,9 +501,9 @@ function PageBgUpload({ onDone }: { onDone: (url: string) => void }) {
     setUploading(true);
     try {
       const path = await certificateUploadPath(`bg-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
-      const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
+      const { error } = await supabase.storage.from(CERTIFICATE_BUCKET).upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
+      const { data } = supabase.storage.from(CERTIFICATE_BUCKET).getPublicUrl(path);
       onDone(data.publicUrl);
     } catch (e: any) {
       toast.error(e.message ?? "Falha ao enviar imagem");

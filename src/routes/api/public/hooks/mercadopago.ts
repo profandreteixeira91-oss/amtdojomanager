@@ -108,8 +108,8 @@ export const Route = createFileRoute("/api/public/hooks/mercadopago")({
         if (type && !String(type).includes("payment")) return new Response("ok");
 
         // ============================================================
-        // FLUXO B: Pagamentos avulsos (loja + Pix/mensalidades)
-        // A loja usa a conta MP própria; o AMT Pay/Dojo usa a conta central.
+        // FLUXO B: Pagamentos avulsos do Dojo (PIX da assinatura e mensalidades)
+        // A assinatura usa a conta comercial (STORE_*); o AMT Pay usa a conta central.
         // Tentamos os tokens disponíveis até encontrar o pagamento.
         // ============================================================
         const tokens = [storeAccessToken, accessToken].filter((t): t is string => Boolean(t));
@@ -130,45 +130,10 @@ export const Route = createFileRoute("/api/public/hooks/mercadopago")({
         const status = String(payment.status ?? "").toLowerCase();
         const orderId = payment.external_reference ?? null;
 
-        const patch: Record<string, any> = { payment_raw: payment };
+        // Pedidos da loja AMT Fight Wear não passam aqui: a loja recebe os webhooks no próprio domínio
+        // (amtfightwear.com.br/api/public/hooks/mercadopago) e o Dojo não grava tabelas da loja (22/12/2026).
 
-        if (status === "approved") {
-          patch.payment_status = "paid";
-          patch.status = "paid";
-        } else if (status === "refunded") {
-          patch.payment_status = "refunded";
-        } else if (["cancelled", "rejected"].includes(status)) {
-          patch.payment_status = "failed";
-        } else if (status === "charged_back") {
-          patch.payment_status = "refunded";
-        } else if (status === "in_process" || status === "pending" || status === "authorized") {
-          patch.payment_status = "pending";
-        }
-
-        let updatedOrderId: string | null =
-          orderId && !String(orderId).startsWith("dojo_invoice:") ? String(orderId) : null;
-
-        // Fluxo 1: pedidos da loja
-        if (updatedOrderId) {
-          await supabaseAdmin.from("store_orders").update(patch as never).eq("id", updatedOrderId);
-        } else if (!String(orderId ?? "").startsWith("dojo_invoice:")) {
-          const { data: row } = await supabaseAdmin
-            .from("store_orders")
-            .update(patch as never)
-            .eq("mp_payment_id", paymentId)
-            .select("id")
-            .maybeSingle();
-          updatedOrderId = (row as { id: string } | null)?.id ?? null;
-        }
-
-        if (updatedOrderId && patch.payment_status === "paid") {
-          const { sendWhatsAppOrderStatus } = await import("@/lib/store/whatsapp.server");
-          await sendWhatsAppOrderStatus(updatedOrderId, "paid");
-          const { createOrderNotification } = await import("@/lib/store/notifications.server");
-          await createOrderNotification(updatedOrderId, "paid");
-        }
-        
-        // Fluxo 1.5: Assinatura SaaS do Dojo Manager via PIX
+        // Fluxo 1: Assinatura SaaS do Dojo Manager via PIX
         const isDojoSubPix = String(orderId ?? "").startsWith("dojo_sub_pix:") || String(orderId ?? "").startsWith("dojo_sub_pix_payment:");
         if (isDojoSubPix) {
           const subId = String(orderId).includes(":") ? String(orderId).split(":")[1] : null;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CERTIFICATE_BUCKET, contractImageUploadPath } from "@/lib/dojo/certificates/upload-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -239,10 +240,10 @@ export function RichTextEditor({ value, onChange, placeholder, minHeight = 500, 
     setUploading(true);
     try {
       const ext = file.name.split(".").pop() || "png";
-      const path = `contracts/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-      const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
+      const path = await contractImageUploadPath(`${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`);
+      const { error } = await supabase.storage.from(CERTIFICATE_BUCKET).upload(path, file, { upsert: true });
       if (error) throw error;
-      const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
+      const { data } = supabase.storage.from(CERTIFICATE_BUCKET).getPublicUrl(path);
       insertImage(data.publicUrl);
       toast.success("Imagem inserida");
     } catch (e: any) {

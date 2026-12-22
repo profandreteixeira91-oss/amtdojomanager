@@ -253,6 +253,8 @@ export const verifyDojoSignupCode = createServerFn({ method: "POST" })
         whatsapp: phone,
         plan_code: data.planCode,
       },
+      // Conta do Dojo Manager (src/lib/auth/account-systems.server.ts): a loja não aceita este login.
+      app_metadata: { systems: ["dojo"] },
     });
     if (error) throw new Error(error.message);
 

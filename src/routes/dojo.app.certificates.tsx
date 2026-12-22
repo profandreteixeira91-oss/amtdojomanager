@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { CERTIFICATE_BUCKET, certificateUploadPath } from "@/lib/dojo/certificates/upload-path";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
@@ -436,10 +437,10 @@ export function CertificatesPage() {
                 if (!file.type.startsWith("image/")) { toast.error("Envie um arquivo de imagem"); return; }
                 if (file.size > 10 * 1024 * 1024) { toast.error("Imagem muito grande (máx. 10MB)"); return; }
                 try {
-                  const path = `certificates/bg-${Date.now()}-${file.name.replace(/[^a-z0-9.\-_]/gi, "_")}`;
-                  const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true, contentType: file.type });
+                  const path = await certificateUploadPath(`bg-${Date.now()}-${file.name.replace(/[^a-z0-9.\-_]/gi, "_")}`);
+                  const { error } = await supabase.storage.from(CERTIFICATE_BUCKET).upload(path, file, { upsert: true, contentType: file.type });
                   if (error) throw error;
-                  const { data } = supabase.storage.from("product-images").getPublicUrl(path);
+                  const { data } = supabase.storage.from(CERTIFICATE_BUCKET).getPublicUrl(path);
                   const img = new Image();
                   await new Promise<void>((res, rej) => { img.onload = () => res(); img.onerror = () => rej(new Error("Falha ao ler imagem")); img.src = data.publicUrl; });
                   await setBackground(data.publicUrl, img.naturalWidth, img.naturalHeight);

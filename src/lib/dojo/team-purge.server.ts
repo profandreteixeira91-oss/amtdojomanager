@@ -13,10 +13,11 @@ export type PurgeTeamMemberResult = {
   deleted_files: number;
 };
 
-const DOCS_BUCKET = "ig-media";
+// Documentos da ficha do colaborador (MemberDocuments): dojo-documents/<id do dono>/team/<id do colaborador>/.
+const DOCS_BUCKET = "dojo-documents";
 
-async function removeMemberFiles(memberId: string): Promise<number> {
-  const prefix = `team/${memberId}`;
+async function removeMemberFiles(ownerId: string, memberId: string): Promise<number> {
+  const prefix = `${ownerId}/team/${memberId}`;
   const { data, error } = await supabaseAdmin.storage.from(DOCS_BUCKET).list(prefix, { limit: 1000 });
   if (error || !data?.length) return 0;
   const paths = data.map((f) => `${prefix}/${f.name}`);
@@ -71,7 +72,7 @@ export async function purgeTeamMemberCompletely(
   for (const s of staffAccounts ?? []) if (s.auth_user_id) authIds.add(s.auth_user_id);
   if (member.user_id) authIds.add(member.user_id);
 
-  const deletedFiles = await removeMemberFiles(memberId);
+  const deletedFiles = await removeMemberFiles(ownerId, memberId);
 
   // Cascata cobre folha, pagamentos, presenças, documentos, assinaturas,
   // histórico, contratos e contas do portal. Referências de aulas/planos

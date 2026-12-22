@@ -6,6 +6,7 @@ import { Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { staffSupabase as supabase } from "@/lib/dojo/staff-auth/staff-client";
+import { belongsOnlyElsewhere, STORE_ACCOUNT_LOGIN } from "@/lib/auth/account-systems";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -132,6 +133,12 @@ function StaffAuthPage() {
     if (error || !data.user) {
       setLoading(false);
       toast.error("Falha ao entrar", { description: error?.message ?? "Credenciais inválidas." });
+      return;
+    }
+    if (belongsOnlyElsewhere(data.user.app_metadata, "dojo")) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      setLoading(false);
+      toast.error(STORE_ACCOUNT_LOGIN.title, { description: STORE_ACCOUNT_LOGIN.description, duration: 15000 });
       return;
     }
 

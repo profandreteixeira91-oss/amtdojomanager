@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { belongsOnlyElsewhere, STORE_ACCOUNT_LOGIN } from "@/lib/auth/account-systems";
 import { maskPhone } from "@/lib/br-masks";
 import { SAAS_PLANS, SAAS_PLAN_CODES, SAAS_PLAN_ORDER, formatBRL, type SaasPlanCode } from "@/lib/dojo/saas-plans";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,14 @@ const searchSchema = z.object({
   plan: z.enum(SAAS_PLAN_CODES).optional().catch(undefined),
 });
 
+
+function toastStoreAccount() {
+  toast.error(STORE_ACCOUNT_LOGIN.title, {
+    id: "store-account",
+    description: STORE_ACCOUNT_LOGIN.description,
+    duration: 15000,
+  });
+}
 
 export const Route = createFileRoute("/dojo/auth")({
   validateSearch: searchSchema,
@@ -150,6 +159,14 @@ function DojoAuthPage() {
         await supabase.auth.signOut({ scope: "local" }).catch(() => {});
         redirected = false;
         setChecking(false);
+        return;
+      }
+      // Conta só da loja AMT Fight Wear (src/lib/auth/account-systems.ts): não entra nem vira dono.
+      if (belongsOnlyElsewhere(checked.user.app_metadata, "dojo")) {
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+        redirected = false;
+        setChecking(false);
+        toastStoreAccount();
         return;
       }
       // Team-member gate: bloqueia acesso caso o e-mail exista em
@@ -311,6 +328,11 @@ function DojoAuthPage() {
         });
       }
       return toast.error("Falha ao entrar", { description: translateAuthError(error.message) });
+    }
+    if (belongsOnlyElsewhere(signInData.user?.app_metadata, "dojo")) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      setLoading(false);
+      return toastStoreAccount();
     }
     // Hardening: Contas de aluno não podem acessar o Dojo Manager sob nenhuma circunstância.
     // Dono/equipe ativo entra mesmo que algum aluno do próprio dojo use o mesmo e-mail

@@ -1,11 +1,18 @@
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Caminho de imagem do editor de certificados nos buckets product-images/ig-media: sempre na pasta do dono
- * (certificates/<id do dono>/), a única em que a política do Storage deixa o dono gravar, trocar e apagar.
+ * Imagens que o dono envia nos editores (certificado: fundo, logo, assinatura; contrato: imagem no texto): no
+ * bucket público do Dojo `dojo-brand`, na pasta do dono (<id do dono>/<pasta>/). Antes iam para product-images e
+ * ig-media, que são da loja AMT Fight Wear; desde 22/12/2026 o Dojo não grava nos buckets da loja (as imagens
+ * antigas continuam lá, só leitura).
  */
-export async function certificateUploadPath(fileName: string): Promise<string> {
+export const CERTIFICATE_BUCKET = "dojo-brand";
+
+async function ownerImagePath(folder: "certificates" | "contracts", fileName: string): Promise<string> {
   const { data } = await supabase.auth.getUser();
   if (!data.user) throw new Error("Sessão expirada. Faça login novamente.");
-  return `certificates/${data.user.id}/${fileName}`;
+  return `${data.user.id}/${folder}/${fileName}`;
 }
+
+export const certificateUploadPath = (fileName: string) => ownerImagePath("certificates", fileName);
+export const contractImageUploadPath = (fileName: string) => ownerImagePath("contracts", fileName);

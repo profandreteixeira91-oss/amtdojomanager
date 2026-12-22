@@ -104,6 +104,8 @@ export const activateStudentAccount = createServerFn({ method: "POST" })
       password: data.password,
       email_confirm: true,
       user_metadata: { full_name: primary.full_name, dojo_student_id: primary.id },
+      // Conta do Dojo Manager (src/lib/auth/account-systems.server.ts): a loja não aceita este login.
+      app_metadata: { systems: ["dojo"] },
     });
 
     if (cErr || !created?.user) {
@@ -114,9 +116,16 @@ export const activateStudentAccount = createServerFn({ method: "POST" })
       // isso permitiria que qualquer pessoa que soubesse o e-mail tomasse a conta.
       // Apenas vinculamos a matrícula à conta existente e orientamos o login /
       // recuperação de senha pelo fluxo oficial (e-mail).
-      const { data: list } = await supabaseAdmin.auth.admin.listUsers();
-      const existing = list.users.find((u) => u.email?.toLowerCase() === data.email);
+      const { belongsOnlyElsewhere, ensureDojoSystem, findAuthUserByEmail, STORE_ACCOUNT_MESSAGE } = await import(
+        "@/lib/auth/account-systems.server"
+      );
+      const existing = await findAuthUserByEmail(supabaseAdmin, data.email);
+      // Conta da loja AMT Fight Wear não vira aluno do Dojo (os sistemas não compartilham contas).
+      if (existing && belongsOnlyElsewhere(existing.app_metadata, "dojo")) {
+        throw new Error(STORE_ACCOUNT_MESSAGE.replace("Cadastre outro e-mail.", "Peça à academia para cadastrar outro e-mail na sua ficha."));
+      }
       if (existing) {
+        await ensureDojoSystem(supabaseAdmin, existing);
         const toLink = eligible.filter((r) => !r.user_id).map((r) => r.id);
         if (toLink.length > 0) {
           await supabaseAdmin

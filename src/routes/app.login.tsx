@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import { studentSupabase as supabase } from "@/lib/student-auth/student-client";
+import { belongsOnlyElsewhere, STORE_ACCOUNT_LOGIN } from "@/lib/auth/account-systems";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -109,7 +110,12 @@ function LoginPage() {
   async function onLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (!error && belongsOnlyElsewhere(data.user?.app_metadata, "dojo")) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      setLoading(false);
+      return toast.error(STORE_ACCOUNT_LOGIN.title, { description: STORE_ACCOUNT_LOGIN.description, duration: 15000 });
+    }
     setLoading(false);
     if (error) return toast.error("Não foi possível entrar", { description: error.message });
     navigate({ to: "/app/home", replace: true });

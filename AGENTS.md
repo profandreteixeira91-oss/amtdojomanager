@@ -183,8 +183,17 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `signup_required`); a API de login do Supabase continua aberta por causa da loja. Função de servidor do painel que usa
   `supabaseAdmin` ou tem efeito fora do banco (WhatsApp, Asaas, AMT Pay, APK, IA) usa `requireDojoOwner`, não só
   `requireSupabaseAuth`. Nos buckets do Dojo só dono grava (política restritiva) e cada bucket tem tipos e tamanho
-  limitados (sem SVG/HTML); em `product-images`/`ig-media` o dono só grava em `certificates/<id do dono>/`
-  (`certificateUploadPath`). Webhook público exige assinatura ou segredo, nunca opcional.
+  limitados (sem SVG/HTML). Imagens de certificado e de contrato vão para `dojo-brand`, na pasta do dono
+  (`CERTIFICATE_BUCKET`, `certificateUploadPath`/`contractImageUploadPath`); o Dojo nunca grava nos buckets da loja
+  (`product-images`, `ig-media`). Webhook público exige assinatura ou segredo, nunca opcional.
+- Contas separadas da loja (22/12/2026, mesmo Supabase Auth): todo login leva `app_metadata.systems` (`["dojo"]`,
+  `["loja"]` ou os dois só para a equipe AMT; só a chave admin muda). Toda conta criada pelo Dojo (dono, colaborador,
+  aluno) nasce com `systems: ["dojo"]`; conta só da loja é recusada no `requireSupabaseAuth`, nas telas de login
+  (`belongsOnlyElsewhere` de `src/lib/auth/account-systems.ts`) e nunca vira aluno, colaborador ou dono (a pessoa usa
+  outro e-mail; `findAuthUserByEmail`/`ensureDojoSystem` em `account-systems.server.ts`). No banco, `get_my_student_id`/
+  `is_my_student` exigem a marca `dojo` e as tabelas de cliente e gestão da loja têm a política restritiva "so conta da
+  loja" (`account_in_system`). Conta antiga sem marca vale nos dois. O Dojo não tem mais código da loja (pedidos, frete,
+  visitas): o webhook do Mercado Pago daqui cuida só do Dojo.
 - Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
   8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no

@@ -330,7 +330,7 @@ export const setTeamMemberLogin = createServerFn({ method: "POST" })
       email_confirm: true,
       user_metadata: { full_name: member.full_name ?? undefined },
       // Marca a conta como criada por esta academia: só nesse caso o dono pode redefinir a senha depois.
-      app_metadata: { dojo_staff_owner: member.owner_id },
+      app_metadata: { dojo_staff_owner: member.owner_id, systems: ["dojo"] },
     });
     if (create.error) {
       const msg = String(create.error.message || "").toLowerCase();
@@ -376,6 +376,16 @@ export const setTeamMemberLogin = createServerFn({ method: "POST" })
             "Este e-mail é de uma conta de dono de academia no AMT Dojo Manager e não pode virar login de colaborador. Cadastre outro e-mail para ele.",
           );
         }
+        // Conta da loja AMT Fight Wear não vira login do Dojo (os sistemas não compartilham contas).
+        const { belongsOnlyElsewhere, ensureDojoSystem, STORE_ACCOUNT_MESSAGE } = await import(
+          "@/lib/auth/account-systems.server"
+        );
+        const { data: existingAuth } = await supabaseAdmin.auth.admin.getUserById(foundId);
+        if (existingAuth?.user && belongsOnlyElsewhere(existingAuth.user.app_metadata, "dojo")) {
+          await context.supabase.from("dojo_team_members").update({ user_id: member.user_id ?? null }).eq("id", member.id);
+          throw new Error(STORE_ACCOUNT_MESSAGE);
+        }
+        if (existingAuth?.user) await ensureDojoSystem(supabaseAdmin, existingAuth.user);
         linkedExisting = true;
       }
       userId = foundId;
