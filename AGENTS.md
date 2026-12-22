@@ -175,6 +175,16 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   (`syncSubscriptionUnitPrice` ao salvar/excluir unidade). No anual, troca de plano só pela equipe AMT. Tabela nova = novo
   `PriceTable` (as antigas ficam), migration em `price_table`/`dojo_plan_price`/`dojo_plan_limit`, catálogo do Control Center
   (`manager_planos`, que alimenta o bot do suporte) e textos de `support-inbox` (`bot.ts`, `leads.ts`).
+- Segurança de dono (hardening de 22/12/2026, depois de um teste de invasão em que uma conta de aluno criou
+  "academia" e publicou um APK baixável pelo domínio): dono de verdade = `dojo_owner_exists` (linha de dono em
+  `dojo_users` ou assinatura). O trigger `aa_dojo_real_owner` recusa, em toda tabela `dojo_*`/`academy_competition*` com
+  `owner_id`, linha cujo dono não passa, inclusive vinda do servidor com a chave admin: tabela nova com `owner_id`
+  recebe o trigger. Dono novo só nasce pelo cadastro com código do WhatsApp (`registerDojoOwner` sem assinatura devolve
+  `signup_required`); a API de login do Supabase continua aberta por causa da loja. Função de servidor do painel que usa
+  `supabaseAdmin` ou tem efeito fora do banco (WhatsApp, Asaas, AMT Pay, APK, IA) usa `requireDojoOwner`, não só
+  `requireSupabaseAuth`. Nos buckets do Dojo só dono grava (política restritiva) e cada bucket tem tipos e tamanho
+  limitados (sem SVG/HTML); em `product-images`/`ig-media` o dono só grava em `certificates/<id do dono>/`
+  (`certificateUploadPath`). Webhook público exige assinatura ou segredo, nunca opcional.
 - Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
   8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no

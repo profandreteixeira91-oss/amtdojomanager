@@ -5,7 +5,7 @@
 // ============================================================
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDojoOwner } from "@/integrations/supabase/auth-middleware";
 
 // ------------------------------------------------------------
 // Tipos expostos à UI
@@ -57,7 +57,7 @@ const CAPS: GatewayCapabilities = {
 // Capacidades (compat com UI antiga)
 // ------------------------------------------------------------
 export const getGatewayCapabilities = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async (): Promise<GatewayCapabilities> => CAPS);
 
 // ------------------------------------------------------------
@@ -80,11 +80,11 @@ async function ensureWalletSettings(supabase: any, ownerId: string) {
 }
 
 export const getWalletSettings = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => ensureWalletSettings(context.supabase, context.userId));
 
 export const updateWalletSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) =>
     z
       .object({
@@ -124,7 +124,7 @@ const bankAccountSchema = z.object({
 });
 
 export const getPrimaryBankAccount = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("dojo_bank_accounts")
@@ -138,7 +138,7 @@ export const getPrimaryBankAccount = createServerFn({ method: "GET" })
   });
 
 export const listBankAccounts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("dojo_bank_accounts")
@@ -151,7 +151,7 @@ export const listBankAccounts = createServerFn({ method: "GET" })
   });
 
 export const saveBankAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) =>
     z.object({ id: z.guid().optional(), account: bankAccountSchema }).parse(i),
   )
@@ -254,7 +254,7 @@ async function computeBalance(supabase: any, ownerId: string): Promise<WalletBal
 }
 
 export const getWalletBalance = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }): Promise<WalletBalance> =>
     computeBalance(context.supabase, context.userId),
   );
@@ -263,7 +263,7 @@ export const getWalletBalance = createServerFn({ method: "GET" })
 // Dashboard
 // ------------------------------------------------------------
 export const getWalletDashboard = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }): Promise<WalletDashboard> => {
     const supabase = context.supabase;
     const ownerId = context.userId;
@@ -343,7 +343,7 @@ export const getWalletDashboard = createServerFn({ method: "GET" })
 // Extrato
 // ------------------------------------------------------------
 export const listWalletTransactions = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) =>
     z
       .object({
@@ -432,7 +432,7 @@ export const listWalletTransactions = createServerFn({ method: "POST" })
 
 /** Série 30 dias */
 export const getWalletChart = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const since = new Date(Date.now() - 29 * 24 * 3600 * 1000);
     since.setHours(0, 0, 0, 0);
@@ -469,7 +469,7 @@ export const getWalletChart = createServerFn({ method: "GET" })
 // Saques — solicitados via AMT Pay, quitados pela AMT (PIX manual)
 // ------------------------------------------------------------
 export const listWithdrawals = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("dojo_withdrawals")
@@ -491,7 +491,7 @@ export const listWithdrawals = createServerFn({ method: "GET" })
   });
 
 export const requestWithdrawal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) =>
     z
       .object({
@@ -626,7 +626,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
  * (por exemplo por falta de chave Asaas configurada na hora da solicitação).
  */
 export const retryWithdrawal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) => z.object({ id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: wd } = await context.supabase
@@ -653,7 +653,7 @@ export const retryWithdrawal = createServerFn({ method: "POST" })
   });
 
 export const cancelWithdrawal = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) => z.object({ id: z.string() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: wd } = await context.supabase

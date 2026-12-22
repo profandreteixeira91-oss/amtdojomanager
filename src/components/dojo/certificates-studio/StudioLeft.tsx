@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { certificateUploadPath } from "@/lib/dojo/certificates/upload-path";
 import { useStudioStore, CERT_FONTS, PAGE_PRESETS, type PagePreset } from "@/lib/dojo/certificates/studio-store";
 import { VARIABLE_MENU } from "@/lib/dojo/certificates/export";
 import { ORNAMENTS, svgToDataUrl, FONT_PAIRINGS, type SvgAsset } from "@/lib/dojo/certificates/ornaments";
@@ -271,7 +272,7 @@ function ImagesPanel() {
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      const path = `certificates/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
+      const path = await certificateUploadPath(`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
       const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
       if (error) throw error;
       const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
@@ -300,7 +301,7 @@ function LogoPanel() {
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      const path = `certificates/logo-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
+      const path = await certificateUploadPath(`logo-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
       const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
       if (error) throw error;
       const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
@@ -331,7 +332,7 @@ function SignaturePanel() {
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      const path = `certificates/sig-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
+      const path = await certificateUploadPath(`sig-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
       const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
       if (error) throw error;
       const { data } = supabase.storage.from("ig-media").getPublicUrl(path);
@@ -499,7 +500,7 @@ function PageBgUpload({ onDone }: { onDone: (url: string) => void }) {
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      const path = `certificates/bg-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`;
+      const path = await certificateUploadPath(`bg-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g, "_")}`);
       const { error } = await supabase.storage.from("ig-media").upload(path, file, { upsert: true });
       if (error) throw error;
       const { data } = supabase.storage.from("ig-media").getPublicUrl(path);

@@ -6,7 +6,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDojoOwner } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Mensagem para o dono da academia quando o Asaas recusa a criação da subconta.
@@ -31,7 +31,7 @@ function subaccountErrorMessage(
 
 /** Verifica a conexão com o Asaas e retorna informações do ambiente. */
 export const asaasCheckConnection = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     // Saldo e carteira da conta central AMT: só para o admin da plataforma.
     const { data: isAdmin } = await context.supabase.rpc("has_role", {
@@ -71,7 +71,7 @@ export const asaasCheckConnection = createServerFn({ method: "GET" })
 
 /** Salva a chave PIX no perfil do dojo. */
 export const setDojoPixKey = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((data) =>
     z
       .object({
@@ -102,7 +102,7 @@ export const setDojoPixKey = createServerFn({ method: "POST" })
 
 /** Retorna a config do AMT Pay do dojo logado (status, chave PIX, wallet). */
 export const getMyAsaasConfig = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("dojo_academy_profile")
@@ -162,7 +162,7 @@ export const getMyAsaasConfig = createServerFn({ method: "GET" })
  * podem ser complementados via `extras`.
  */
 export const createMyAsaasSubaccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((data) =>
     z
       .object({
@@ -372,7 +372,7 @@ export const createMyAsaasSubaccount = createServerFn({ method: "POST" })
  *  Se a subconta foi encerrada/desativada no Asaas (404 ou status terminal),
  *  limpa a configuração local para permitir uma nova ativação. */
 export const refreshMyAsaasSubaccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { asaasGetSubaccount } = await import("@/lib/asaas/client.server");
 
@@ -467,7 +467,7 @@ export const refreshMyAsaasSubaccount = createServerFn({ method: "POST" })
 /** Reseta manualmente a configuração do AMT Pay (subconta ou wallet vinculada).
  *  Usado quando o dono do dojo encerrou a conta Asaas ou quer trocar para outra. */
 export const resetMyAsaasConfig = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data: profile } = await context.supabase
       .from("dojo_academy_profile")
@@ -528,7 +528,7 @@ function mapAsaasTypeToLocal(asaasType: string): string[] {
 
 /** Lista os documentos pendentes/enviados na subconta Asaas do dojo autenticado. */
 export const listMyAsaasDocuments = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data: profile } = await context.supabase
       .from("dojo_academy_profile")
@@ -592,7 +592,7 @@ export const listMyAsaasDocuments = createServerFn({ method: "GET" })
 
 /** Envia os documentos locais do onboarding para os itens pendentes da subconta Asaas. */
 export const sendMyAsaasDocuments = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data: profile } = await context.supabase
       .from("dojo_academy_profile")
@@ -712,7 +712,7 @@ export const sendMyAsaasDocuments = createServerFn({ method: "POST" })
  * em caso de REJECTED — o Asaas aceita novos arquivos no mesmo pendingId.
  */
 export const uploadAsaasDocumentForPending = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((d) =>
     z
       .object({

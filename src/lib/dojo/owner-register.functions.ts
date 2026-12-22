@@ -10,6 +10,8 @@ import { referralCodeSchema } from "@/lib/dojo/referral";
  * Invariantes:
  * - só grava se a conta não for de aluno (`student_accounts`) nem de colaborador
  *   (`dojo_staff_accounts` / `dojo_team_members` de outro dono);
+ * - dono novo precisa já ter assinatura (criada no cadastro com código do WhatsApp);
+ *   sem ela devolve `signup_required` e o login manda a pessoa para o cadastro;
  * - idempotente (upsert por auth_user_id + owner_id);
  * - roda no servidor — o cliente admin nunca é carregado no navegador.
  */
@@ -45,6 +47,18 @@ export const registerDojoOwner = createServerFn({ method: "POST" })
       .eq("auth_user_id", userId)
       .eq("owner_id", userId)
       .limit(1);
+
+    // Dono novo só pelo cadastro com código no WhatsApp (verifyDojoSignupCode), que cria a assinatura de teste.
+    // Conta criada direto na API de login (ou cliente da loja) não vira dono sozinha: 21/12/2026 um script fez
+    // isso e usou o painel sem teste nem verificação.
+    if ((existing ?? []).length === 0) {
+      const { data: sub } = await supabaseAdmin
+        .from("dojo_subscriptions")
+        .select("owner_id")
+        .eq("owner_id", userId)
+        .limit(1);
+      if ((sub ?? []).length === 0) return { registered: false, reason: "signup_required" as const };
+    }
 
     const { error } = await supabaseAdmin.from("dojo_users").upsert(
       {

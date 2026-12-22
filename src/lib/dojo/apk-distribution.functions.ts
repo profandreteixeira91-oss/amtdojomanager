@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDojoOwner } from "@/integrations/supabase/auth-middleware";
 
 const APK_BUCKET = "dojo-apk";
 
@@ -19,7 +19,7 @@ export type ApkVersion = {
 
 // ------- Admin: list all versions -------
 export const listApkVersions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }): Promise<ApkVersion[]> => {
     const { data, error } = await context.supabase
       .from("dojo_app_apk_versions")
@@ -32,7 +32,7 @@ export const listApkVersions = createServerFn({ method: "GET" })
 
 // ------- Admin: publish/unpublish -------
 export const setApkPublished = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) => z.object({ id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido"), published: z.boolean() }).parse(i))
   .handler(async ({ data, context }) => {
     if (data.published) {
@@ -53,7 +53,7 @@ export const setApkPublished = createServerFn({ method: "POST" })
 
 // ------- Admin: delete -------
 export const deleteApkVersion = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) => z.object({ id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido") }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: row, error: rErr } = await context.supabase
@@ -73,7 +73,7 @@ export const deleteApkVersion = createServerFn({ method: "POST" })
 
 // ------- Admin: signed URL para o próprio dono baixar/testar -------
 export const getApkSignedUrl = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) => z.object({ id: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "UUID inválido") }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
@@ -93,7 +93,7 @@ export const getApkSignedUrl = createServerFn({ method: "POST" })
 
 // ------- Admin: URL pública configurável -------
 export const setAcademyPublicUrl = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) =>
     z
       .object({
@@ -116,7 +116,7 @@ export const setAcademyPublicUrl = createServerFn({ method: "POST" })
   });
 
 export const getAcademyPublicUrl = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("dojo_academy_profile")

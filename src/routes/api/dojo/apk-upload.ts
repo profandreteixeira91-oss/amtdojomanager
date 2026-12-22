@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
 const MAX_APK_BYTES = 300 * 1024 * 1024; // 300 MB
+const MIN_APK_BYTES = 100 * 1024; // 100 KB
 const APK_BUCKET = "dojo-apk";
 
 // Upload multipart de APK — protegido por bearer token do dono.
@@ -22,6 +23,10 @@ export const Route = createFileRoute("/api/dojo/apk-upload")({
           const { data: userData, error: uErr } = await anon.auth.getUser();
           if (uErr || !userData.user) return new Response("Unauthorized", { status: 401 });
           const userId = userData.user.id;
+          // Só dono de verdade publica o app: o APK publicado é baixado por /api/public/app/<slug>/download,
+          // no domínio da AMT (21/12/2026 uma conta de aluno publicou um arquivo de teste por aqui).
+          const { data: isOwner, error: oErr } = await anon.rpc("dojo_owner_exists", { p_uid: userId });
+          if (oErr || isOwner !== true) return new Response("Forbidden", { status: 403 });
 
           const form = await request.formData();
           const file = form.get("file");
@@ -61,6 +66,12 @@ export const Route = createFileRoute("/api/dojo/apk-upload")({
           const safeName = file.name.replace(/[^a-zA-Z0-9_.-]+/g, "_");
           const path = `${userId}/${Date.now()}-${safeName}`;
           const buf = new Uint8Array(await file.arrayBuffer());
+          // APK é um ZIP (começa com "PK\x03\x04") com o AndroidManifest.xml dentro; um app de verdade tem bem mais de 100 KB.
+          const isZip = buf.length > 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04;
+          const hasManifest = Buffer.from(buf).includes("AndroidManifest.xml");
+          if (!isZip || !hasManifest || buf.length < MIN_APK_BYTES) {
+            return Response.json({ error: "O arquivo não é um APK Android válido." }, { status: 400 });
+          }
 
           const { error: upErr } = await supabaseAdmin.storage
             .from(APK_BUCKET)

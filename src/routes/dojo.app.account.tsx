@@ -681,7 +681,7 @@ function BrandTab({ academy, setAcademy, onSave, onLog }: any) {
                   </Button>
                 )}
                 <input
-                  ref={fileRef} type="file" accept="image/png,image/svg+xml,image/jpeg,image/jpg" className="hidden"
+                  ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
                   onChange={(e) => e.target.files?.[0] && uploadAsset(e.target.files[0], "logo")}
                 />
               </div>

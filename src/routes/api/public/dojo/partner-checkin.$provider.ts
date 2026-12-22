@@ -36,8 +36,11 @@ export const Route = createFileRoute("/api/public/dojo/partner-checkin/$provider
 
         const ownerId = cfg.owner_id;
 
-        // HMAC verification (optional if secret configured)
-        if (cfg.webhook_secret) {
+        // Assinatura HMAC obrigatória: sem segredo configurado, qualquer um poderia registrar check-in.
+        if (!cfg.webhook_secret) {
+          return Response.json({ approved: false, reason: "webhook_secret_required" }, { status: 403 });
+        }
+        {
           const signature = request.headers.get("x-signature") || request.headers.get("x-hub-signature-256") || "";
           const clean = signature.replace(/^sha256=/, "");
           const expected = createHmac("sha256", cfg.webhook_secret).update(body).digest("hex");
@@ -54,7 +57,8 @@ export const Route = createFileRoute("/api/public/dojo/partner-checkin/$provider
 
         // Find linked student by email/cpf (scoped to owner)
         let studentId: string | null = null;
-        if (externalUser) {
+        // Só e-mail ou CPF simples: vírgula, parêntese ou aspas mudariam o filtro .or() do PostgREST.
+        if (externalUser && /^[A-Za-z0-9@._+-]{3,120}$/.test(String(externalUser))) {
           const { data: s } = await supabaseAdmin
             .from("dojo_students")
             .select("id")

@@ -15527,6 +15527,8 @@ export type Database = {
         Args: { p_request_id: string }
         Returns: Json
       }
+      dojo_demo_owner_id: { Args: Record<PropertyKey, never>; Returns: string }
+      dojo_demo_reseed: { Args: Record<PropertyKey, never>; Returns: undefined }
       dojo_funnel_source: {
         Args: { p_referrer_host: string; p_utm_source: string }
         Returns: string
@@ -15561,6 +15563,7 @@ export type Database = {
         }[]
       }
       dojo_next_contract_number: { Args: { _owner: string }; Returns: string }
+      dojo_owner_exists: { Args: { p_uid: string }; Returns: boolean }
       dojo_plan_effective: { Args: { p_owner: string }; Returns: string }
       dojo_plan_limit: {
         Args: { p_owner: string; p_resource: string }

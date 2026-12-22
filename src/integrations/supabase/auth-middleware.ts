@@ -108,3 +108,18 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     });
   },
 );
+
+/**
+ * Funções do painel do dono que usam a chave de administrador ou têm efeito fora do banco (WhatsApp, Asaas,
+ * IA, logins de equipe): além de logado, precisa ser dono de verdade (`dojo_owner_exists`: linha de dono em
+ * dojo_users ou assinatura). Conta de aluno, colaborador ou cadastrada direto na API de login não passa.
+ */
+export const requireDojoOwner = createMiddleware({ type: 'function' })
+  .middleware([requireSupabaseAuth])
+  .server(async ({ next, context }) => {
+    const { data, error } = await context.supabase.rpc('dojo_owner_exists', { p_uid: context.userId });
+    if (error || data !== true) {
+      throw new Error('Forbidden: acesso exclusivo do dono da academia');
+    }
+    return next();
+  });

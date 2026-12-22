@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { certificateUploadPath } from "@/lib/dojo/certificates/upload-path";
 import { useEditor } from "./store";
 import type { AnyElement, EditorSchema, ImageElement, ShapeElement, TextElement, QrElement, DateElement, SigBlockElement } from "./types";
 import { ALL_VARIABLES, VARIABLE_CATEGORIES, makeId } from "./types";
@@ -1036,7 +1037,7 @@ function PropsPanel({ el, onPatch, onMoveLayer, onRemove }: { el: AnyElement; on
       if (file.size > 10 * 1024 * 1024) throw new Error("Imagem excede 10MB");
       const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
       const safeExt = ext || "png";
-      const path = `certificates/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`;
+      const path = await certificateUploadPath(`${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${safeExt}`);
       const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
       if (error) throw error;
       const { data } = supabase.storage.from("product-images").getPublicUrl(path);
@@ -1208,7 +1209,7 @@ function PagePanel({ page, onChange }: { page: EditorSchema["page"]; onChange: (
     if (file.size > 10 * 1024 * 1024) { toast.error("Imagem muito grande (máx. 10MB)"); return; }
     setUploading(true);
     try {
-      const path = `certificates/bg-${Date.now()}-${file.name.replace(/[^a-z0-9.\-_]/gi, "_")}`;
+      const path = await certificateUploadPath(`bg-${Date.now()}-${file.name.replace(/[^a-z0-9.\-_]/gi, "_")}`);
       const { error } = await supabase.storage.from("product-images").upload(path, file, { upsert: true, contentType: file.type });
       if (error) throw error;
       const { data } = supabase.storage.from("product-images").getPublicUrl(path);

@@ -2,7 +2,7 @@
 // configurar o envio das notificações dos alunos. Só o dono acessa — o
 // número conectado é dele; logins de equipe recebem erro.
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDojoOwner } from "@/integrations/supabase/auth-middleware";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 
 type Ctx = Parameters<typeof resolveDojoIdentity>[0];
@@ -74,7 +74,7 @@ async function syncStatus(ownerId: string): Promise<any> {
 }
 
 export const getWhatsAppStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const ownerId = await requireOwner(context);
     const s = await server();
@@ -103,7 +103,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
  * pareamento de 8 dígitos (alternativa ao QR).
  */
 export const startWhatsAppConnection = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((input: { phone?: string | null }) => ({ phone: input?.phone ? String(input.phone) : null }))
   .handler(async ({ data, context }) => {
     const ownerId = await requireOwner(context);
@@ -176,7 +176,7 @@ export const startWhatsAppConnection = createServerFn({ method: "POST" })
 
 /** Acompanha a leitura do QR. Com `refreshQr`, pede um QR novo (o anterior expira). */
 export const pollWhatsAppConnection = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((input: { refreshQr?: boolean }) => ({ refreshQr: !!input?.refreshQr }))
   .handler(async ({ data, context }) => {
     const ownerId = await requireOwner(context);
@@ -197,7 +197,7 @@ export const pollWhatsAppConnection = createServerFn({ method: "POST" })
 
 /** Desconecta o número e apaga a instância (a próxima conexão começa do zero). */
 export const disconnectWhatsApp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const ownerId = await requireOwner(context);
     const s = await server();
@@ -217,7 +217,7 @@ export const disconnectWhatsApp = createServerFn({ method: "POST" })
   });
 
 export const saveWhatsAppSettings = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((input: { enabled?: boolean; categories?: Record<string, boolean>; templates?: Record<string, string> }) => input)
   .handler(async ({ data, context }) => {
     const ownerId = await requireOwner(context);
@@ -247,7 +247,7 @@ export const saveWhatsAppSettings = createServerFn({ method: "POST" })
 
 /** Mensagem de teste direta (não passa pela fila). */
 export const sendWhatsAppTest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((input: { phone: string }) => ({ phone: String(input?.phone ?? "") }))
   .handler(async ({ data, context }) => {
     const ownerId = await requireOwner(context);
@@ -272,7 +272,7 @@ export const sendWhatsAppTest = createServerFn({ method: "POST" })
   });
 
 export const listWhatsAppMessages = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const ownerId = await requireOwner(context);
     const s = await server();
@@ -316,7 +316,7 @@ const brDate = (iso: string) => new Date(`${String(iso).slice(0, 10)}T12:00:00`)
  * tela do WhatsApp); o envio confere a conexão de novo na hora. Dono e equipe com acesso ao Financeiro.
  */
 export const getWhatsAppSendReady = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const identity = await resolveDojoIdentity(context);
     const s = await server();
@@ -333,7 +333,7 @@ export const getWhatsAppSendReady = createServerFn({ method: "GET" })
  * "Últimas mensagens" (WhatsApp). Erro "WHATSAPP_OFF" = academia sem WhatsApp conectado (a tela abre o wa.me).
  */
 export const sendInvoiceWhatsApp = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: { invoiceId: string }) => {
     const invoiceId = String(i?.invoiceId ?? "");
     if (!UUID_RE.test(invoiceId)) throw new Error("Cobrança inválida.");

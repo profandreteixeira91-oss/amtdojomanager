@@ -205,8 +205,9 @@ function DojoAuthPage() {
         const isStaff = await isStaffAccount();
         if (!isStaff) {
           const { data: userData } = await supabase.auth.getUser();
+          let needsSignup = false;
           try {
-            await registerDojoOwner({
+            const reg = await registerDojoOwner({
               data: {
                 name:
                   (userData.user?.user_metadata?.full_name as string | undefined) ||
@@ -216,8 +217,22 @@ function DojoAuthPage() {
                 referralCode: readReferralCode(),
               },
             });
+            needsSignup = !reg.registered && reg.reason === "signup_required";
           } catch {
             // Falha no registro não deve travar o login do dono.
+          }
+          // Conta sem cadastro do Dojo Manager (ex.: cliente da loja): não entra no painel.
+          if (needsSignup) {
+            await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+            redirected = false;
+            setChecking(false);
+            setMode("signup");
+            toast.error("Este e-mail ainda não tem conta no Dojo Manager", {
+              description:
+                "Crie sua conta em “Criar conta”, com a confirmação pelo WhatsApp. Se o e-mail já é usado na loja AMT, use outro ou fale com o suporte.",
+              duration: 15000,
+            });
+            return;
           }
         }
 
