@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ScheduleImageGenerator } from "@/components/dojo/tools/ScheduleImageGenerator";
 import { dojoCanonical } from "@/lib/dojo-hosts";
 import { DOJO_ORGANIZATION, dojoPageHead } from "@/lib/dojo/seo";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
 
 const PATH = "/ferramentas/grade-de-horarios";
 const TITLE = "Gerador de Grade de Horários para Academia (Story e Feed) | AMT Dojo Manager";
@@ -116,6 +117,9 @@ function SchedulePage() {
           </Button>
         </section>
       </main>
+      <footer className="pb-8 text-center">
+        <MadeByAmt source="dojo-ferramentas" />
+      </footer>
     </div>
   );
 }

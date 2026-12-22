@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { RoundTimer } from "@/components/dojo/tools/RoundTimer";
 import { dojoCanonical } from "@/lib/dojo-hosts";
 import { DOJO_ORGANIZATION, dojoPageHead } from "@/lib/dojo/seo";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
 
 const PATH = "/ferramentas/cronometro-de-rounds";
 const TITLE = "Cronômetro de Rounds Online Grátis para Treino | AMT Dojo Manager";
@@ -116,6 +117,9 @@ function RoundTimerPage() {
           </Button>
         </section>
       </main>
+      <footer className="pb-8 text-center">
+        <MadeByAmt source="dojo-ferramentas" />
+      </footer>
     </div>
   );
 }

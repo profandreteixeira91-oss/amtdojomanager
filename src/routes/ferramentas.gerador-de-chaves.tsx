@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { BracketGenerator } from "@/components/dojo/tools/BracketGenerator";
 import { dojoCanonical } from "@/lib/dojo-hosts";
 import { DOJO_ORGANIZATION, dojoPageHead } from "@/lib/dojo/seo";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
 
 const PATH = "/ferramentas/gerador-de-chaves";
 const TITLE = "Gerador de Chaves de Luta Grátis (Chaveamento) | AMT Dojo Manager";
@@ -124,6 +125,9 @@ function BracketGeneratorPage() {
           </section>
         </div>
       </main>
+      <footer className="pb-8 text-center">
+        <MadeByAmt source="dojo-ferramentas" />
+      </footer>
     </div>
   );
 }

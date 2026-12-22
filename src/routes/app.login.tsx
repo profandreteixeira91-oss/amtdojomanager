@@ -24,6 +24,7 @@ import { checkStudentAccess, activateStudentAccount } from "@/lib/student/activa
 import { redeemStudentPasswordReset, requestStudentPasswordReset } from "@/lib/student-auth/password-reset.functions";
 import { RESET_CODE_TTL_MINUTES } from "@/lib/student-auth/password-reset";
 import { DOJO_LOGO_HEIGHT, DOJO_LOGO_SRC, DOJO_LOGO_WIDTH } from "@/components/dojo/DojoLogo";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
 
 export const Route = createFileRoute("/app/login")({
   head: () => ({ meta: [{ title: "Entrar — Portal do Aluno" }, { name: "robots", content: "noindex" }] }),
@@ -491,6 +492,7 @@ function LoginPage() {
               <p className="text-xs text-[#111111]/45">
                 Sua academia precisa cadastrar seu e-mail previamente para liberar o acesso.
               </p>
+              <MadeByAmt source="dojo-app-aluno" />
             </div>
           </motion.div>
         </main>

@@ -1,5 +1,7 @@
 import { Instagram, Facebook } from "lucide-react";
 import { DojoLogo } from "@/components/dojo/DojoLogo";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
+import { amtSistemasUrl } from "@/lib/amt-sistemas";
 
 // Redes do Dojo Manager (também em sameAs do schema.org, src/lib/dojo/seo.ts).
 const socials = [
@@ -10,7 +12,7 @@ const socials = [
 const groups = [
   // Endereços completos: o rodapé também aparece em /dojo/planos, onde as âncoras da landing não existem.
   { title: "Produto", links: [{ label: "Recursos", href: "/dojo#recursos" }, { label: "Módulos", href: "/dojo#modulos" }, { label: "Planos e preços", href: "/dojo/planos" }, { label: "Sistema para academia de artes marciais", href: "/dojo/sistema-para-academia-de-artes-marciais" }, { label: "Calculadora de ticket médio", href: "/ferramentas/calculadora-ticket-medio" }, { label: "Cronômetro de rounds", href: "/ferramentas/cronometro-de-rounds" }, { label: "Gerador de chaves", href: "/ferramentas/gerador-de-chaves" }, { label: "Grade de horários", href: "/ferramentas/grade-de-horarios" }] },
-  { title: "Empresa", links: [{ label: "AMT Fight Wear", href: "https://amtfightwear.com.br" }, { label: "Contato", href: "mailto:contato@amtfightwear.com.br" }] },
+  { title: "Empresa", links: [{ label: "AMT Fight Wear", href: "https://amtfightwear.com.br" }, { label: "AMT Sistemas", href: amtSistemasUrl("dojo-site") }, { label: "Contato", href: "mailto:contato@amtfightwear.com.br" }] },
   { title: "Legal", links: [{ label: "Política de Privacidade", href: "/dojo/privacidade" }, { label: "Termos de Uso", href: "/dojo/termos" }] },
 ];
 
@@ -47,7 +49,7 @@ export function Footer() {
         </div>
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-black/5 pt-6 text-xs text-[#111111]/50 md:flex-row">
           <span>© {new Date().getFullYear()} AMT Dojo Manager. Todos os direitos reservados.</span>
-          <span>Feito com dedicação para academias que buscam excelência.</span>
+          <MadeByAmt source="dojo-site" className="text-xs" />
         </div>
       </div>
     </footer>

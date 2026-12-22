@@ -92,6 +92,7 @@ import { getOwnerPushPublicKey, subscribeOwnerPush } from "@/lib/dojo/owner-push
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { isDemoUser } from "@/lib/dojo/demo";
 import { DemoBanner } from "@/components/dojo/DemoBanner";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
 
 const ACCESS_CHECK_MS = 5 * 60_000;
 type PanelAccess = "owner" | "student" | "staff";
@@ -605,6 +606,11 @@ function DojoLayoutInner({
               <LogOut className="h-4 w-4" />
             </button>
           </div>
+          <MadeByAmt
+            source="dojo-painel"
+            tone="dark"
+            className="justify-center py-0.5 group-data-[collapsible=icon]:hidden"
+          />
         </SidebarFooter>
       </Sidebar>
 

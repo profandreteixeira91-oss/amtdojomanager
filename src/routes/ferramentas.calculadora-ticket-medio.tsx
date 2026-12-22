@@ -6,6 +6,7 @@ import { CurrentTicketPart, computeCurrent, type CurrentValues } from "@/compone
 import { IdealTicketPart, EMPTY_IDEAL, type IdealValues } from "@/components/dojo/tools/IdealTicketPart";
 import { dojoCanonical } from "@/lib/dojo-hosts";
 import { DOJO_ORGANIZATION, dojoPageHead } from "@/lib/dojo/seo";
+import { MadeByAmt } from "@/components/common/MadeByAmt";
 
 const TITLE = "Calculadora de Ticket Médio para Academias | AMT Dojo Manager";
 const DESC = "Calcule grátis o ticket médio atual da sua academia de artes marciais e quanto cobrar por aluno para cobrir despesas e atingir sua meta de lucro.";
@@ -90,6 +91,9 @@ function TicketCalculatorPage() {
           </Button>
         </section>
       </main>
+      <footer className="pb-8 text-center">
+        <MadeByAmt source="dojo-ferramentas" />
+      </footer>
     </div>
   );
 }

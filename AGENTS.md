@@ -194,6 +194,10 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `is_my_student` exigem a marca `dojo` e as tabelas de cliente e gestão da loja têm a política restritiva "so conta da
   loja" (`account_in_system`). Conta antiga sem marca vale nos dois. O Dojo não tem mais código da loja (pedidos, frete,
   visitas): o webhook do Mercado Pago daqui cuida só do Dojo.
+- Selo "Desenvolvido pela AMT Sistemas" (divulgação orgânica da AMT Sistemas): `MadeByAmt`
+  (`src/components/common/MadeByAmt.tsx`, link e UTM em `src/lib/amt-sistemas.ts`) no rodapé do site, nas ferramentas,
+  no rodapé da barra lateral do painel e no login do App do Aluno. Cada lugar tem o seu `utm_source` (`utm_medium=selo`),
+  contado no site da AMT Sistemas em /admin › Visitas. Página pública nova recebe o selo.
 - Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
   8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
