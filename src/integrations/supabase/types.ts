@@ -8825,8 +8825,10 @@ export type Database = {
           amount: number
           amtpag_cobranca_id: string
           created_at: string
+          description: string | null
           due_date: string
           id: string
+          kind: string
           method: string | null
           owner_id: string
           paid_amount: number | null
@@ -8839,8 +8841,10 @@ export type Database = {
           amount: number
           amtpag_cobranca_id: string
           created_at?: string
+          description?: string | null
           due_date: string
           id?: string
+          kind?: string
           method?: string | null
           owner_id: string
           paid_amount?: number | null
@@ -8852,8 +8856,10 @@ export type Database = {
           amount?: number
           amtpag_cobranca_id?: string
           created_at?: string
+          description?: string | null
           due_date?: string
           id?: string
+          kind?: string
           method?: string | null
           owner_id?: string
           paid_amount?: number | null

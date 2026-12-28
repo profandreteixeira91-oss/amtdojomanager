@@ -17,7 +17,9 @@ import {
   changeMyPlan,
   getMyPlan,
   getMyPixCharge,
+  payExtraCharge,
   PLAN_AMOUNT,
+  type ExtraCharge,
 } from "@/lib/dojo/subscription.functions";
 import { amtpagMethodLabel } from "@/lib/dojo/subscription-amtpag";
 import {
@@ -346,7 +348,8 @@ function SubscriptionPage() {
         </div>
 
         {/* Lado Direito: Checkout/Pagamento */}
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-5 space-y-6">
+          <ExtraChargesCard charges={(sub as { extra_charges?: ExtraCharge[] } | undefined)?.extra_charges ?? []} />
           {canActivate ? (
             <Card className="shadow-2xl border-none ring-1 ring-neutral-200 overflow-hidden">
               <CardHeader className="pb-4">
@@ -477,4 +480,50 @@ function SubscriptionPage() {
   );
 }
 
-
+/**
+ * Cobrança à parte da assinatura (diferença de um valor avulso da AMT, ex.: pró-rata da troca do vencimento). Não sai
+ * sozinha no Pix Automático nem no cartão salvo: o dono paga aqui, no Pix ou no cartão.
+ */
+function ExtraChargesCard({ charges }: { charges: ExtraCharge[] }) {
+  const pay = useServerFn(payExtraCharge);
+  const [opening, setOpening] = useState<string | null>(null);
+  if (!charges.length) return null;
+  async function open(id: string) {
+    setOpening(id);
+    try {
+      const { url } = await pay({ data: { id } });
+      window.location.href = url;
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível abrir o pagamento");
+      setOpening(null);
+    }
+  }
+  return (
+    <Card className="border-amber-200 bg-amber-50 shadow-sm">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base text-amber-900">Cobrança à parte</CardTitle>
+        <CardDescription className="text-amber-800">
+          Valor combinado com a equipe AMT, cobrado separado da mensalidade. Pague no Pix ou no cartão.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {charges.map((c) => (
+          <div key={c.amtpag_cobranca_id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-3 ring-1 ring-amber-200">
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold text-neutral-900">R$ {formatBRL(Number(c.amount))}</p>
+              <p className="text-xs text-neutral-600">
+                {c.status === "vencida" ? "Venceu em " : "Vence em "}
+                {new Date(`${c.due_date}T12:00:00`).toLocaleDateString("pt-BR")}
+                {c.description ? ` · ${c.description.replace(/^AMT Dojo Manager — /, "")}` : ""}
+              </p>
+            </div>
+            <Button size="sm" onClick={() => open(c.amtpag_cobranca_id)} disabled={opening !== null} className="bg-red-600 text-white hover:bg-red-700">
+              {opening === c.amtpag_cobranca_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Pagar
+            </Button>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

@@ -7,6 +7,8 @@
 // Valor sempre o do plano (planChargeAmount): troca de plano ou de unidades muda o valor no núcleo (PATCH), e no Pix
 // Automático o dono autoriza o valor novo pelo link. O mês grátis do Indique e ganhe vai como crédito do núcleo (o
 // ciclo nasce pago). Contas no PIX avulso do Mercado Pago passam para cá na renovação (rotina diária).
+// Valor avulso da AMT maior que o plano (next_charge_amount): a diferença vira uma cobrança à parte no núcleo
+// (`createExtraCharge`, kind 'avulsa'), paga pelo dono na tela Assinatura; ela não mexe no acesso.
 
 import {
   amtPagamentos,
@@ -21,9 +23,11 @@ import {
 import type { BillingPeriod } from "@/lib/dojo/saas-plans";
 import {
   DOJO_AMTPAG_METHODS,
+  extraChargeBody,
   amtpagPeriodicity,
   amtpagRef,
   brDate,
+  isExtraChargeMeta,
   firstDueDate,
   paidThrough,
   readAmtpagMeta,
@@ -207,6 +211,49 @@ export async function updateCoreAmount(
   return Boolean(r.assinatura?.reautorizacao_necessaria);
 }
 
+// ---------------------------------------------------------------- cobrança à parte
+
+/**
+ * Cria no núcleo a cobrança à parte (Pix ou cartão) de `cents`, com vencimento `due` (nunca antes de hoje), e a
+ * espelha. Repetir com o mesmo vencimento devolve a mesma cobrança (ref_externa). Devolve o id do núcleo.
+ */
+export async function createExtraCharge(
+  admin: Admin,
+  sub: DojoSubRow,
+  opts: { cents: number; due: string; note: string | null; email: string; origin: string },
+): Promise<string> {
+  const r = await amtPagamentos<{ cobranca: CobrancaAmtPag }>(
+    "POST",
+    "/v1/cobrancas",
+    extraChargeBody({ ...opts, subId: sub.id, ownerId: sub.owner_id, today: todayBR() }),
+  );
+  await upsertPayment(admin, sub.owner_id, r.cobranca, { description: r.cobranca.descricao });
+  return r.cobranca.id;
+}
+
+/** Link de pagamento (token novo) de uma cobrança à parte do dono, ainda em aberto. */
+export async function extraChargeCheckoutUrl(
+  admin: Admin,
+  ownerId: string,
+  cobrancaId: string,
+  origin: string,
+): Promise<string> {
+  const { data: row } = await admin
+    .from("dojo_subscription_payments")
+    .select("amtpag_cobranca_id, status, kind")
+    .eq("owner_id", ownerId)
+    .eq("amtpag_cobranca_id", cobrancaId)
+    .maybeSingle();
+  if (!row || row.kind !== "avulsa") throw new Error("Cobrança não encontrada.");
+  if (row.status !== "pendente" && row.status !== "vencida")
+    throw new Error("Esta cobrança não está em aberto.");
+  const r = await amtPagamentos<{ checkout: CheckoutAmtPag }>(
+    "POST",
+    `/v1/cobrancas/${cobrancaId}/checkout`,
+  );
+  return checkoutUrl(origin, r.checkout.token);
+}
+
 // ---------------------------------------------------------------- avisos do núcleo
 
 /** Espelha a cobrança em dojo_subscription_payments. Devolve o status anterior (null = linha nova). */
@@ -214,6 +261,7 @@ async function upsertPayment(
   admin: Admin,
   ownerId: string,
   c: CobrancaAmtPag,
+  extra?: { description: string },
 ): Promise<string | null> {
   const { data: before } = await admin
     .from("dojo_subscription_payments")
@@ -230,6 +278,7 @@ async function upsertPayment(
     paid_amount: c.valor_pago_centavos === null ? null : toReais(c.valor_pago_centavos),
     paid_at: c.pago_em,
     updated_at: new Date().toISOString(),
+    ...(extra ? { kind: "avulsa", description: extra.description } : {}),
   };
   const { error } = await admin
     .from("dojo_subscription_payments")
@@ -317,6 +366,31 @@ export async function processAmtpagNotice(
   }
   const meta = readAmtpagMeta(aviso.assinatura?.metadados ?? aviso.cobranca?.metadados);
   if (!meta) return { status: 200, body: { ok: true, ignored: true } };
+
+  // Cobrança à parte: só espelha a linha (pagar ou não pagar não mexe no acesso nem no período).
+  if (
+    aviso.cobranca &&
+    !aviso.cobranca.assinatura_id &&
+    isExtraChargeMeta(aviso.cobranca.metadados)
+  ) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as Admin;
+      const sub = await loadSubscription(admin, meta.owner_id);
+      if (!sub || sub.id !== meta.sub_id) return { status: 200, body: { ok: true, ignored: true } };
+      await upsertPayment(admin, sub.owner_id, aviso.cobranca, {
+        description: aviso.cobranca.descricao,
+      });
+      return { status: 200, body: { ok: true } };
+    } catch (e) {
+      console.error(
+        "[assinatura] aviso da cobrança à parte",
+        aviso.id,
+        e instanceof Error ? e.message : e,
+      );
+      return { status: 500, body: { ok: false } };
+    }
+  }
 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

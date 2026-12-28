@@ -85,6 +85,58 @@ export function readAmtpagMeta(m: unknown): AmtpagMeta | null {
   return { owner_id: o.owner_id, sub_id: o.sub_id, dia };
 }
 
+/**
+ * Cobrança à parte: o ciclo cobra sempre o valor do plano; um valor avulso maior marcado pela AMT (ex.: pró-rata da
+ * troca do vencimento) vira uma cobrança avulsa da diferença. Devolve os centavos da diferença (0 = nada a cobrar).
+ */
+export function extraChargeCents(
+  override: number | string | null | undefined,
+  planAmount: number,
+): number {
+  if (override === null || override === undefined || override === "") return 0;
+  const diff = toCents(Number(override)) - toCents(planAmount);
+  return Number.isFinite(diff) && diff > 0 ? diff : 0;
+}
+
+/** ref_externa da cobrança à parte no núcleo: uma por assinatura e vencimento. */
+export function amtpagExtraRef(subId: string, due: string): string {
+  return `dojo-avulsa:${subId}:${due}`;
+}
+
+/** Corpo de POST /v1/cobrancas da cobrança à parte (Pix ou cartão; vencimento nunca antes de hoje). */
+export function extraChargeBody(o: {
+  subId: string;
+  ownerId: string;
+  cents: number;
+  due: string;
+  note: string | null;
+  email: string;
+  origin: string;
+  today: string;
+}) {
+  const note = (o.note ?? "").trim();
+  return {
+    ref_externa: amtpagExtraRef(o.subId, o.due),
+    cliente: { ref_externa: `dojo:${o.ownerId}`, email: o.email },
+    descricao: `AMT Dojo Manager — cobrança à parte${note ? ` (${note})` : ""}`.slice(0, 140),
+    valor_centavos: o.cents,
+    vencimento: o.due < o.today ? o.today : o.due,
+    metodos: ["pix", "cartao"],
+    retorno_url: `${o.origin}/dojo/app/subscription?pagamento=ok`,
+    metadados: {
+      owner_id: o.ownerId,
+      sub_id: o.subId,
+      dia: Number(o.due.slice(8, 10)),
+      tipo: "avulsa",
+    },
+  };
+}
+
+/** A cobrança do aviso é uma cobrança à parte do Dojo (não um ciclo da assinatura)? */
+export function isExtraChargeMeta(m: unknown): boolean {
+  return !!m && typeof m === "object" && (m as Record<string, unknown>).tipo === "avulsa";
+}
+
 /** Nome da forma de pagamento para a tela. */
 export function amtpagMethodLabel(method: string | null | undefined): string {
   switch (method) {

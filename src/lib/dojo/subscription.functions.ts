@@ -403,7 +403,44 @@ export const getMySubscription = createServerFn({ method: "GET" })
         .maybeSingle();
       return created;
     }
-    return data;
+    // Cobranças à parte em aberto (diferença de um valor avulso da AMT): aparecem na tela Assinatura e no topo.
+    const { data: extras } = await context.supabase
+      .from("dojo_subscription_payments")
+      .select("amtpag_cobranca_id, due_date, amount, status, description")
+      .eq("owner_id", context.userId)
+      .eq("kind", "avulsa")
+      .in("status", ["pendente", "vencida"])
+      .order("due_date", { ascending: true })
+      .limit(5);
+    return { ...data, extra_charges: (extras ?? []) as ExtraCharge[] };
+  });
+
+export type ExtraCharge = {
+  amtpag_cobranca_id: string;
+  due_date: string;
+  amount: number;
+  status: string;
+  description: string | null;
+};
+
+/** Abre o pagamento (Pix ou cartão) de uma cobrança à parte em aberto do dono. */
+export const payExtraCharge = createServerFn({ method: "POST" })
+  .middleware([requireDojoOwner])
+  .validator((i: unknown) => z.object({ id: z.string().regex(/^cob_[a-z0-9]{6,40}$/) }).parse(i))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const srv = await import("@/lib/dojo/subscription-amtpag.server");
+    try {
+      const url = await srv.extraChargeCheckoutUrl(supabaseAdmin, context.userId, data.id, dojoOriginFromRequest(getRequest()));
+      return { url };
+    } catch (e) {
+      console.error("[assinatura] cobrança à parte", (e as Error)?.message ?? e);
+      throw new Error(
+        e instanceof srv.ErroAmtPagamentos
+          ? `Não foi possível abrir o pagamento: ${e.message}`
+          : (e as Error)?.message || "Não foi possível abrir o pagamento agora.",
+      );
+    }
   });
 
 /**
@@ -509,7 +546,7 @@ export const listMySubscriptionPayments = createServerFn({ method: "GET" })
     if (row?.subscription_type === "amtpag") {
       const { data: rows } = await context.supabase
         .from("dojo_subscription_payments")
-        .select("amtpag_cobranca_id, due_date, amount, status, method, paid_amount, paid_at")
+        .select("amtpag_cobranca_id, due_date, amount, status, method, paid_amount, paid_at, kind, description")
         .eq("owner_id", context.userId)
         .order("due_date", { ascending: false })
         .limit(60);
@@ -523,15 +560,17 @@ export const listMySubscriptionPayments = createServerFn({ method: "GET" })
       const paid: any[] = [];
       const pending: any[] = [];
       for (const p of (rows ?? []) as any[]) {
+        const extra = p.kind === "avulsa";
         const item = {
           id: String(p.amtpag_cobranca_id),
-          description,
+          description: extra ? String(p.description ?? "Cobrança à parte — AMT Dojo Manager") : description,
           amount: Number(p.status === "paga" ? (p.paid_amount ?? p.amount) : p.amount),
           due_date: p.due_date,
           paid_at: p.paid_at,
-          method: amtpagMethodLabel(p.method ?? row.payment_method),
-          status: statusOf[String(p.status)] ?? String(p.status),
-          payment_link: null,
+          method: extra && p.status !== "paga" ? "Pix ou cartão" : amtpagMethodLabel(p.method ?? row.payment_method),
+          // A cobrança à parte não sai sozinha: em aberto, é o dono quem paga (botão na tela Assinatura).
+          status: extra && p.status === "pendente" ? "pending" : (statusOf[String(p.status)] ?? String(p.status)),
+          payment_link: extra && (p.status === "pendente" || p.status === "vencida") ? "/dojo/app/subscription" : null,
         };
         if (p.status === "paga" || p.status === "estornada") paid.push(item);
         else if (p.status !== "cancelada") pending.push(item);

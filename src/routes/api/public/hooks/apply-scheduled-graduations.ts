@@ -120,6 +120,7 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
 
         let migrations = 0;
         let creditsUsed = 0;
+        let extraCharges = 0;
         const srv = await import("@/lib/dojo/subscription-amtpag.server");
         if (srv.amtpagConfigured()) {
           const columns =
@@ -176,6 +177,45 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
               migrations++;
             } catch (err) {
               console.error("[renovação AMT Pagamentos]", sub.id, (err as Error)?.message ?? err);
+            }
+          }
+
+          // Cobrança à parte (decisão do dono, 28/12/2026): o ciclo cobra só o valor do plano; o valor avulso da AMT
+          // maior que o plano (ex.: pró-rata da troca do vencimento) vira, uma semana antes, uma cobrança avulsa da
+          // diferença no núcleo, paga pelo dono na tela Assinatura. Criada, o valor avulso sai da conta.
+          const { extraChargeCents } = await import("@/lib/dojo/subscription-amtpag");
+          const { data: withExtra } = await (supabaseAdmin as any)
+            .from("dojo_subscriptions")
+            .select(`${columns}, next_charge_amount, next_charge_due_date, next_charge_note`)
+            .not("amtpag_assinatura_id", "is", null)
+            .not("next_charge_amount", "is", null)
+            .lte("next_charge_due_date", aheadISO)
+            .limit(100);
+          for (const sub of (withExtra ?? []) as any[]) {
+            try {
+              const plan = await subscriptionAmountNow({ ...sub, next_charge_amount: null, next_charge_due_date: null });
+              const cents = extraChargeCents(sub.next_charge_amount, plan);
+              if (cents <= 0) {
+                console.warn("[cobrança à parte] valor avulso não maior que o plano, não aplicado", sub.id);
+                continue;
+              }
+              const { data: owner } = await supabaseAdmin.auth.admin.getUserById(sub.owner_id);
+              const email = owner.user?.email;
+              if (!email) continue;
+              await srv.createExtraCharge(supabaseAdmin, sub, {
+                cents,
+                due: String(sub.next_charge_due_date).slice(0, 10),
+                note: sub.next_charge_note ?? null,
+                email,
+                origin: `https://${DOJO_HOST}`,
+              });
+              await (supabaseAdmin as any)
+                .from("dojo_subscriptions")
+                .update({ next_charge_amount: null, next_charge_due_date: null, next_charge_note: null })
+                .eq("id", sub.id);
+              extraCharges++;
+            } catch (err) {
+              console.error("[cobrança à parte]", sub.id, (err as Error)?.message ?? err);
             }
           }
         }
@@ -273,6 +313,7 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
           migrations,
           creditsUsed,
           creditsSent,
+          extraCharges,
           referralsQualified,
           suspended: overdueSubs?.length ?? 0 
         });

@@ -190,6 +190,10 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   (`reautorizacao_necessaria`). As contas antigas do Mercado Pago passam para a AMT Pagamentos na renovação: a rotina
   diária (`apply-scheduled-graduations`) abre o checkout até 7 dias antes e marca `pending`; a suspensão continua 5
   dias depois do vencimento sem pagamento. O Mercado Pago fica só para as cobranças antigas ainda em aberto.
+  Valor avulso da AMT (`next_charge_amount`) maior que o plano: uma semana antes, a rotina diária cria no núcleo uma
+  cobrança à parte da diferença (Pix ou cartão, `createExtraCharge`, `kind = 'avulsa'` em
+  `dojo_subscription_payments`) e limpa o valor avulso; o dono paga em Assinatura › Cobrança à parte. Ela não mexe no
+  acesso nem no período. Valor avulso menor que o plano não é aplicado.
 - Segurança de dono (hardening de 22/12/2026, depois de um teste de invasão em que uma conta de aluno criou
   "academia" e publicou um APK baixável pelo domínio): dono de verdade = `dojo_owner_exists` (linha de dono em
   `dojo_users` ou assinatura). O trigger `aa_dojo_real_owner` recusa, em toda tabela `dojo_*`/`academy_competition*` com

@@ -185,8 +185,13 @@ export function PixDueBanner({ pathname }: { pathname: string }) {
     sub.current_payment_status === "pending" &&
     !!sub.amtpag_assinatura_id &&
     (sub.status === "active" || sub.status === "suspended");
-  if (!legacyPix && !amtpag) return null;
-  const due = sub.next_due_date ? new Date(`${sub.next_due_date}T12:00:00`) : null;
+  // Cobrança à parte em aberto (só ela, com a mensalidade em dia): lembra até 3 dias antes do vencimento.
+  const extra = (sub.extra_charges ?? [])[0] as { due_date: string; status: string } | undefined;
+  const extraDue = extra ? new Date(`${extra.due_date}T12:00:00`) : null;
+  const extraSoon = !!extraDue && (extra!.status === "vencida" || extraDue.getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000);
+  if (!legacyPix && !amtpag && !extraSoon) return null;
+  const onlyExtra = !legacyPix && !amtpag;
+  const due = onlyExtra ? extraDue : sub.next_due_date ? new Date(`${sub.next_due_date}T12:00:00`) : null;
   const overdue = due ? due.getTime() < Date.now() - 24 * 60 * 60 * 1000 : false;
   return (
     <div
@@ -197,7 +202,11 @@ export function PixDueBanner({ pathname }: { pathname: string }) {
     >
       <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
         <span>
-          {overdue
+          {onlyExtra
+            ? overdue
+              ? "A cobrança à parte do Dojo Manager está atrasada"
+              : "Há uma cobrança à parte do Dojo Manager para pagar"
+            : overdue
             ? "A mensalidade do Dojo Manager está atrasada"
             : legacyPix
               ? "O PIX da mensalidade do Dojo Manager está disponível"
