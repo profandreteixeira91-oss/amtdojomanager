@@ -137,9 +137,11 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   e todo caminho que cria dono manda `referralCode` (como `origin`), gravado por `attachReferral` antes da assinatura.
   Regras no banco: a indicada testa 30 dias (trigger `dojo_referral_trial_bonus`, que troca só teste "de 14 dias a partir
   de agora"); quem indicou ganha 1 mês grátis quando a indicada paga uma mensalidade de verdade (`dojo_qualify_referral`,
-  chamado em `applyApprovedSubscriptionPix` e, no cartão, pela rotina diária), sem limite; o crédito pula a cobrança PIX
-  do ciclo na rotina diária (`dojo_use_subscription_credit`). Crédito nunca qualifica indicação. No cartão a AMT aplica
-  e marca no Control Center (`platform-overview`, ação `credit_applied`). Textos do teste não citam "14 dias" fixo
+  chamado no aviso de cobrança paga da AMT Pagamentos e, nas contas antigas do Mercado Pago, em
+  `applyApprovedSubscriptionPix` e na rotina diária), sem limite. Na AMT Pagamentos mensal o crédito vai sozinho para o
+  núcleo (`pushCredits`, `amtpag_sent_at`) e o próximo ciclo nasce pago; no PIX antigo ele pula a cobrança na rotina
+  diária (`dojo_use_subscription_credit`). Crédito nunca qualifica indicação. No plano anual e no cartão antigo a AMT
+  aplica e marca no Control Center (`platform-overview`, ação `credit_applied`). Textos do teste não citam "14 dias" fixo
   quando podem ser 30 (use a data de fim).
 - Radar da Academia (card no topo da página inicial do painel do dono, `src/components/dojo/RadarCard.tsx`): as regras
   dos alertas (atraso, alunos sumidos, contas a pagar, comprovantes, experimentais, contratos, trancamento,
@@ -175,6 +177,17 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   (`syncSubscriptionUnitPrice` ao salvar/excluir unidade). No anual, troca de plano só pela equipe AMT. Tabela nova = novo
   `PriceTable` (as antigas ficam), migration em `price_table`/`dojo_plan_price`/`dojo_plan_limit`, catálogo do Control Center
   (`manager_planos`, que alimenta o bot do suporte) e textos de `support-inbox` (`bot.ts`, `leads.ts`).
+- Cobrança da assinatura do sistema (28/12/2026, decisões do dono): só pela AMT Pagamentos (núcleo próprio na Efí,
+  repositório `amt-pagamentos`), no Pix Automático ou no cartão, sem PIX avulso nem Mercado Pago para conta nova.
+  `subscription_type = 'amtpag'`, id do núcleo em `dojo_subscriptions.amtpag_assinatura_id`; o checkout é
+  `/dojo/pagar?t=` (pacote `@amtsistemas/checkout`, tema do Dojo) e o resultado chega assinado em
+  `/api/public/dojo/amtpag` (`processAmtpagNotice`, segredo `AMTPAG_SEGREDO`), que espelha as cobranças em
+  `dojo_subscription_payments` e acerta o período. Tudo em `subscription-amtpag.server.ts` (regras puras em
+  `subscription-amtpag.ts`). Cobra-se sempre o valor exato do plano (`planChargeAmount`, sem pró-rata): mudou o valor
+  (troca de plano, unidade extra), o Pix Automático precisa de nova autorização e o ciclo sai pelo link
+  (`reautorizacao_necessaria`). As contas antigas do Mercado Pago passam para a AMT Pagamentos na renovação: a rotina
+  diária (`apply-scheduled-graduations`) abre o checkout até 7 dias antes e marca `pending`; a suspensão continua 5
+  dias depois do vencimento sem pagamento. O Mercado Pago fica só para as cobranças antigas ainda em aberto.
 - Segurança de dono (hardening de 22/12/2026, depois de um teste de invasão em que uma conta de aluno criou
   "academia" e publicou um APK baixável pelo domínio): dono de verdade = `dojo_owner_exists` (linha de dono em
   `dojo_users` ou assinatura). O trigger `aa_dojo_real_owner` recusa, em toda tabela `dojo_*`/`academy_competition*` com

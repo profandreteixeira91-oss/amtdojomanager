@@ -1413,7 +1413,7 @@ Vale para a página da cobrança, a fatura no app do aluno, a matrícula (mensal
 
 - Quem se cadastrar pelo seu link testa grátis por **30 dias** (em vez de 14), sem cartão.
 - Quando a academia indicada pagar a **primeira mensalidade**, você ganha **1 mês grátis**. Não tem limite: cada academia que pagar vale um mês.
-- No PIX, o mês grátis entra sozinho: na próxima mensalidade o PIX não é gerado e o vencimento passa para o mês seguinte. No cartão, a AMT aplica o mês grátis na cobrança.
+- O mês grátis entra sozinho na próxima mensalidade, no Pix Automático ou no cartão: nada é cobrado nesse mês e o histórico mostra “Mês grátis (Indique e ganhe)”. No plano anual, a AMT acerta o mês grátis com você.
 - A mesma tela mostra as academias que você indicou (em teste, pagou) e os seus meses grátis, disponíveis e já usados.
 
 Indicar a própria academia não vale.`,
@@ -1875,10 +1875,13 @@ Recurso dos planos Essencial, Profissional e Premium.`,
       "pagar o sistema",
       "mensalidade do sistema",
       "boleto do sistema venceu",
+      "pix automático",
+      "trocar cartão da assinatura",
+      "autorizar valor novo",
       "ativar assinatura",
       "meu teste grátis acabou",
     ],
-    resposta: `Em [Assinatura](/dojo/app/subscription) você vê o plano, a situação e o fim do teste. Em “Ativar Assinatura”, escolha “Mensal” ou “Anual” (paga 10 meses e usa 12), depois “Cartão” (débito automático) ou “PIX” e siga o pagamento. Com Pix, o código fica pronto na tela; se vencer, gere um novo. No plano anual, a troca de plano é feita pela equipe AMT: abra um chamado em [Suporte](/dojo/app/support).`,
+    resposta: `Em [Assinatura](/dojo/app/subscription) você vê o plano, a situação e o fim do teste. Em “Ativar assinatura”, escolha “Mensal” ou “Anual” (paga 10 meses e usa 12) e toque em “Assinar”: abre a página de pagamento, com **Pix Automático** (você autoriza uma vez no app do banco e a mensalidade sai sozinha no vencimento, sem cartão) ou **cartão de crédito** (cobrado automaticamente). Assinando durante o teste, a primeira cobrança é só no fim dele. O valor é sempre o do seu plano. Se mudar de plano, no Pix Automático você autoriza o valor novo: o aviso aparece no topo do painel, com o botão “Ver mensalidade”. Para trocar entre Pix Automático e cartão, use “Trocar forma de pagamento”. No plano anual, a troca de plano é feita pela equipe AMT: abra um chamado em [Suporte](/dojo/app/support).`,
     tela: "/dojo/app/subscription",
     tutorial: "assinatura-amt",
     relacionadas: ["planos-sistema", "teste-gratis"],

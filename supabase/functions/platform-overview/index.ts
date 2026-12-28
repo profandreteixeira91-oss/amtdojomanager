@@ -36,7 +36,7 @@ const PLANS = [
   { code: "legacy", name: "Legado", price: null },
 ] as const;
 const PLAN_BY_CODE = new Map<string, (typeof PLANS)[number]>(PLANS.map((plan) => [plan.code, plan]));
-const PAYMENT_METHOD: Record<string, string> = { pix: "Pix", card: "Cartão" };
+const PAYMENT_METHOD: Record<string, string> = { pix: "Pix (Mercado Pago)", card: "Cartão (Mercado Pago)", amtpag: "AMT Pagamentos" };
 
 type Subscription = {
   owner_id: string; status: string; plan_code: string | null; plan_amount: number | null; billing_period?: string | null; trial_ends_at: string | null;
@@ -48,7 +48,7 @@ type Subscription = {
 function groupOf(subscription: Subscription | undefined, now: number): string {
   if (!subscription) return "sem_assinatura";
   const status = subscription.status;
-  // Ativa sem pagamento aprovado = acesso liberado manualmente (sem cobrança no Mercado Pago).
+  // Ativa sem pagamento aprovado = acesso liberado manualmente, ou cobrança da AMT Pagamentos ainda não paga.
   if (status === "active" || status === "authorized") return subscription.current_payment_status === "approved" ? "pagante" : "liberado";
   if (status === "trialing" || status === "trial") {
     return subscription.trial_ends_at && new Date(subscription.trial_ends_at).getTime() < now ? "teste_vencido" : "teste";
@@ -113,12 +113,13 @@ Deno.serve(async (req: Request) => {
     if (action === "delete_preview" || action === "delete_account") {
       return withCors(req, await deleteAccount(admin, action, body));
     }
-    // Indique e ganhe, assinatura no cartão: a AMT aplicou o mês grátis na cobrança (o PIX é automático).
+    // Indique e ganhe fora do automático (cartão antigo do Mercado Pago, plano anual): a AMT aplicou o mês grátis.
+    // Na AMT Pagamentos mensal o crédito vai sozinho para o núcleo (amtpag_sent_at) e não passa por aqui.
     if (action === "credit_applied") {
       const owner = String(body.owner_id ?? "");
       if (!/^[0-9a-f-]{36}$/i.test(owner)) return withCors(req, json({ error: "Academia inválida." }, 400));
       const { data: credit } = await admin.from("dojo_subscription_credits").select("id")
-        .eq("owner_id", owner).eq("status", "disponivel").order("created_at").limit(1).maybeSingle();
+        .eq("owner_id", owner).eq("status", "disponivel").is("amtpag_sent_at", null).order("created_at").limit(1).maybeSingle();
       if (!credit) return withCors(req, json({ error: "Esta academia não tem mês grátis para aplicar." }, 404));
       const { error } = await admin.from("dojo_subscription_credits").update({
         status: "usado", used_at: new Date().toISOString(),
@@ -143,11 +144,13 @@ Deno.serve(async (req: Request) => {
     // Indique e ganhe (complementar, como o funil): quem indicou quem e os meses grátis por aplicar.
     const [referrals, credits] = await Promise.all([
       admin.from("dojo_referrals").select("referrer_owner_id, referred_owner_id, status"),
-      admin.from("dojo_subscription_credits").select("owner_id, months, status"),
+      admin.from("dojo_subscription_credits").select("owner_id, months, status, amtpag_sent_at"),
     ]);
     if (referrals.error || credits.error) console.error("platform-overview: indicações indisponíveis");
     const referralRows = (referrals.error ? [] : referrals.data ?? []) as Array<{ referrer_owner_id: string; referred_owner_id: string; status: string }>;
-    const creditRows = (credits.error ? [] : credits.data ?? []) as Array<{ owner_id: string; months: number; status: string }>;
+    // Meses já enviados à AMT Pagamentos são aplicados por ela: não entram em "por aplicar".
+    const creditRows = ((credits.error ? [] : credits.data ?? []) as Array<{ owner_id: string; months: number; status: string; amtpag_sent_at: string | null }>)
+      .filter((row) => !row.amtpag_sent_at);
     // O funil é complementar: se falhar, o relatório sai sem ele em vez de quebrar a tela inteira.
     const funnelResult = await admin.rpc("platform_dojo_funnel", { p_days: FUNNEL_DAYS });
     if (funnelResult.error) console.error("platform-overview: funil indisponível", funnelResult.error.code);

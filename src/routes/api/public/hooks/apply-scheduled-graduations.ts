@@ -107,73 +107,92 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
         }
 
         // ============================================================
-        // 2) RENOVAÇÃO DE ASSINATURAS PIX
+        // 2) RENOVAÇÃO: CONTAS DO MERCADO PAGO PASSAM PARA A AMT PAGAMENTOS
         // ============================================================
-        // Busca assinaturas PIX que vencem em breve (ex: 3 dias) ou já venceram
-        // e que ainda não têm uma nova cobrança pendente.
-        const threeDaysAhead = new Date();
-        threeDaysAhead.setDate(threeDaysAhead.getDate() + 3);
-        const threeDaysAheadISO = threeDaysAhead.toISOString().split("T")[0];
+        // Desde 28/12/2026 a assinatura é só por Pix Automático ou cartão, no núcleo da AMT Pagamentos: o PIX avulso
+        // do Mercado Pago não é mais gerado. Uma semana antes da renovação, a conta antiga (PIX avulso ou cartão sem
+        // recorrência no MP) ganha a assinatura no núcleo, com o primeiro vencimento na renovação, e o aviso no topo do
+        // painel ("Renove pelo novo pagamento"). O mês grátis do Indique e ganhe ainda pula o ciclo do PIX antigo.
+        const { AMTPAG_MIGRATION_DAYS, AMTPAG_GRACE_DAYS } = await import("@/lib/dojo/subscription-amtpag");
+        const ahead = new Date(`${todayISO}T12:00:00-03:00`);
+        ahead.setDate(ahead.getDate() + AMTPAG_MIGRATION_DAYS);
+        const aheadISO = ahead.toISOString().slice(0, 10);
 
-        const { data: subsToRenew } = await (supabaseAdmin as any)
-          .from("dojo_subscriptions")
-          .select("id, owner_id, status, subscription_type, next_due_date, current_payment_status, plan_code, last_payment_id, next_charge_amount, next_charge_due_date, price_table, billing_period")
-          .eq("subscription_type", "pix")
-          .eq("status", "active")
-          .lte("next_due_date", threeDaysAheadISO)
-          .not("current_payment_status", "eq", "pending") // Só renova se o atual não estiver pendente
-          .limit(100);
-
-        let pixRenewals = 0;
+        let migrations = 0;
         let creditsUsed = 0;
-        if (subsToRenew?.length) {
-          // Legacy renova no valor antigo; contas novas, no valor do plano pela tabela de preços da assinatura (quem
-          // assinava antes de dez/2026 mantém o preço), mensal ou anual e com as unidades extras do Premium (ou no
-          // valor avulso do vencimento, se houver).
-          const { subscriptionAmountNow } = await import("@/lib/dojo/subscription.functions");
-          const { createSubscriptionPixCharge } = await import("@/lib/dojo/subscription-pix.server");
-          const { SAAS_PLANS, isSaasPlanCode } = await import("@/lib/dojo/saas-plans");
-          type SaasPlanCode = keyof typeof SAAS_PLANS;
+        const srv = await import("@/lib/dojo/subscription-amtpag.server");
+        if (srv.amtpagConfigured()) {
+          const columns =
+            "id, owner_id, status, plan_code, plan_amount, price_table, billing_period, trial_ends_at, current_period_end, " +
+            "next_due_date, subscription_type, amtpag_assinatura_id, current_payment_status, last_payment_id, mp_preapproval_id";
+          const [pixSubs, cardSubs] = await Promise.all([
+            (supabaseAdmin as any)
+              .from("dojo_subscriptions")
+              .select(columns)
+              .eq("subscription_type", "pix")
+              .eq("status", "active")
+              .is("amtpag_assinatura_id", null)
+              .lte("next_due_date", aheadISO)
+              .not("current_payment_status", "eq", "pending")
+              .limit(100),
+            (supabaseAdmin as any)
+              .from("dojo_subscriptions")
+              .select(columns)
+              .eq("subscription_type", "card")
+              .in("status", ["active", "authorized"])
+              .is("amtpag_assinatura_id", null)
+              .is("mp_preapproval_id", null)
+              .lte("current_period_end", `${aheadISO}T23:59:59-03:00`)
+              .limit(100),
+          ]);
 
+          const { subscriptionAmountNow, subscriptionReason } = await import("@/lib/dojo/subscription.functions");
           const { applySubscriptionCredit } = await import("@/lib/dojo/referral.server");
-          for (const sub of subsToRenew) {
+          const { DOJO_HOST } = await import("@/lib/dojo-hosts");
+          for (const sub of [...(pixSubs.data ?? []), ...(cardSubs.data ?? [])]) {
             try {
-              // Mês grátis do Indique e ganhe: o ciclo fica quitado e o PIX deste mês não é gerado.
-              if (await applySubscriptionCredit(supabaseAdmin, sub.id)) {
+              // Mês grátis do Indique e ganhe: o ciclo do PIX antigo fica quitado e a passagem fica para o próximo.
+              if (sub.subscription_type === "pix" && (await applySubscriptionCredit(supabaseAdmin, sub.id))) {
                 creditsUsed++;
                 continue;
               }
               const { data: owner } = await supabaseAdmin.auth.admin.getUserById(sub.owner_id);
               const email = owner.user?.email;
               if (!email) continue;
-              // PIX recorrente: a cobrança do ciclo fica salva e o QR Code aparece no
-              // painel do dono (Assinatura e aviso no topo) — sem depender de e-mail.
-              await createSubscriptionPixCharge(supabaseAdmin, sub, {
-                amount: await subscriptionAmountNow(sub),
-                payerEmail: email,
-                description: isSaasPlanCode(sub.plan_code)
-                  ? `AMT Dojo Manager — Plano ${SAAS_PLANS[sub.plan_code as SaasPlanCode].name}${sub.billing_period === "annual" ? " (anual)" : ""} (PIX)`
-                  : "Renovação AMT Dojo Manager — PIX",
+              const period = sub.billing_period === "annual" ? "annual" : "monthly";
+              // Sempre o valor do plano (sem valor avulso).
+              const amount = await subscriptionAmountNow({ ...sub, next_charge_amount: null, next_charge_due_date: null });
+              await srv.amtpagCheckoutUrl(supabaseAdmin, sub, {
+                period,
+                amount,
+                description: subscriptionReason(sub.plan_code, period),
+                email,
+                origin: `https://${DOJO_HOST}`,
               });
-              pixRenewals++;
+              await (supabaseAdmin as any)
+                .from("dojo_subscriptions")
+                .update({ current_payment_status: "pending" })
+                .eq("id", sub.id);
+              migrations++;
             } catch (err) {
-              console.error("[renovação PIX]", sub.id, (err as Error)?.message ?? err);
+              console.error("[renovação AMT Pagamentos]", sub.id, (err as Error)?.message ?? err);
             }
           }
         }
 
         // ============================================================
-        // 3) SUSPENSÃO POR ATRASO (PIX)
+        // 3) SUSPENSÃO POR ATRASO
         // ============================================================
-        // Suspende se estiver vencido há mais de 5 dias
-        const fiveDaysAgo = new Date();
-        fiveDaysAgo.setDate(fiveDaysAgo.getDate() - 5);
-        const fiveDaysAgoISO = fiveDaysAgo.toISOString().split("T")[0];
+        // PIX antigo e AMT Pagamentos: suspende 5 dias depois do vencimento sem pagamento (o aviso do núcleo marca
+        // "approved" quando o ciclo é pago).
+        const graceDate = new Date(`${todayISO}T12:00:00-03:00`);
+        graceDate.setDate(graceDate.getDate() - AMTPAG_GRACE_DAYS);
+        const fiveDaysAgoISO = graceDate.toISOString().slice(0, 10);
 
         const { data: overdueSubs } = await (supabaseAdmin as any)
           .from("dojo_subscriptions")
           .select("id")
-          .eq("subscription_type", "pix")
+          .in("subscription_type", ["pix", "amtpag"])
           .eq("status", "active")
           .lte("next_due_date", fiveDaysAgoISO)
           .not("current_payment_status", "eq", "approved")
@@ -185,6 +204,22 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
             .from("dojo_subscriptions")
             .update({ status: "suspended" })
             .in("id", ids);
+        }
+
+        // Mês grátis do Indique e ganhe nas contas da AMT Pagamentos: vai ao núcleo como crédito (o ciclo nasce pago).
+        let creditsSent = 0;
+        try {
+          const { data: unsent } = await (supabaseAdmin as any)
+            .from("dojo_subscription_credits")
+            .select("owner_id")
+            .eq("status", "disponivel")
+            .is("amtpag_sent_at", null)
+            .limit(200);
+          for (const ownerId of new Set<string>((unsent ?? []).map((c: any) => c.owner_id))) {
+            creditsSent += await srv.pushCredits(supabaseAdmin, ownerId);
+          }
+        } catch (err) {
+          console.error("[indicação AMT Pagamentos]", (err as Error)?.message ?? err);
         }
 
         // ============================================================
@@ -235,8 +270,9 @@ export const Route = createFileRoute("/api/public/hooks/apply-scheduled-graduati
           ok: true, 
           today: todayISO, 
           gradsApplied, 
-          pixRenewals, 
+          migrations,
           creditsUsed,
+          creditsSent,
           referralsQualified,
           suspended: overdueSubs?.length ?? 0 
         });

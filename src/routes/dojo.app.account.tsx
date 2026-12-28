@@ -799,6 +799,10 @@ function SubscriptionTab({ subscription, payments = { paid: [], pending: [] } }:
   };
   const pending = payments.pending ?? [];
   const paid = payments.paid ?? [];
+  const type = subscription?.subscription_type;
+  const methodLabel =
+    type === "amtpag" ? "Pix Automático ou cartão" : type === "pix" ? "PIX" : type === "card" ? "Cartão (Mercado Pago)" : "—";
+  const nextCharge = type === "amtpag" || type === "pix" ? subscription?.next_due_date : subscription?.current_period_end;
   return (
     <div className="space-y-4">
       <Card>
@@ -807,9 +811,9 @@ function SubscriptionTab({ subscription, payments = { paid: [], pending: [] } }:
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <Info label="Plano atual" value="AMT Dojo Manager" />
             <Info label="Status" value={statusLabel[status] ?? status} />
-            <Info label="Valor mensal" value={brl(subscription?.plan_amount ?? 69.9)} />
-            <Info label="Próxima cobrança" value={subscription?.current_period_end ? new Date(subscription.current_period_end).toLocaleDateString("pt-BR") : "—"} />
-            <Info label="Forma de pagamento" value="Mercado Pago" />
+            <Info label={subscription?.billing_period === "annual" ? "Valor anual" : "Valor mensal"} value={brl(subscription?.plan_amount ?? 69.9)} />
+            <Info label="Próxima cobrança" value={nextCharge ? new Date(nextCharge.length === 10 ? `${nextCharge}T12:00:00` : nextCharge).toLocaleDateString("pt-BR") : "—"} />
+            <Info label="Forma de pagamento" value={methodLabel} />
             <Info label="Renovação automática" value={status === "active" ? "Sim" : "—"} />
           </div>
           {trialLeft != null && trialLeft > 0 && (
@@ -818,7 +822,7 @@ function SubscriptionTab({ subscription, payments = { paid: [], pending: [] } }:
             </div>
           )}
           <p className="text-xs text-neutral-500">
-            Cobrança recorrente processada pelo Mercado Pago (cartão de crédito ou saldo da conta MP). Cancele quando quiser — nenhum dado do cartão é armazenado no sistema.
+            Cobrança recorrente pela AMT Pagamentos, no Pix Automático ou no cartão de crédito. Cancele quando quiser — nenhum dado do cartão é armazenado no sistema.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" asChild className="bg-red-600 hover:bg-red-700 text-white">
@@ -842,7 +846,7 @@ function SubscriptionTab({ subscription, payments = { paid: [], pending: [] } }:
       <Card>
         <CardHeader>
           <CardTitle>Histórico de pagamentos da assinatura</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">Cobranças mensais do sistema já pagas ao Mercado Pago. Não inclui mensalidades dos alunos.</p>
+          <p className="text-xs text-muted-foreground mt-1">Mensalidades do sistema já pagas. Não inclui mensalidades dos alunos.</p>
         </CardHeader>
         <CardContent>
           <InvoiceTable rows={paid} />

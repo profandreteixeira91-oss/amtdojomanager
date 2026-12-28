@@ -10,18 +10,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  startMySubscription,
+  startSubscriptionCheckout,
   getMySubscription,
   cancelMySubscription,
-  syncMySubscription,
   changeMyPlan,
   getMyPlan,
   getMyPixCharge,
-  chargeOverride,
   PLAN_AMOUNT,
 } from "@/lib/dojo/subscription.functions";
+import { amtpagMethodLabel } from "@/lib/dojo/subscription-amtpag";
 import {
   ANNUAL_PAID_MONTHS,
   SAAS_PLANS,
@@ -35,7 +33,7 @@ import {
   type BillingPeriod,
   type SaasPlanCode,
 } from "@/lib/dojo/saas-plans";
-import { NativePixCheckout, PixChargeView } from "@/components/dojo/NativePixCheckout";
+import { PixChargeView } from "@/components/dojo/NativePixCheckout";
 
 export const Route = createFileRoute("/dojo/app/subscription")({
   head: () => ({ meta: [{ title: "Assinatura — AMT Dojo Manager" }] }),
@@ -55,37 +53,38 @@ function SubscriptionPage() {
   const qc = useQueryClient();
   const get = useServerFn(getMySubscription);
   const cancel = useServerFn(cancelMySubscription);
-  const sync = useServerFn(syncMySubscription);
 
+  // Volta do checkout (?pagamento=ok): o aviso do núcleo chega em segundos; a tela confere por 1 minuto.
+  const [returning, setReturning] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("pagamento") !== "ok") return;
+    setReturning(true);
+    const stop = setTimeout(() => setReturning(false), 60_000);
+    return () => clearTimeout(stop);
+  }, []);
   const { data: sub, isLoading } = useQuery({
     queryKey: ["dojo", "subscription"],
     queryFn: () => get({}),
+    refetchInterval: returning ? 4000 : false,
   });
+  useEffect(() => {
+    if (returning) qc.invalidateQueries({ queryKey: ["dojo", "my-subscription"] });
+  }, [returning, sub?.status, sub?.current_payment_status, qc]);
   const [busy, setBusy] = useState(false);
-  const startSubscription = useServerFn(startMySubscription);
-  const [ownerEmail, setOwnerEmail] = useState<string | undefined>(undefined);
+  const startCheckout = useServerFn(startSubscriptionCheckout);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setOwnerEmail(data.user?.email ?? undefined));
-  }, []);
-
-  // Sincronização automática para refletir status de pagamento
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("mp") === "return") {
-      const interval = setInterval(() => {
-        void sync({ data: {} })
-          .then((res) => {
-            if (res.status === "active") {
-              qc.invalidateQueries({ queryKey: ["dojo", "subscription"] });
-              clearInterval(interval);
-            }
-          })
-          .catch(() => {});
-      }, 5000);
-      return () => clearInterval(interval);
+  /** Abre o checkout da AMT Pagamentos (Pix Automático ou cartão). */
+  async function goToCheckout(input: { planCode?: SaasPlanCode; period?: BillingPeriod }) {
+    setBusy(true);
+    try {
+      const { url } = await startCheckout({ data: input });
+      window.location.href = url;
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível abrir o pagamento");
+      setBusy(false);
     }
-  }, [sync, qc]);
+  }
 
   // PIX recorrente: cobrança do mês gerada pelo sistema, mostrada aqui na tela.
   const getPixCharge = useServerFn(getMyPixCharge);
@@ -139,12 +138,16 @@ function SubscriptionPage() {
     if (!confirm(`Mudar para o plano ${target.name} (R$ ${formatBRL(monthlyOf(planCode))}/mês)? A mudança vale agora e o novo valor entra na próxima cobrança.`)) return;
     setBusy(true);
     try {
-      await change({ data: { planCode } });
+      const r = await change({ data: { planCode } });
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["dojo", "subscription"] }),
         qc.invalidateQueries({ queryKey: ["dojo-my-plan"] }),
       ]);
-      toast.success(`Plano alterado para ${target.name}`);
+      toast.success(`Plano alterado para ${target.name}`, {
+        description: r.reauthorize
+          ? "No Pix Automático, autorize o valor novo quando a próxima mensalidade chegar (o aviso aparece no topo do painel)."
+          : undefined,
+      });
     } catch (e: any) {
       toast.error(e?.message ?? "Não foi possível mudar o plano");
     } finally {
@@ -171,7 +174,19 @@ function SubscriptionPage() {
   }
 
   const canActivate =
-    status === "trialing" || status === "pending" || status === "cancelled" || status === "paused" || status === "suspended";
+    status === "trialing" || status === "pending" || status === "cancelled" || status === "paused" ||
+    status === "suspended" || status === "expired";
+  const onAmtpag = sub?.subscription_type === "amtpag";
+  // Mensalidade que precisa do dono: autorizar valor novo, Pix Automático cancelado, cartão recusado, atraso, ou
+  // a conta do Mercado Pago passando para o novo pagamento na renovação.
+  const needsOwner =
+    !canActivate &&
+    sub?.current_payment_status === "pending" &&
+    !!(sub as { amtpag_assinatura_id?: string | null })?.amtpag_assinatura_id &&
+    pixCharge?.state !== "open";
+  const dueLabel = sub?.next_due_date
+    ? new Date(`${String(sub.next_due_date).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR")
+    : null;
 
   if (isLoading) return <div className="p-8 text-center text-neutral-500">Carregando assinatura...</div>;
 
@@ -335,12 +350,12 @@ function SubscriptionPage() {
           {canActivate ? (
             <Card className="shadow-2xl border-none ring-1 ring-neutral-200 overflow-hidden">
               <CardHeader className="pb-4">
-                <CardTitle className="text-xl">Ativar Assinatura</CardTitle>
-                <CardDescription>Escolha como deseja pagar</CardDescription>
+                <CardTitle className="text-xl">Ativar assinatura</CardTitle>
+                <CardDescription>Pix Automático ou cartão de crédito</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-5">
                 {!isLegacy && (
-                  <div role="radiogroup" aria-label="Período" className="mb-5 grid grid-cols-2 gap-2">
+                  <div role="radiogroup" aria-label="Período" className="grid grid-cols-2 gap-2">
                     {(["monthly", "annual"] as const).map((p) => (
                       <button
                         key={p}
@@ -363,94 +378,71 @@ function SubscriptionPage() {
                     ))}
                   </div>
                 )}
-                <Tabs defaultValue="card" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2 mb-6 h-12 p-1 bg-neutral-100/50">
-                    <TabsTrigger value="card" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                      <CreditCard className="mr-2 h-4 w-4" /> Cartão
-                    </TabsTrigger>
-                    <TabsTrigger value="pix" className="data-[state=active]:bg-white data-[state=active]:shadow-sm">
-                      <QrCode className="mr-2 h-4 w-4" /> PIX
-                    </TabsTrigger>
-                  </TabsList>
-                  
-                  <TabsContent value="card" className="space-y-6">
-                    <div className="space-y-4 text-center py-4">
-                      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-600">
-                        <CreditCard className="h-8 w-8" />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="font-bold text-neutral-900">Assinatura Recorrente</p>
-                        <p className="text-xs text-neutral-500 leading-relaxed">
-                          {period === "annual" && !isLegacy
-                            ? "O valor será debitado do seu cartão de crédito uma vez por ano."
-                            : "O valor será debitado automaticamente todos os meses do seu cartão de crédito."}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <Button
-                      onClick={async () => {
-                        setBusy(true);
-                        try {
-                          const res = await startSubscription({
-                            data: isLegacy ? {} : { planCode: selected, period },
-                          });
-                          if (res.init_point) {
-                            window.location.href = res.init_point;
-                          } else {
-                            toast.error("URL de checkout não disponível");
-                          }
-                        } catch (e: any) {
-                          toast.error(e?.message ?? "Falha ao iniciar assinatura");
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
-                      disabled={busy}
-                      className="w-full h-12 bg-neutral-900 hover:bg-black text-white text-base font-bold transition-all hover:scale-[1.02] active:scale-95"
-                    >
-                      {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : isLegacy ? "Assinar com Cartão" : `Assinar ${selectedPlan.name} com Cartão`}
-                    </Button>
-                    <p className="text-[10px] text-center text-neutral-400">
-                      Pagamento processado com segurança via Mercado Pago.
+                <div className="space-y-3 text-sm text-neutral-600">
+                  <div className="flex gap-3">
+                    <Zap className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <p>
+                      <strong className="text-neutral-900">Pix Automático:</strong> você autoriza uma vez no app do
+                      seu banco e a {period === "annual" && !isLegacy ? "anuidade" : "mensalidade"} sai sozinha no
+                      vencimento, sem cartão.
                     </p>
-                  </TabsContent>
-
-                  <TabsContent value="pix">
-                    <NativePixCheckout 
-                      defaultEmail={ownerEmail}
-                      planCode={isLegacy ? undefined : selected}
-                      amount={amount}
-                      period={isLegacy ? undefined : period}
-                      onSuccess={refreshAfterPayment}
-                    />
-                  </TabsContent>
-                </Tabs>
+                  </div>
+                  <div className="flex gap-3">
+                    <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                    <p>
+                      <strong className="text-neutral-900">Cartão de crédito:</strong> cobrado automaticamente{" "}
+                      {period === "annual" && !isLegacy ? "uma vez por ano" : "todo mês"}.
+                    </p>
+                  </div>
+                  {trialActive && trialEnds && (
+                    <p className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">
+                      Assinando agora, a primeira cobrança é só no fim do teste, em{" "}
+                      <strong>{trialEnds.toLocaleDateString("pt-BR")}</strong>.
+                    </p>
+                  )}
+                </div>
+                <Button
+                  onClick={() => goToCheckout(isLegacy ? {} : { planCode: selected, period })}
+                  disabled={busy}
+                  className="w-full h-12 bg-neutral-900 hover:bg-black text-white text-base font-bold"
+                >
+                  {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : isLegacy ? "Continuar para o pagamento" : `Assinar ${selectedPlan.name}`}
+                </Button>
+                <p className="text-[10px] text-center text-neutral-400">
+                  Pagamento seguro pela AMT Pagamentos. O valor é sempre o do seu plano.
+                </p>
               </CardContent>
             </Card>
           ) : pixCharge?.state === "open" ? (
             <Card className="shadow-2xl border-none ring-1 ring-emerald-200 overflow-hidden">
               <CardHeader className="pb-2">
                 <CardTitle className="text-xl">Mensalidade em aberto</CardTitle>
-                <CardDescription>PIX recorrente: o código deste mês já está pronto.</CardDescription>
+                <CardDescription>O PIX deste mês já foi gerado.</CardDescription>
               </CardHeader>
               <CardContent>
                 <PixChargeView charge={pixCharge.charge} onPaid={refreshAfterPayment} />
               </CardContent>
             </Card>
-          ) : pixCharge?.state === "expired" ? (
+          ) : needsOwner || (!onAmtpag && sub?.current_payment_status === "pending") ? (
             <Card className="shadow-2xl border-none ring-1 ring-amber-200 overflow-hidden">
               <CardHeader className="pb-2">
-                <CardTitle className="text-xl">O PIX deste mês venceu</CardTitle>
-                <CardDescription>Gere um novo código para pagar a mensalidade.</CardDescription>
+                <CardTitle className="text-xl">
+                  {onAmtpag ? "Sua mensalidade precisa de você" : "Renove pelo novo pagamento"}
+                </CardTitle>
+                <CardDescription>
+                  {onAmtpag
+                    ? `Vencimento ${dueLabel ?? "próximo"}. Pague ou autorize o valor do seu plano no Pix Automático, ou use o cartão de crédito.`
+                    : `A partir da próxima mensalidade${dueLabel ? ` (${dueLabel})` : ""}, o Dojo Manager é pago por Pix Automático (sai sozinho todo mês) ou cartão de crédito. Autorize uma vez e pronto.`}
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <NativePixCheckout
-                  planCode={currentPlan ?? undefined}
-                  amount={amount}
-                  period={isLegacy ? undefined : savedPeriod}
-                  onSuccess={refreshAfterPayment}
-                />
+                <Button
+                  onClick={() => goToCheckout({})}
+                  disabled={busy}
+                  className="w-full h-12 bg-neutral-900 hover:bg-black text-white text-base font-bold"
+                >
+                  {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : onAmtpag ? "Pagar agora" : "Escolher a forma de pagamento"}
+                </Button>
               </CardContent>
             </Card>
           ) : (
@@ -464,23 +456,18 @@ function SubscriptionPage() {
                   <p className="text-xs text-emerald-700">
                     Sua assinatura está ativa e seu acesso está liberado.
                   </p>
-                  {sub?.subscription_type === "pix" && (
+                  {onAmtpag && (
                     <p className="text-xs text-emerald-700">
-                      PIX recorrente: o código da próxima mensalidade aparece aqui
-                      {sub?.next_due_date ? ` 3 dias antes de ${new Date(`${sub.next_due_date}T12:00:00`).toLocaleDateString("pt-BR")}` : " 3 dias antes do vencimento"}.
-                    </p>
-                  )}
-                  {sub && chargeOverride(sub as never) != null && (
-                    <p className="text-xs font-semibold text-emerald-900">
-                      Próxima mensalidade ({new Date(`${sub.next_due_date}T12:00:00`).toLocaleDateString("pt-BR")}): R${" "}
-                      {formatBRL(chargeOverride(sub as never)!)}
-                      {(sub as { next_charge_note?: string | null }).next_charge_note
-                        ? ` — ${(sub as { next_charge_note?: string | null }).next_charge_note}`
-                        : ""}
-                      . As seguintes voltam ao valor do plano.
+                      {amtpagMethodLabel((sub as { payment_method?: string | null })?.payment_method)}
+                      {dueLabel ? ` · próxima cobrança em ${dueLabel}, automática` : " · cobrança automática"}.
                     </p>
                   )}
                 </div>
+                {onAmtpag && (
+                  <Button variant="outline" size="sm" onClick={() => goToCheckout({})} disabled={busy}>
+                    Trocar forma de pagamento
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )}

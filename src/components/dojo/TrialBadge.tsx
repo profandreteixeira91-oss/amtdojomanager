@@ -163,8 +163,9 @@ export function TrialBanner() {
 }
 
 /**
- * PIX recorrente: avisa no topo do painel que o PIX da mensalidade do mês está
- * disponível (gerado pelo sistema 3 dias antes do vencimento) e leva ao QR Code.
+ * Mensalidade que precisa do dono, no topo do painel: na AMT Pagamentos (autorizar o valor novo no Pix Automático,
+ * Pix Automático cancelado no banco, cartão recusado, atraso) ou na passagem do Mercado Pago para o novo pagamento;
+ * e o PIX avulso do Mercado Pago que ainda estava em aberto. Leva à tela Assinatura.
  */
 export function PixDueBanner({ pathname }: { pathname: string }) {
   const fn = useServerFn(getMySubscription);
@@ -175,12 +176,16 @@ export function PixDueBanner({ pathname }: { pathname: string }) {
   });
   const sub = data as any;
   if (!sub || pathname.startsWith("/dojo/app/subscription")) return null;
-  const open =
+  const legacyPix =
     sub.subscription_type === "pix" &&
     sub.current_payment_status === "pending" &&
     !!sub.last_copy_paste &&
     (sub.status === "active" || sub.status === "suspended");
-  if (!open) return null;
+  const amtpag =
+    sub.current_payment_status === "pending" &&
+    !!sub.amtpag_assinatura_id &&
+    (sub.status === "active" || sub.status === "suspended");
+  if (!legacyPix && !amtpag) return null;
   const due = sub.next_due_date ? new Date(`${sub.next_due_date}T12:00:00`) : null;
   const overdue = due ? due.getTime() < Date.now() - 24 * 60 * 60 * 1000 : false;
   return (
@@ -192,7 +197,13 @@ export function PixDueBanner({ pathname }: { pathname: string }) {
     >
       <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
         <span>
-          {overdue ? "A mensalidade do Dojo Manager está atrasada" : "O PIX da mensalidade do Dojo Manager está disponível"}
+          {overdue
+            ? "A mensalidade do Dojo Manager está atrasada"
+            : legacyPix
+              ? "O PIX da mensalidade do Dojo Manager está disponível"
+              : sub.subscription_type === "amtpag"
+                ? "A mensalidade do Dojo Manager precisa de você"
+                : "Renove o Dojo Manager pelo Pix Automático ou cartão"}
           {due ? ` (vencimento ${due.toLocaleDateString("pt-BR")})` : ""}.
         </span>
         <Link
@@ -202,7 +213,7 @@ export function PixDueBanner({ pathname }: { pathname: string }) {
             (overdue ? "text-destructive" : "text-emerald-700")
           }
         >
-          Pagar com PIX
+          {legacyPix ? "Pagar com PIX" : "Ver mensalidade"}
         </Link>
       </div>
     </div>

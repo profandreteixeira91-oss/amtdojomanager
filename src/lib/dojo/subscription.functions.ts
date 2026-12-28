@@ -1,15 +1,17 @@
-// Assinatura SaaS do AMT Dojo Manager — Mercado Pago Assinaturas (preapproval).
+// Assinatura SaaS do AMT Dojo Manager pela AMT Pagamentos (núcleo próprio na Efí, 28/12/2026): só Pix Automático e
+// cartão de crédito, no checkout /dojo/pagar (regras em subscription-amtpag.server.ts).
 // Planos (saas-plans.ts): Início, Essencial, Profissional e Premium para contas
 // novas, com 14 dias de teste. Contas anteriores aos planos ficam em `legacy` e
 // continuam cobradas exatamente como antes (PLAN_AMOUNT). Valor de cada cobrança:
 // `planChargeAmount` com a tabela de preços da assinatura (`price_table`: quem
 // assinava antes de dez/2026 mantém o preço), o período (mensal ou anual) e, no
-// Premium da tabela atual, as unidades extras.
-// Usa o MERCADOPAGO_ACCESS_TOKEN da própria AMT (não o do dono).
+// Premium da tabela atual, as unidades extras. Sempre o valor do plano (sem avulso).
+// Contas ainda no Mercado Pago (PIX avulso ou cartão antigo) passam para o núcleo na
+// renovação; o que sobra de Mercado Pago aqui só atende essas contas.
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireDojoOwner, requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DOJO_HOST, dojoOriginFromRequest } from "@/lib/dojo-hosts";
 import { resolveDojoIdentity } from "@/lib/dojo/owner-scope";
 import {
@@ -29,27 +31,6 @@ const planCodeSchema = z.enum(SAAS_PLAN_CODES);
 const billingPeriodSchema = z.enum(["monthly", "annual"]);
 
 const MP_BASE = "https://api.mercadopago.com";
-
-/**
- * Customização visual do Checkout do Mercado Pago.
- * Nota: A API de preapproval (assinaturas) tem suporte limitado a temas comparada ao Checkout Pro (preferences),
- * mas podemos definir cores e logo nas configurações da aplicação no painel MP ou via API quando disponível.
- */
-const MP_DESIGN_CONFIG = {
-  main_color: "#DC2626", // Vermelho Dojo (primary)
-  logo: "https://amtfightwear.com.br/amt-logo-red.png", // URL absoluta do logo
-};
-
-/**
- * Webhook do MP para o domínio em que a cobrança foi criada: cada worker usa as
- * próprias credenciais (teste ou produção), então o aviso precisa voltar a ele.
- * O domínio atual mantém o webhook já em uso na AMT Fight Wear.
- */
-function mpNotificationUrl(origin: string): string {
-  return origin === `https://${DOJO_HOST}`
-    ? "https://amtfightwear.com.br/api/public/hooks/mercadopago"
-    : `${origin}/api/public/hooks/mercadopago`;
-}
 
 /** Valor das contas `legacy` (anteriores aos planos) — não mudar. */
 export const PLAN_AMOUNT = 99.9;
@@ -124,17 +105,10 @@ export function chargeOverride(sub: SubscriptionAmountInput): number | null {
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : null;
 }
 
-function subscriptionReason(planCode: string | null | undefined, period?: string | null): string {
+export function subscriptionReason(planCode: string | null | undefined, period?: string | null): string {
   return isSaasPlanCode(planCode)
     ? `AMT Dojo Manager — Plano ${SAAS_PLANS[planCode].name}${period === "annual" ? " (anual)" : ""}`
     : "AMT Dojo Manager — Assinatura mensal";
-}
-
-/** Recorrência do Mercado Pago: todo mês ou a cada 12 meses (anual). */
-function mpRecurrence(period: string | null | undefined) {
-  return period === "annual"
-    ? { frequency: 12, frequency_type: "months" as const }
-    : { frequency: 1, frequency_type: "months" as const };
 }
 
 /**
@@ -148,7 +122,7 @@ async function preparePlanForCheckout(
   period?: BillingPeriod,
 ): Promise<{ amount: number; planCode: string; period: BillingPeriod }> {
   if (!isSaasPlanCode(sub.plan_code)) {
-    return { amount: chargeOverride(sub) ?? PLAN_AMOUNT, planCode: "legacy", period: "monthly" };
+    return { amount: PLAN_AMOUNT, planCode: "legacy", period: "monthly" };
   }
   const chosen = planCode ?? sub.plan_code;
   const chosenPeriod: BillingPeriod = period ?? (sub.billing_period === "annual" ? "annual" : "monthly");
@@ -157,12 +131,14 @@ async function preparePlanForCheckout(
     await assertUsageFits(sub.owner_id, chosen);
   }
   const same = chosen === sub.plan_code && chosenPeriod === (sub.billing_period ?? "monthly");
-  // Valor avulso do vencimento atual (pró-rata) vale enquanto plano e período não mudam.
-  const override = same ? chargeOverride(sub) : null;
+  // Sempre o valor do plano (decisão de 28/12/2026): o valor avulso (pró-rata) não vale na AMT Pagamentos.
   const units = await countActiveUnits(sub.owner_id);
-  const price =
-    override ??
-    planChargeAmount({ planCode: chosen, priceTable: sub.price_table, billingPeriod: chosenPeriod, activeUnits: units });
+  const price = planChargeAmount({
+    planCode: chosen,
+    priceTable: sub.price_table,
+    billingPeriod: chosenPeriod,
+    activeUnits: units,
+  });
   if (!same || Number((sub as { plan_amount?: unknown }).plan_amount) !== price) {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
@@ -268,16 +244,16 @@ async function canPreviewPlans(ownerId: string): Promise<boolean> {
 
 /**
  * Troca de plano de uma assinatura já paga (conta nova). Vale na hora; o valor
- * novo entra na próxima cobrança (cartão: atualiza o preapproval no MP; PIX: a
- * próxima renovação já sai com o valor do plano).
+ * novo entra na próxima cobrança ainda não gerada (núcleo: PATCH do valor; no Pix
+ * Automático o dono autoriza o valor novo pelo link, que aparece no topo do painel).
  */
 export const changeMyPlan = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .validator((i: unknown) => z.object({ planCode: planCodeSchema }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: sub } = await context.supabase
       .from("dojo_subscriptions")
-      .select("id, plan_code, status, mp_preapproval_id, subscription_type, price_table, billing_period")
+      .select("id, plan_code, status, mp_preapproval_id, subscription_type, price_table, billing_period, amtpag_assinatura_id")
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (!sub) throw new Error("Assinatura não encontrada.");
@@ -287,7 +263,9 @@ export const changeMyPlan = createServerFn({ method: "POST" })
     if (sub.status !== "active") {
       throw new Error("Escolha o plano ao ativar a assinatura.");
     }
-    if (sub.plan_code === data.planCode) return { ok: true as const, planCode: data.planCode };
+    if (sub.plan_code === data.planCode) {
+      return { ok: true as const, planCode: data.planCode, reauthorize: false };
+    }
     const row = sub as typeof sub & { price_table?: string | null; billing_period?: string | null };
     if (row.billing_period === "annual") {
       // O ano já foi pago num plano: a troca no meio do período tem diferença a acertar, feita pela equipe.
@@ -304,7 +282,12 @@ export const changeMyPlan = createServerFn({ method: "POST" })
       activeUnits: await countActiveUnits(context.userId),
     });
 
-    if (sub.mp_preapproval_id && sub.subscription_type !== "pix") {
+    let reauthorize = false;
+    const amtpagId = (sub as { amtpag_assinatura_id?: string | null }).amtpag_assinatura_id;
+    if (amtpagId && sub.subscription_type === "amtpag") {
+      const { updateCoreAmount } = await import("@/lib/dojo/subscription-amtpag.server");
+      reauthorize = await updateCoreAmount(amtpagId, price, subscriptionReason(data.planCode, row.billing_period));
+    } else if (sub.mp_preapproval_id && sub.subscription_type !== "pix") {
       await mpAmt(`/preapproval/${sub.mp_preapproval_id}`, {
         method: "PUT",
         body: JSON.stringify({
@@ -326,7 +309,7 @@ export const changeMyPlan = createServerFn({ method: "POST" })
       action: "saas_plan_changed",
       meta: { from: sub.plan_code, to: data.planCode },
     });
-    return { ok: true as const, planCode: data.planCode };
+    return { ok: true as const, planCode: data.planCode, reauthorize };
   });
 
 async function mpAmt<T = any>(path: string, init?: RequestInit): Promise<T> {
@@ -362,22 +345,26 @@ async function mpAmt<T = any>(path: string, init?: RequestInit): Promise<T> {
 
 /**
  * Premium da tabela atual cobra cada unidade ativa além das incluídas: depois de criar, ativar, desativar ou apagar
- * uma unidade, o valor da assinatura acompanha (cartão: atualiza o preapproval no MP; PIX: a próxima cobrança já
- * sai com o valor novo, contado na hora). No anual, a diferença entra na renovação. Nunca quebra quem chamou.
+ * uma unidade, o valor da assinatura acompanha (núcleo: PATCH do valor, e no Pix Automático o dono autoriza o novo;
+ * cartão antigo do MP: atualiza o preapproval). No anual, a diferença entra na renovação. Nunca quebra quem chamou.
  */
 export async function syncSubscriptionUnitPrice(ownerId: string): Promise<void> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: sub } = await supabaseAdmin
       .from("dojo_subscriptions")
-      .select("id, plan_code, plan_amount, status, subscription_type, mp_preapproval_id, price_table, billing_period")
+      .select("id, plan_code, plan_amount, status, subscription_type, mp_preapproval_id, price_table, billing_period, amtpag_assinatura_id")
       .eq("owner_id", ownerId)
       .maybeSingle();
     if (!sub || !needsUnitCount(sub as SubscriptionAmountInput)) return;
     const row = sub as typeof sub & SubscriptionAmountInput;
     const amount = subscriptionAmount({ ...row, next_charge_amount: null }, await countActiveUnits(ownerId));
     if (amount === Number(sub.plan_amount)) return;
-    if (sub.status === "active" && sub.subscription_type === "card" && sub.mp_preapproval_id) {
+    const amtpagId = (sub as { amtpag_assinatura_id?: string | null }).amtpag_assinatura_id;
+    if (amtpagId && sub.subscription_type === "amtpag" && sub.status !== "cancelled") {
+      const { updateCoreAmount } = await import("@/lib/dojo/subscription-amtpag.server");
+      await updateCoreAmount(amtpagId, amount, subscriptionReason(sub.plan_code, sub.billing_period));
+    } else if (sub.status === "active" && sub.subscription_type === "card" && sub.mp_preapproval_id) {
       await mpAmt(`/preapproval/${sub.mp_preapproval_id}`, {
         method: "PUT",
         body: JSON.stringify({ auto_recurring: { transaction_amount: amount, currency_id: "BRL" } }),
@@ -419,169 +406,69 @@ export const getMySubscription = createServerFn({ method: "GET" })
     return data;
   });
 
-/** Cria (ou reaproveita) um preapproval no MP e retorna init_point para checkout externo (fallback). */
-export const startMySubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+/**
+ * Abre o checkout da AMT Pagamentos (/dojo/pagar): assinar no plano e período escolhidos, pagar o que está em
+ * aberto, autorizar um valor novo no Pix Automático ou trocar a forma. Conta já ativa no núcleo mantém plano e
+ * período (troca de plano é pelo botão da tela; de período, pela equipe AMT).
+ */
+export const startSubscriptionCheckout = createServerFn({ method: "POST" })
+  .middleware([requireDojoOwner])
   .validator((i: unknown) =>
     z.object({ planCode: planCodeSchema.optional(), period: billingPeriodSchema.optional() }).parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { data: sub } = await context.supabase
-      .from("dojo_subscriptions")
-      .select("*")
-      .eq("owner_id", context.userId)
-      .maybeSingle();
-    if (!sub) throw new Error("Assinatura não inicializada");
-    const checkout = await preparePlanForCheckout(sub, data.planCode, data.period);
-
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const srv = await import("@/lib/dojo/subscription-amtpag.server");
+    if (!srv.amtpagConfigured()) throw new Error("A cobrança ainda não está configurada pela AMT. Fale com o suporte.");
+    const current = await srv.loadSubscription(supabaseAdmin, context.userId);
+    if (!current) throw new Error("Assinatura não inicializada");
+    const locked = current.subscription_type === "amtpag" && current.status === "active";
+    const checkout = await preparePlanForCheckout(
+      current as never,
+      locked ? undefined : data.planCode,
+      locked ? undefined : data.period,
+    );
     const { data: user } = await context.supabase.auth.getUser();
     const email = user.user?.email;
     if (!email) throw new Error("E-mail do dono indisponível");
-
-    // Volta para o domínio em que o dono está (produção atual ou teste.amtsistemas).
-    const origin = dojoOriginFromRequest(getRequest());
-    const backUrl = `${origin}/dojo/app/subscription`;
-    const notification = mpNotificationUrl(origin);
-
-    const preapproval = await mpAmt<any>("/preapproval", {
-      method: "POST",
-      body: JSON.stringify({
-        reason: subscriptionReason(checkout.planCode, checkout.period),
-        external_reference: `dojo_sub:${sub.id}`,
-        payer_email: email,
-        back_url: backUrl,
-        status: "pending",
-        auto_recurring: {
-          ...mpRecurrence(checkout.period),
-          transaction_amount: checkout.amount,
-          currency_id: "BRL",
-        },
-        // Reforço da customização visual (identidade do Dojo Manager)
-        // Nota: O preapproval aceita configurações de estilo para o init_point.
-        theme: {
-          elements_color: MP_DESIGN_CONFIG.main_color,
-          header_color: "#000000",
-        },
-        // Configuração explícita de meios de pagamento para incluir PIX e Cartão
-        payment_methods_allowed: {
-          payment_types: [
-            { id: "credit_card" },
-            { id: "pix" },
-            { id: "bank_transfer" }, // Fallback para Pix recorrente no MP
-            { id: "account_money" }
-          ],
-          payment_methods: []
-        },
-        notification_url: notification,
-      }),
-    });
-
-    await context.supabase
-      .from("dojo_subscriptions")
-      .update({
-        mp_preapproval_id: String(preapproval.id),
-        // Em teste continua em teste; fora dele, aguarda o pagamento.
-        status: isInTrial(sub) ? "trialing" : "pending",
-        last_event: preapproval,
-      } as never)
-      .eq("id", sub.id);
-
-    return { init_point: preapproval.init_point ?? preapproval.sandbox_init_point };
-  });
-
-/** Retorna a public key do Mercado Pago para uso client-side (tokenização de cartão). */
-export const getMpPublicKey = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async () => {
-    const key = process.env.STORE_MERCADOPAGO_PUBLIC_KEY || process.env.MERCADOPAGO_PUBLIC_KEY;
-    if (!key) throw new Error("MERCADOPAGO_PUBLIC_KEY não configurada");
-    return { publicKey: key };
-  });
-
-/**
- * Checkout nativo: recebe um card_token_id gerado pelo SDK MP no browser
- * e cria o preapproval já AUTORIZADO (sem redirect ao site do MP).
- */
-export const subscribeWithCardToken = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((i: unknown) =>
-    z
-      .object({
-        cardTokenId: z.string().min(4),
-        payerEmail: z.string().email().optional(),
-        planCode: planCodeSchema.optional(),
-        period: billingPeriodSchema.optional(),
-      })
-      .parse(i),
-  )
-  .handler(async ({ data, context }) => {
-    const { data: sub } = await context.supabase
-      .from("dojo_subscriptions")
-      .select("*")
-      .eq("owner_id", context.userId)
-      .maybeSingle();
-    if (!sub) throw new Error("Assinatura não inicializada");
-    const checkout = await preparePlanForCheckout(sub, data.planCode, data.period);
-
-    const { data: userRes } = await context.supabase.auth.getUser();
-    const email = data.payerEmail || userRes.user?.email;
-    if (!email) throw new Error("E-mail do dono indisponível");
-
-    const origin = dojoOriginFromRequest(getRequest());
-    const notification = mpNotificationUrl(origin);
-    const backUrl = `${origin}/dojo/app/subscription`;
-
-    console.log("[subscribeWithCardToken] Criando preapproval no MP...");
-    const preapproval = await mpAmt<any>("/preapproval", {
-      method: "POST",
-      body: JSON.stringify({
-        reason: subscriptionReason(checkout.planCode, checkout.period),
-        external_reference: `dojo_sub:${sub.id}`,
-        payer_email: email,
-        card_token_id: data.cardTokenId,
-        back_url: backUrl,
-        status: "authorized",
-        auto_recurring: {
-          ...mpRecurrence(checkout.period),
-          transaction_amount: checkout.amount,
-          currency_id: "BRL",
-        },
-        notification_url: notification,
-      }),
-    });
-
-    console.log("[subscribeWithCardToken] Resposta MP:", { id: preapproval.id, status: preapproval.status });
-
-    if (!preapproval.id) {
-      throw new Error("O Mercado Pago não retornou um ID de assinatura válido.");
+    const meta = (user.user?.user_metadata ?? {}) as { full_name?: unknown; name?: unknown };
+    const name = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : null;
+    const sub = (await srv.loadSubscription(supabaseAdmin, context.userId)) ?? current;
+    try {
+      const url = await srv.amtpagCheckoutUrl(supabaseAdmin, sub, {
+        period: checkout.period,
+        amount: checkout.amount,
+        description: subscriptionReason(checkout.planCode, checkout.period),
+        email,
+        name,
+        origin: dojoOriginFromRequest(getRequest()),
+      });
+      return { url };
+    } catch (e) {
+      console.error("[assinatura] checkout", (e as Error)?.message ?? e);
+      throw new Error(
+        e instanceof srv.ErroAmtPagamentos
+          ? `Não foi possível abrir o pagamento: ${e.message}`
+          : "Não foi possível abrir o pagamento agora. Tente de novo em instantes.",
+      );
     }
-
-    const patch: Record<string, any> = {
-      mp_preapproval_id: String(preapproval.id),
-      last_event: preapproval,
-    };
-    if (preapproval.status === "authorized") patch.status = "active";
-    else if (preapproval.status === "pending") patch.status = isInTrial(sub) ? "trialing" : "pending";
-    if (preapproval.next_payment_date) patch.current_period_end = preapproval.next_payment_date;
-
-    await context.supabase
-      .from("dojo_subscriptions")
-      .update(patch as never)
-      .eq("id", sub.id);
-
-    return { status: patch.status ?? preapproval.status, id: String(preapproval.id) };
   });
 
-/** Cancela a assinatura no MP e localmente. */
+/** Cancela a assinatura (no núcleo e, se ainda houver, no Mercado Pago) e localmente. */
 export const cancelMySubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDojoOwner])
   .handler(async ({ context }) => {
     const { data: sub } = await context.supabase
       .from("dojo_subscriptions")
-      .select("id, mp_preapproval_id")
+      .select("id, mp_preapproval_id, amtpag_assinatura_id")
       .eq("owner_id", context.userId)
       .maybeSingle();
     if (!sub) throw new Error("Sem assinatura");
+    const amtpagId = (sub as { amtpag_assinatura_id?: string | null }).amtpag_assinatura_id;
+    if (amtpagId) {
+      const { cancelCoreSubscription } = await import("@/lib/dojo/subscription-amtpag.server");
+      await cancelCoreSubscription(amtpagId);
+    }
     if (sub.mp_preapproval_id) {
       try {
         await mpAmt(`/preapproval/${sub.mp_preapproval_id}`, {
@@ -593,50 +480,64 @@ export const cancelMySubscription = createServerFn({ method: "POST" })
         console.warn("Falha ao cancelar no MP", e);
       }
     }
-    await context.supabase
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
       .from("dojo_subscriptions")
       .update({ status: "cancelled", cancelled_at: new Date().toISOString() } as never)
       .eq("id", sub.id);
     return { ok: true };
   });
 
-/** Sincroniza status do preapproval a partir do MP (usado no retorno do checkout). */
-export const syncMySubscription = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((i: unknown) => z.object({}).parse(i ?? {}))
-  .handler(async ({ context }) => {
-    const { data: sub } = await context.supabase
-      .from("dojo_subscriptions")
-      .select("id, mp_preapproval_id")
-      .eq("owner_id", context.userId)
-      .maybeSingle();
-    if (!sub?.mp_preapproval_id) return { status: null };
-    const p = await mpAmt<any>(`/preapproval/${sub.mp_preapproval_id}`);
-    const patch: Record<string, any> = { last_event: p };
-    if (p.status === "authorized") patch.status = "active";
-    else if (p.status === "paused") patch.status = "paused";
-    else if (p.status === "cancelled") {
-      patch.status = "cancelled";
-      patch.cancelled_at = new Date().toISOString();
-    }
-    if (p.next_payment_date) patch.current_period_end = p.next_payment_date;
-    await context.supabase.from("dojo_subscriptions").update(patch as never).eq("id", sub.id);
-    return { status: patch.status ?? null };
-  });
-
 /**
- * Lista pagamentos da assinatura do Dojo Manager (mensalidades do sistema)
- * direto da API do Mercado Pago. Não confundir com faturas de mensalidade
- * dos alunos (essas ficam em `dojo_invoices`).
+ * Lista pagamentos da assinatura do Dojo Manager (mensalidades do sistema): as cobranças do núcleo
+ * (dojo_subscription_payments) e, das contas antigas no cartão, as do Mercado Pago. Não confundir com
+ * faturas de mensalidade dos alunos (essas ficam em `dojo_invoices`).
  */
 export const listMySubscriptionPayments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data: sub } = await context.supabase
       .from("dojo_subscriptions")
-      .select("id, mp_preapproval_id, status, plan_amount, current_period_end, trial_ends_at, billing_period")
+      .select("id, mp_preapproval_id, status, plan_amount, current_period_end, trial_ends_at, billing_period, subscription_type, next_due_date, payment_method")
       .eq("owner_id", context.userId)
       .maybeSingle();
+    const row = sub as (typeof sub & { subscription_type?: string | null; next_due_date?: string | null; payment_method?: string | null }) | null;
+    const { amtpagMethodLabel } = await import("@/lib/dojo/subscription-amtpag");
+    const description =
+      row?.billing_period === "annual" ? "Anuidade — AMT Dojo Manager" : "Mensalidade — AMT Dojo Manager";
+
+    if (row?.subscription_type === "amtpag") {
+      const { data: rows } = await context.supabase
+        .from("dojo_subscription_payments")
+        .select("amtpag_cobranca_id, due_date, amount, status, method, paid_amount, paid_at")
+        .eq("owner_id", context.userId)
+        .order("due_date", { ascending: false })
+        .limit(60);
+      const statusOf: Record<string, string> = {
+        paga: "approved",
+        pendente: "scheduled",
+        vencida: "pending",
+        cancelada: "cancelled",
+        estornada: "refunded",
+      };
+      const paid: any[] = [];
+      const pending: any[] = [];
+      for (const p of (rows ?? []) as any[]) {
+        const item = {
+          id: String(p.amtpag_cobranca_id),
+          description,
+          amount: Number(p.status === "paga" ? (p.paid_amount ?? p.amount) : p.amount),
+          due_date: p.due_date,
+          paid_at: p.paid_at,
+          method: amtpagMethodLabel(p.method ?? row.payment_method),
+          status: statusOf[String(p.status)] ?? String(p.status),
+          payment_link: null,
+        };
+        if (p.status === "paga" || p.status === "estornada") paid.push(item);
+        else if (p.status !== "cancelada") pending.push(item);
+      }
+      return { paid, pending };
+    }
 
     const upcoming: any[] = [];
     if (sub?.current_period_end && (sub.status === "active" || sub.status === "trialing")) {
@@ -737,86 +638,6 @@ export const getMyPixCharge = createServerFn({ method: "GET" })
         expiresAt,
         dueDate: sub.next_due_date as string | null,
       },
-    };
-  });
-
-/**
- * Gera (ou reaproveita) a cobrança PIX da assinatura e devolve o QR Code para a
- * tela. O e-mail do pagador é o da própria conta: nada é pedido ao dono.
- */
-export const subscribeWithPix = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((i: unknown) =>
-    z
-      .object({
-        payerEmail: z.string().email().optional(),
-        planCode: planCodeSchema.optional(),
-        period: billingPeriodSchema.optional(),
-      })
-      .parse(i ?? {}),
-  )
-  .handler(async ({ data, context }) => {
-    const { data: sub } = await context.supabase
-      .from("dojo_subscriptions")
-      .select("*")
-      .eq("owner_id", context.userId)
-      .maybeSingle();
-    if (!sub) throw new Error("Assinatura não inicializada");
-    const checkout = await preparePlanForCheckout(sub, data.planCode, data.period);
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { createSubscriptionPixCharge, fetchMpPayment } = await import("@/lib/dojo/subscription-pix.server");
-
-    // Já existe um PIX em aberto, ainda válido e com o mesmo valor: mostra o mesmo.
-    if (sub.subscription_type === "pix" && sub.last_payment_id && sub.current_payment_status !== "approved") {
-      try {
-        const p = await fetchMpPayment(sub.last_payment_id);
-        const valid = p.status === "pending" && (!p.date_of_expiration || new Date(p.date_of_expiration).getTime() > Date.now());
-        if (valid && Number(p.transaction_amount) === checkout.amount) {
-          const qr = p.point_of_interaction?.transaction_data ?? {};
-          return {
-            paymentId: String(p.id),
-            status: String(p.status),
-            qrCodeBase64: qr.qr_code_base64 ?? sub.last_qr_code ?? null,
-            qrCodeCopyPaste: qr.qr_code ?? sub.last_copy_paste ?? null,
-            expiresAt: p.date_of_expiration ?? null,
-          };
-        }
-      } catch {
-        /* gera um novo abaixo */
-      }
-    }
-
-    const { data: userRes } = await context.supabase.auth.getUser();
-    const email = data.payerEmail || userRes.user?.email;
-    if (!email) throw new Error("E-mail da conta indisponível");
-
-    const charge = await createSubscriptionPixCharge(supabaseAdmin, sub, {
-      amount: checkout.amount,
-      payerEmail: email,
-      description: `${subscriptionReason(checkout.planCode, checkout.period)} (PIX)`,
-      notificationUrl: mpNotificationUrl(dojoOriginFromRequest(getRequest())),
-    });
-
-    // Quem troca o cartão pelo PIX: cancela o preapproval do cartão.
-    if (sub.subscription_type === "card" && sub.mp_preapproval_id) {
-      try {
-        await mpAmt(`/preapproval/${sub.mp_preapproval_id}`, {
-          method: "PUT",
-          body: JSON.stringify({ status: "cancelled" }),
-        });
-      } catch (e) {
-        console.warn("Falha ao cancelar assinatura anterior durante migração para PIX", e);
-      }
-      await supabaseAdmin.from("dojo_subscriptions").update({ mp_preapproval_id: null } as never).eq("id", sub.id);
-    }
-
-    return {
-      paymentId: charge.paymentId,
-      status: charge.status,
-      qrCodeBase64: charge.qrCodeBase64,
-      qrCodeCopyPaste: charge.qrCodeCopyPaste,
-      expiresAt: charge.expiresAt,
     };
   });
 

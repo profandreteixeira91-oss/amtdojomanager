@@ -5719,6 +5719,7 @@ export type Database = {
           referrer_host: string | null
           session_id: string
           utm_campaign: string | null
+          utm_content: string | null
           utm_medium: string | null
           utm_source: string | null
         }
@@ -5733,6 +5734,7 @@ export type Database = {
           referrer_host?: string | null
           session_id: string
           utm_campaign?: string | null
+          utm_content?: string | null
           utm_medium?: string | null
           utm_source?: string | null
         }
@@ -5746,6 +5748,7 @@ export type Database = {
           referrer_host?: string | null
           session_id?: string
           utm_campaign?: string | null
+          utm_content?: string | null
           utm_medium?: string | null
           utm_source?: string | null
         }
@@ -7409,6 +7412,7 @@ export type Database = {
           owner_id: string
           referrer_host: string | null
           utm_campaign: string | null
+          utm_content: string | null
           utm_medium: string | null
           utm_source: string | null
         }
@@ -7420,6 +7424,7 @@ export type Database = {
           owner_id: string
           referrer_host?: string | null
           utm_campaign?: string | null
+          utm_content?: string | null
           utm_medium?: string | null
           utm_source?: string | null
         }
@@ -7430,6 +7435,7 @@ export type Database = {
           owner_id?: string
           referrer_host?: string | null
           utm_campaign?: string | null
+          utm_content?: string | null
           utm_medium?: string | null
           utm_source?: string | null
         }
@@ -8765,6 +8771,8 @@ export type Database = {
       }
       dojo_subscription_credits: {
         Row: {
+          amtpag_months_used: number
+          amtpag_sent_at: string | null
           created_at: string
           id: string
           months: number
@@ -8777,6 +8785,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          amtpag_months_used?: number
+          amtpag_sent_at?: string | null
           created_at?: string
           id?: string
           months?: number
@@ -8788,6 +8798,8 @@ export type Database = {
           used_for_due_date?: string | null
         }
         Update: {
+          amtpag_months_used?: number
+          amtpag_sent_at?: string | null
           created_at?: string
           id?: string
           months?: number
@@ -8808,8 +8820,52 @@ export type Database = {
           },
         ]
       }
+      dojo_subscription_payments: {
+        Row: {
+          amount: number
+          amtpag_cobranca_id: string
+          created_at: string
+          due_date: string
+          id: string
+          method: string | null
+          owner_id: string
+          paid_amount: number | null
+          paid_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          amtpag_cobranca_id: string
+          created_at?: string
+          due_date: string
+          id?: string
+          method?: string | null
+          owner_id: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          amtpag_cobranca_id?: string
+          created_at?: string
+          due_date?: string
+          id?: string
+          method?: string | null
+          owner_id?: string
+          paid_amount?: number | null
+          paid_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dojo_subscriptions: {
         Row: {
+          amtpag_assinatura_id: string | null
           billing_period: string
           cancelled_at: string | null
           created_at: string
@@ -8843,6 +8899,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          amtpag_assinatura_id?: string | null
           billing_period?: string
           cancelled_at?: string | null
           created_at?: string
@@ -8875,6 +8932,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          amtpag_assinatura_id?: string | null
           billing_period?: string
           cancelled_at?: string | null
           created_at?: string
@@ -15503,6 +15561,7 @@ export type Database = {
       }
     }
     Functions: {
+      account_in_system: { Args: { p_system: string }; Returns: boolean }
       active_student_from_header: {
         Args: Record<PropertyKey, never>
         Returns: string

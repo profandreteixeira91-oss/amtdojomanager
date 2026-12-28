@@ -1,10 +1,12 @@
+// PIX avulso do Mercado Pago já gerado para uma conta antiga (antes da AMT Pagamentos): só mostra e confere o
+// QR Code que estava em aberto. Assinatura nova e renovação saem pelo checkout /dojo/pagar.
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, QrCode, Copy, Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { subscribeWithPix, syncPixPayment, PLAN_AMOUNT } from "@/lib/dojo/subscription.functions";
+import { syncPixPayment } from "@/lib/dojo/subscription.functions";
 import type { BillingPeriod, SaasPlanCode } from "@/lib/dojo/saas-plans";
 
 export type PixChargeData = {
@@ -98,63 +100,3 @@ export function PixChargeView({ charge, onPaid }: { charge: PixChargeData; onPai
   );
 }
 
-interface Props {
-  onSuccess?: () => void;
-  /** Plano escolhido (contas novas). Contas legacy não enviam. */
-  planCode?: SaasPlanCode;
-  /** Valor exibido; padrão = valor das contas legacy. */
-  amount?: number;
-  /** Mensal ou anual (contas novas). */
-  period?: BillingPeriod;
-  /** Mantido por compatibilidade: o e-mail da conta é usado automaticamente. */
-  defaultEmail?: string;
-}
-
-/**
- * Assinatura por PIX recorrente: o QR Code é gerado aqui na tela (nada por
- * e-mail). Nos meses seguintes o sistema gera o PIX da mensalidade sozinho,
- * 3 dias antes do vencimento, e ele aparece em Minha conta › Assinatura.
- */
-export function NativePixCheckout({ onSuccess, planCode, amount = PLAN_AMOUNT, period }: Props) {
-  const subscribePix = useServerFn(subscribeWithPix);
-  const [busy, setBusy] = useState(false);
-  const [charge, setCharge] = useState<PixChargeData | null>(null);
-
-  async function generate() {
-    setBusy(true);
-    try {
-      const res = await subscribePix({ data: { planCode, period } });
-      setCharge({ ...res, amount });
-    } catch (err: any) {
-      toast.error(err?.message ?? "Falha ao gerar o PIX");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (charge) return <PixChargeView charge={charge} onPaid={onSuccess} />;
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-neutral-200 bg-white p-4 text-sm text-neutral-600">
-        <div className="mb-2 flex items-center gap-2 font-semibold text-neutral-800">
-          <span className="flex h-5 w-5 items-center justify-center rounded bg-emerald-100 text-emerald-600">
-            <RefreshCw className="h-3 w-3" />
-          </span>
-          PIX recorrente
-        </div>
-        O QR Code aparece aqui na tela. {period === "annual" ? "Na renovação do ano seguinte" : "Nos meses seguintes"}, o PIX{" "}
-        {period === "annual" ? "da anuidade" : "da mensalidade"} é gerado automaticamente 3 dias antes do vencimento e fica disponível em <b>Minha conta › Assinatura</b> — você recebe o aviso no
-        próprio painel, sem depender de e-mail.
-      </div>
-      <Button
-        onClick={generate}
-        disabled={busy}
-        className="h-12 w-full bg-emerald-600 text-base font-bold text-white hover:bg-emerald-700"
-      >
-        {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <QrCode className="mr-2 h-5 w-5" />}
-        Gerar QR Code do PIX · R$ {amount.toFixed(2).replace(".", ",")}
-      </Button>
-    </div>
-  );
-}
