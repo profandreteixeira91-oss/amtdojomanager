@@ -18,8 +18,12 @@
 
 export type SaasPlanCode = "inicio" | "essencial" | "profissional" | "premium";
 export type BillingPeriod = "monthly" | "annual";
-/** Tabela de preços da assinatura: "2026-11" = clientes anteriores à tabela de dez/2026 (preço antigo mantido). */
-export type PriceTable = "2026-11" | "2026-12";
+/**
+ * Tabela de preços da assinatura: "2026-11" = clientes anteriores à tabela de dez/2026 (preço antigo mantido).
+ * "teste" = todo plano a R$ 2 por mês, só para a AMT testar a cobrança de verdade numa conta dela (posta e tirada
+ * pela AMT direto no banco; nunca aparece para cliente).
+ */
+export type PriceTable = "2026-11" | "2026-12" | "teste";
 export const CURRENT_PRICE_TABLE: PriceTable = "2026-12";
 /** No anual paga-se 10 meses: 2 meses grátis. */
 export const ANNUAL_PAID_MONTHS = 10;
@@ -168,8 +172,11 @@ const PRICES_2026_11: Partial<Record<SaasPlanCode, number>> = {
   premium: 229.9,
 };
 
+/** Valor mensal de qualquer plano na tabela "teste". */
+export const TEST_TABLE_PRICE = 2;
+
 export function normalizePriceTable(v: unknown): PriceTable {
-  return v === "2026-11" ? "2026-11" : CURRENT_PRICE_TABLE;
+  return v === "2026-11" || v === "teste" ? v : CURRENT_PRICE_TABLE;
 }
 
 const cents = (v: number) => Math.round(v * 100) / 100;
@@ -183,6 +190,7 @@ export function extraUnits(code: SaasPlanCode, table: PriceTable, activeUnits: n
 
 /** Valor mensal do plano para a tabela da assinatura, com as unidades extras. */
 export function planMonthlyPrice(code: SaasPlanCode, table: PriceTable = CURRENT_PRICE_TABLE, activeUnits = 0): number {
+  if (table === "teste") return TEST_TABLE_PRICE;
   const base = table === "2026-11" ? (PRICES_2026_11[code] ?? SAAS_PLANS[code].price) : SAAS_PLANS[code].price;
   return cents(base + extraUnits(code, table, activeUnits) * (SAAS_PLANS[code].extraUnitPrice ?? 0));
 }

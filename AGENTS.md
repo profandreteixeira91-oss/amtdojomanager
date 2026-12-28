@@ -176,7 +176,9 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   direto. No Premium da tabela atual, 2 unidades incluídas e cada unidade ativa a mais soma `extraUnitPrice` por mês
   (`syncSubscriptionUnitPrice` ao salvar/excluir unidade). No anual, troca de plano só pela equipe AMT. Tabela nova = novo
   `PriceTable` (as antigas ficam), migration em `price_table`/`dojo_plan_price`/`dojo_plan_limit`, catálogo do Control Center
-  (`manager_planos`, que alimenta o bot do suporte) e textos de `support-inbox` (`bot.ts`, `leads.ts`).
+  (`manager_planos`, que alimenta o bot do suporte) e textos de `support-inbox` (`bot.ts`, `leads.ts`). A tabela
+  `teste` (todo plano a R$ 2, `TEST_TABLE_PRICE`) é só para a AMT testar a cobrança numa conta dela: posta e tirada à
+  mão no banco, nunca para cliente.
 - Cobrança da assinatura do sistema (28/12/2026, decisões do dono): só pela AMT Pagamentos (núcleo próprio na Efí,
   repositório `amt-pagamentos`), no Pix Automático ou no cartão, sem PIX avulso nem Mercado Pago para conta nova.
   `subscription_type = 'amtpag'`, id do núcleo em `dojo_subscriptions.amtpag_assinatura_id`; o checkout é
