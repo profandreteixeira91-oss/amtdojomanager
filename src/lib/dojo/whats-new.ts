@@ -165,6 +165,37 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-28-assinatura",
+    title: "Novidade: assinatura no Pix Automático ou no cartão",
+    intro:
+      "A mensalidade do Dojo Manager agora tem pagamento próprio da AMT: você autoriza uma vez e ela sai sozinha todo mês.",
+    sections: [
+      {
+        title: "Assinatura",
+        items: [
+          {
+            title: "Pix Automático ou cartão de crédito",
+            text: "Em Assinatura, toque em “Assinar” (ou em “Escolher a forma de pagamento”, quando ele aparecer): no Pix Automático você autoriza uma vez no app do banco, sem cartão; no cartão, a cobrança é automática. O valor é sempre o do seu plano.",
+            to: "/dojo/app/subscription",
+            fresh: true,
+          },
+          {
+            title: "Quem já assina troca na renovação",
+            text: "Uma semana antes da sua próxima mensalidade aparece um aviso no topo do painel, com o botão “Ver mensalidade”. É só escolher Pix Automático ou cartão; nada muda no seu acesso.",
+            to: "/dojo/app/subscription",
+            fresh: true,
+          },
+          {
+            title: "Mês grátis do Indique e ganhe sozinho",
+            text: "No plano mensal, cada mês grátis que você ganha indicando outra academia já entra direto: a mensalidade daquele mês vem paga, sem cobrar.",
+            to: "/dojo/app/indicacao",
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-16-recesso",
     title: "Novidade: recesso da academia",
     intro: "Vai parar nas férias? Cadastre o recesso e o sistema cuida dos avisos e das faltas desses dias.",
