@@ -31,7 +31,6 @@ const TEMA: Tema = {
   texto: "#111111",
   textoSuave: "#5f5f66",
   borda: "#e4e4e7",
-  raio: "16px",
 };
 
 function Pagar() {
