@@ -23,14 +23,18 @@ export async function attachReferral(
       .select("owner_id")
       .eq("code", code)
       .maybeSingle();
-    if (!owner?.owner_id || owner.owner_id === referredOwnerId) return false;
-    const { error } = await admin.from("dojo_referrals").insert({
-      referrer_owner_id: owner.owner_id,
-      referred_owner_id: referredOwnerId,
-      code,
-    });
-    if (error) {
-      if (error.code !== "23505") console.error("[indicação] não gravada:", error.message);
+    if (owner?.owner_id) {
+      if (owner.owner_id === referredOwnerId) return false;
+      const { error } = await admin.from("dojo_referrals").insert({
+        referrer_owner_id: owner.owner_id,
+        referred_owner_id: referredOwnerId,
+        code,
+      });
+      if (error) {
+        if (error.code !== "23505") console.error("[indicação] não gravada:", error.message);
+        return false;
+      }
+    } else if (!(await attachAmtPartner(admin, referredOwnerId, code))) {
       return false;
     }
     // Assinatura de teste já criada (conta que nasceu pelo login): o banco só estende no insert/update; reaplica.
@@ -53,6 +57,37 @@ export async function attachReferral(
     console.error("[indicação] erro ao ligar a conta:", (err as Error)?.message ?? err);
     return false;
   }
+}
+
+/**
+ * Parceiros AMT (31/12/2026): o mesmo link ?indicacao= com o código de um parceiro ativo liga a conta nova a ele
+ * (dojo_amt_partner_referrals). A comissão é calculada no Control Center (Edge Function `amt-partners`); aqui só a ligação.
+ * Uma conta é de um programa só: se já veio por um dono (Indique e ganhe), não entra como parceiro.
+ */
+async function attachAmtPartner(admin: Admin, referredOwnerId: string, code: string): Promise<boolean> {
+  const { data: affiliate } = await admin
+    .from("dojo_amt_partners")
+    .select("id")
+    .eq("code", code)
+    .eq("status", "ativo")
+    .maybeSingle();
+  if (!affiliate?.id) return false;
+  const { data: byOwner } = await admin
+    .from("dojo_referrals")
+    .select("id")
+    .eq("referred_owner_id", referredOwnerId)
+    .maybeSingle();
+  if (byOwner) return false;
+  const { error } = await admin.from("dojo_amt_partner_referrals").insert({
+    affiliate_id: affiliate.id,
+    referred_owner_id: referredOwnerId,
+    code,
+  });
+  if (error) {
+    if (error.code !== "23505") console.error("[parceiro] indicação não gravada:", error.message);
+    return false;
+  }
+  return true;
 }
 
 /** A dona pagou uma mensalidade de verdade: quem a indicou ganha 1 mês grátis (uma vez por indicação). */

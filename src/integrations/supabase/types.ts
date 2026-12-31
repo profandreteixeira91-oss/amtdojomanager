@@ -2778,6 +2778,151 @@ export type Database = {
         }
         Relationships: []
       }
+      dojo_amt_partner_payouts: {
+        Row: {
+          affiliate_id: string
+          amount: number
+          id: string
+          items: NonNullable<Json>
+          note: string | null
+          paid_at: string
+          paid_by: string | null
+          period: string
+        }
+        ComputedFields: never
+        Insert: {
+          affiliate_id: string
+          amount: number
+          id?: string
+          items?: NonNullable<Json>
+          note?: string | null
+          paid_at?: string
+          paid_by?: string | null
+          period: string
+        }
+        Update: {
+          affiliate_id?: string
+          amount?: number
+          id?: string
+          items?: NonNullable<Json>
+          note?: string | null
+          paid_at?: string
+          paid_by?: string | null
+          period?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_amt_partner_payouts_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_amt_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dojo_amt_partner_referrals: {
+        Row: {
+          affiliate_id: string
+          code: string
+          created_at: string
+          id: string
+          referred_owner_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          affiliate_id: string
+          code: string
+          created_at?: string
+          id?: string
+          referred_owner_id: string
+          status?: string
+        }
+        Update: {
+          affiliate_id?: string
+          code?: string
+          created_at?: string
+          id?: string
+          referred_owner_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_amt_partner_referrals_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_amt_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dojo_amt_partners: {
+        Row: {
+          admin_notes: string | null
+          approved_at: string | null
+          city: string | null
+          code: string | null
+          commission_months: number
+          commission_rate: number
+          created_at: string
+          document: string | null
+          email: string | null
+          id: string
+          name: string
+          pitch: string | null
+          pix_key: string | null
+          profile: string
+          source: string
+          state: string | null
+          status: string
+          updated_at: string
+          whatsapp: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notes?: string | null
+          approved_at?: string | null
+          city?: string | null
+          code?: string | null
+          commission_months?: number
+          commission_rate?: number
+          created_at?: string
+          document?: string | null
+          email?: string | null
+          id?: string
+          name: string
+          pitch?: string | null
+          pix_key?: string | null
+          profile?: string
+          source?: string
+          state?: string | null
+          status?: string
+          updated_at?: string
+          whatsapp: string
+        }
+        Update: {
+          admin_notes?: string | null
+          approved_at?: string | null
+          city?: string | null
+          code?: string | null
+          commission_months?: number
+          commission_rate?: number
+          created_at?: string
+          document?: string | null
+          email?: string | null
+          id?: string
+          name?: string
+          pitch?: string | null
+          pix_key?: string | null
+          profile?: string
+          source?: string
+          state?: string | null
+          status?: string
+          updated_at?: string
+          whatsapp?: string
+        }
+        Relationships: []
+      }
       dojo_announcement_categories: {
         Row: {
           color: string | null
@@ -7475,6 +7620,92 @@ export type Database = {
           id?: string
           ip?: string | null
           phone?: string
+        }
+        Relationships: []
+      }
+      dojo_site_subscriptions: {
+        Row: {
+          amtpag_assinatura_id: string | null
+          billing_period: string
+          cancelled_at: string | null
+          created_at: string
+          current_payment_status: string | null
+          current_period_end: string | null
+          id: string
+          next_due_date: string | null
+          owner_id: string
+          payment_method: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amtpag_assinatura_id?: string | null
+          billing_period?: string
+          cancelled_at?: string | null
+          created_at?: string
+          current_payment_status?: string | null
+          current_period_end?: string | null
+          id?: string
+          next_due_date?: string | null
+          owner_id: string
+          payment_method?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amtpag_assinatura_id?: string | null
+          billing_period?: string
+          cancelled_at?: string | null
+          created_at?: string
+          current_payment_status?: string | null
+          current_period_end?: string | null
+          id?: string
+          next_due_date?: string | null
+          owner_id?: string
+          payment_method?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dojo_sites: {
+        Row: {
+          created_at: string
+          custom_domain: string | null
+          domain_cf_id: string | null
+          domain_error: string | null
+          domain_status: string
+          draft: NonNullable<Json>
+          owner_id: string
+          published: Json | null
+          published_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          custom_domain?: string | null
+          domain_cf_id?: string | null
+          domain_error?: string | null
+          domain_status?: string
+          draft: NonNullable<Json>
+          owner_id: string
+          published?: Json | null
+          published_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          custom_domain?: string | null
+          domain_cf_id?: string | null
+          domain_error?: string | null
+          domain_status?: string
+          draft?: NonNullable<Json>
+          owner_id?: string
+          published?: Json | null
+          published_at?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -14253,6 +14484,7 @@ export type Database = {
       }
       store_orders: {
         Row: {
+          amtpag_cobranca_id: string | null
           archived_at: string | null
           asaas_boleto_url: string | null
           asaas_customer_id: string | null
@@ -14310,6 +14542,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          amtpag_cobranca_id?: string | null
           archived_at?: string | null
           asaas_boleto_url?: string | null
           asaas_customer_id?: string | null
@@ -14366,6 +14599,7 @@ export type Database = {
           whatsapp_notified?: NonNullable<Json>
         }
         Update: {
+          amtpag_cobranca_id?: string | null
           archived_at?: string | null
           asaas_boleto_url?: string | null
           asaas_customer_id?: string | null
@@ -14716,6 +14950,60 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "store_production_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_quote_charges: {
+        Row: {
+          amount: number
+          amtpag_cobranca_id: string
+          created_at: string
+          id: string
+          installments: number | null
+          kind: string
+          method: string | null
+          paid_amount: number | null
+          paid_at: string | null
+          quote_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          amtpag_cobranca_id: string
+          created_at?: string
+          id?: string
+          installments?: number | null
+          kind: string
+          method?: string | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          quote_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          amtpag_cobranca_id?: string
+          created_at?: string
+          id?: string
+          installments?: number | null
+          kind?: string
+          method?: string | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          quote_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_quote_charges_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "store_quotes"
             referencedColumns: ["id"]
           },
         ]

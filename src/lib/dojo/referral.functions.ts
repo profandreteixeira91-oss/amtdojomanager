@@ -157,7 +157,18 @@ export const getReferralInvite = createServerFn({ method: "GET" })
       .select("owner_id")
       .eq("code", code)
       .maybeSingle();
-    if (!row?.owner_id) return null;
+    if (!row?.owner_id) {
+      // Parceiros AMT: o mesmo link com o código de um parceiro ativo (mostra o nome que ele usa no programa).
+      const { data: affiliate } = await admin
+        .from("dojo_amt_partners")
+        .select("name")
+        .eq("code", code)
+        .eq("status", "ativo")
+        .maybeSingle();
+      return affiliate?.name
+        ? { code, academy: String(affiliate.name), trialDays: REFERRAL_TRIAL_DAYS }
+        : null;
+    }
     const { data: profile } = await admin
       .from("dojo_academy_profile")
       .select("trade_name, legal_name")

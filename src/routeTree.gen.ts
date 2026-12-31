@@ -33,6 +33,7 @@ import { Route as DojoCheckoutRouteImport } from './routes/dojo.checkout'
 import { Route as DojoDemonstracaoRouteImport } from './routes/dojo.demonstracao'
 import { Route as DojoOnboardingRouteImport } from './routes/dojo.onboarding'
 import { Route as DojoPagarRouteImport } from './routes/dojo.pagar'
+import { Route as DojoParceirosRouteImport } from './routes/dojo.parceiros'
 import { Route as DojoPlanosRouteImport } from './routes/dojo.planos'
 import { Route as DojoPrivacidadeRouteImport } from './routes/dojo.privacidade'
 import { Route as DojoSistemaParaAcademiaDeArtesMarciaisRouteImport } from './routes/dojo.sistema-para-academia-de-artes-marciais'
@@ -309,6 +310,11 @@ const DojoOnboardingRoute = DojoOnboardingRouteImport.update({
 const DojoPagarRoute = DojoPagarRouteImport.update({
   id: '/pagar',
   path: '/pagar',
+  getParentRoute: () => DojoRoute,
+} as any)
+const DojoParceirosRoute = DojoParceirosRouteImport.update({
+  id: '/parceiros',
+  path: '/parceiros',
   getParentRoute: () => DojoRoute,
 } as any)
 const DojoPlanosRoute = DojoPlanosRouteImport.update({
@@ -1177,6 +1183,7 @@ export interface FileRoutesByFullPath {
   '/dojo/demonstracao': typeof DojoDemonstracaoRoute
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/pagar': typeof DojoPagarRoute
+  '/dojo/parceiros': typeof DojoParceirosRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
@@ -1358,6 +1365,7 @@ export interface FileRoutesByTo {
   '/dojo/demonstracao': typeof DojoDemonstracaoRoute
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/pagar': typeof DojoPagarRoute
+  '/dojo/parceiros': typeof DojoParceirosRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
@@ -1531,6 +1539,7 @@ export interface FileRoutesById {
   '/dojo/demonstracao': typeof DojoDemonstracaoRoute
   '/dojo/onboarding': typeof DojoOnboardingRoute
   '/dojo/pagar': typeof DojoPagarRoute
+  '/dojo/parceiros': typeof DojoParceirosRoute
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
@@ -1716,6 +1725,7 @@ export interface FileRouteTypes {
     | '/dojo/demonstracao'
     | '/dojo/onboarding'
     | '/dojo/pagar'
+    | '/dojo/parceiros'
     | '/dojo/planos'
     | '/dojo/privacidade'
     | '/dojo/sistema-para-academia-de-artes-marciais'
@@ -1897,6 +1907,7 @@ export interface FileRouteTypes {
     | '/dojo/demonstracao'
     | '/dojo/onboarding'
     | '/dojo/pagar'
+    | '/dojo/parceiros'
     | '/dojo/planos'
     | '/dojo/privacidade'
     | '/dojo/sistema-para-academia-de-artes-marciais'
@@ -2069,6 +2080,7 @@ export interface FileRouteTypes {
     | '/dojo/demonstracao'
     | '/dojo/onboarding'
     | '/dojo/pagar'
+    | '/dojo/parceiros'
     | '/dojo/planos'
     | '/dojo/privacidade'
     | '/dojo/sistema-para-academia-de-artes-marciais'
@@ -2441,6 +2453,13 @@ declare module '@tanstack/react-router' {
       path: '/pagar'
       fullPath: '/dojo/pagar'
       preLoaderRoute: typeof DojoPagarRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/parceiros': {
+      id: '/dojo/parceiros'
+      path: '/parceiros'
+      fullPath: '/dojo/parceiros'
+      preLoaderRoute: typeof DojoParceirosRouteImport
       parentRoute: typeof DojoRoute
     }
     '/dojo/planos': {
@@ -4005,6 +4024,7 @@ interface DojoRouteChildren {
   DojoDemonstracaoRoute: typeof DojoDemonstracaoRoute
   DojoOnboardingRoute: typeof DojoOnboardingRoute
   DojoPagarRoute: typeof DojoPagarRoute
+  DojoParceirosRoute: typeof DojoParceirosRoute
   DojoPlanosRoute: typeof DojoPlanosRoute
   DojoPrivacidadeRoute: typeof DojoPrivacidadeRoute
   DojoSistemaParaAcademiaDeArtesMarciaisRoute: typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
@@ -4024,6 +4044,7 @@ const DojoRouteChildren: DojoRouteChildren = {
   DojoDemonstracaoRoute: DojoDemonstracaoRoute,
   DojoOnboardingRoute: DojoOnboardingRoute,
   DojoPagarRoute: DojoPagarRoute,
+  DojoParceirosRoute: DojoParceirosRoute,
   DojoPlanosRoute: DojoPlanosRoute,
   DojoPrivacidadeRoute: DojoPrivacidadeRoute,
   DojoSistemaParaAcademiaDeArtesMarciaisRoute:

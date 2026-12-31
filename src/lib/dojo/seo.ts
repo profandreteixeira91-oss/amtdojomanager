@@ -43,6 +43,14 @@ export const DOJO_PUBLIC_PAGES: Array<{
     lastmod: "2026-11-10",
   },
   {
+    path: "/dojo/parceiros",
+    title: "Parceiros AMT",
+    summary: "Programa de parceiros: quem indica academias ganha 25% do que elas pagarem nos primeiros 12 meses, por Pix.",
+    priority: "0.6",
+    changefreq: "monthly",
+    lastmod: "2026-12-31",
+  },
+  {
     path: "/dojo/sistema-para-academia-de-artes-marciais",
     title: "Sistema para academia de artes marciais",
     summary: "O que um sistema para academia de luta precisa ter (faixas e graus, presença, mensalidades, competições e app do aluno) e como o Dojo Manager resolve cada ponto.",

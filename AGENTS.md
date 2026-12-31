@@ -143,6 +143,17 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   diária (`dojo_use_subscription_credit`). Crédito nunca qualifica indicação. No plano anual e no cartão antigo a AMT
   aplica e marca no Control Center (`platform-overview`, ação `credit_applied`). Textos do teste não citam "14 dias" fixo
   quando podem ser 30 (use a data de fim).
+- Parceiros AMT (fase 1, 31/12/2026, decisões do dono): quem indica sem ser dono (professor, contador, federação, loja)
+  ganha 25% do que a academia pagar de verdade nos 12 meses a partir do 1º pagamento, por Pix manual da AMT todo mês. O
+  parceiro entra pela AMT no Control Center (Parceiros, já ativo) ou pede em `/dojo/parceiros` (`applyAmtPartner`, fica
+  `pendente`; o código nasce na aprovação). Tabelas `dojo_amt_partners`/`dojo_amt_partner_referrals`/`dojo_amt_partner_payouts`
+  (as `dojo_partner_*` são do check-in e `dojo_affiliates`, das filiais da academia: outras coisas). O link é o mesmo do Indique e ganhe
+  (`?indicacao=CODIGO`): um só espaço de códigos (trigger `dojo_amt_partner_code_unique`), `attachReferral` liga ao
+  parceiro quando o código não é de um dono, e a academia fica num programa só. Os 30 dias de teste vêm do mesmo
+  `dojo_referral_trial_bonus`. A comissão só sai de `supabase/functions/amt-partners/commission.ts` (função pura: `paga`,
+  `kind` ciclo/avulsa, sem `credito` nem site, estorno depois do repasse desconta no mês seguinte); a Edge Function
+  `amt-partners` busca as linhas, monta o extrato e registra o repasse. Sem repasse automático: o app da Efí não tem
+  `pix.send`. Mudou a regra, mude o texto de `/dojo/parceiros` e a entrada `parceiros-amt` do Assistente.
 - Radar da Academia (card no topo da página inicial do painel do dono, `src/components/dojo/RadarCard.tsx`): as regras
   dos alertas (atraso, alunos sumidos, contas a pagar, comprovantes, experimentais, contratos, trancamento,
   aniversários) ficam só na função pura `src/lib/dojo/radar.ts`; `radar.functions.ts` só busca as linhas (dono logado e
