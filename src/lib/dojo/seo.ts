@@ -10,7 +10,7 @@ import { SAAS_PLAN_ORDER, SAAS_PLANS } from "@/lib/dojo/saas-plans";
 
 export const DOJO_SITE_NAME = "AMT Dojo Manager";
 export const DOJO_SITE_DESCRIPTION =
-  "Sistema de gestão para academias de artes marciais: alunos, mensalidades, check-in, graduações, certificados, competições e app do aluno.";
+  "Sistema de gestão para academias de artes marciais: alunos, mensalidades com Pix e cobrança no WhatsApp, check-in, graduações, certificados, competições, app do aluno e site da academia.";
 /** Imagem de compartilhamento 1200×630 (public/og/dojo-manager.png). */
 export const DOJO_OG_IMAGE = dojoCanonical("/og/dojo-manager.png");
 
@@ -29,10 +29,10 @@ export const DOJO_PUBLIC_PAGES: Array<{
   {
     path: "/dojo",
     title: "AMT Dojo Manager",
-    summary: "Apresentação do sistema, módulos, planos e perguntas frequentes.",
+    summary: "Apresentação do sistema, módulos, novidades, planos e perguntas frequentes.",
     priority: "1.0",
     changefreq: "weekly",
-    lastmod: "2026-12-06",
+    lastmod: "2026-12-31",
   },
   {
     path: "/dojo/planos",
@@ -133,14 +133,20 @@ export const DOJO_FEATURES: string[] = [
   "Cadastro de alunos, matrículas e planos de mensalidade",
   "Agenda, turmas e check-in por QR Code",
   "Financeiro com cobrança recorrente por Pix, cartão e boleto (AMT Pay)",
+  "Pix direto na chave da academia, com lembrete e copia e cola no WhatsApp e baixa automática pelo comprovante",
+  "Radar da Academia: atrasos, alunos sumidos, contas a pagar, experimentais e aniversários no topo do painel",
+  "Lista de presença em PDF, alunos faltando muito e recesso da academia sem contar falta",
   "Modalidades, faixas, graus e graduações com certificados",
   "App do Aluno com notificações, carteirinha e pagamento",
   "Avaliações, planos de aula e ranking",
   "Competições e inscrições",
-  "Equipe, permissões, folha e comissões",
+  "Equipe, permissões, folha de pagamento, holerite, férias, 13º, rescisão e comissões",
   "Contratos digitais de alunos e equipe",
   "Vendas avulsas e loja integrada (AMT Store)",
   "Várias unidades com visão consolidada (plano Premium)",
+  "Site da academia com 10 modelos, editor de arrastar e endereço próprio (contratado à parte)",
+  "Assistente virtual e tutorial guiado dentro do painel",
+  "Implantação assistida gratuita: a equipe AMT cadastra planos, turmas e alunos",
 ];
 
 /** Telas reais do painel (public/dojo-shots), para o schema.org (screenshot). */

@@ -441,7 +441,7 @@ function Numbers() {
     <section className="border-y border-black/5 bg-white px-4 py-10 md:px-6 md:py-12">
       <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-8 md:grid-cols-4">
         {items.map(([value, label]) => (
-          <div key={label} className="flex flex-col-reverse text-center">
+          <div key={label} className="flex flex-col-reverse justify-end text-center">
             <dd className="mx-auto mt-1 max-w-[14rem] text-sm text-[#111111]/60">{label}</dd>
             <dt className="text-3xl font-black tracking-tight text-[#C1121F] md:text-4xl">
               {value}

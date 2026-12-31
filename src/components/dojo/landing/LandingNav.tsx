@@ -8,9 +8,8 @@ import { DojoLogo } from "@/components/dojo/DojoLogo";
 const links: Array<{ href: string; label: string; wide?: boolean }> = [
   { href: "#recursos", label: "Recursos" },
   { href: "#modulos", label: "Módulos" },
+  { href: "#novidades", label: "Novidades" },
   { href: "#comparativo", label: "Comparativo" },
-  { href: "#integracoes", label: "Integrações" },
-  { href: "#ferramentas", label: "Ferramentas" },
   { href: "#planos", label: "Planos" },
   { href: "#faq", label: "FAQ" },
   { href: "#parceiros", label: "Parceiros", wide: true },

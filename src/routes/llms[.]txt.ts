@@ -4,6 +4,7 @@ import { dojoCanonical } from "@/lib/dojo-hosts";
 import { LANDING_FAQS } from "@/lib/dojo/landing-faq";
 import { DOJO_LEGAL } from "@/lib/dojo/legal";
 import { SAAS_PLAN_ORDER, SAAS_PLANS } from "@/lib/dojo/saas-plans";
+import { SITE_ANNUAL_PRICE, SITE_MONTHLY_PRICE } from "@/lib/dojo/site/site-billing";
 import {
   DOJO_FEATURES,
   DOJO_PUBLIC_PAGES,
@@ -36,6 +37,23 @@ O ${DOJO_SITE_NAME} é um sistema online (navegador e app instalável no celular
 
 ## O que o sistema faz
 ${DOJO_FEATURES.map((feature) => `- ${feature}`).join("\n")}
+
+## Para quem é
+Donos de academias, dojos, CTs e escolas de luta de qualquer tamanho, de uma sala com um professor a redes com várias unidades: Jiu-Jitsu, Judô, Muay Thai, Karatê, Taekwondo, Boxe, MMA, Capoeira, Kung Fu, Krav Maga e outras artes marciais. O sistema usa a linguagem da academia de luta (faixas, graus, kyu e dan, exames, competições).
+
+## Diferenciais
+- Feito para artes marciais por um professor faixa-preta com mais de 30 anos de tatame.
+- Teste grátis de 14 dias, sem cartão, e implantação assistida gratuita (a equipe AMT cadastra planos, turmas e alunos).
+- App do Aluno incluído no plano, sem custo para os alunos.
+- Demonstração aberta: ${dojoCanonical("/dojo/demonstracao")} mostra o painel por dentro, sem cadastro, numa academia de exemplo.
+- Sem fidelidade nem multa.
+
+## Site da academia (contratado à parte)
+Site pronto para a academia com 10 modelos, várias páginas e editor de arrastar. Grade de horários, planos, modalidades, professores e unidades vêm do sistema e ficam sempre atualizados. Endereço suaacademia.amtdojomanager.com.br ou domínio próprio. ${brl(SITE_MONTHLY_PRICE)}/mês ou ${brl(SITE_ANNUAL_PRICE)}/ano.
+
+## Indicação e parceiros
+- Indique e ganhe (clientes): cada academia indicada que pagar uma mensalidade vale 1 mês grátis para quem indicou, sem limite; a academia indicada testa 30 dias.
+- Parceiros AMT (quem não tem academia no sistema: professores, contadores, federações, lojas, criadores de conteúdo): 25% do que cada academia indicada pagar nos primeiros 12 meses, por Pix, todo mês. Cadastro em ${dojoCanonical("/dojo/parceiros")}.
 
 ## Planos (preço mensal, sem fidelidade; no anual, 12 meses pelo preço de 10)
 ${plans}

@@ -2,9 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { LandingNav } from "@/components/dojo/landing/LandingNav";
 import { Hero } from "@/components/dojo/landing/Hero";
-import { Benefits } from "@/components/dojo/landing/Benefits";
+import { AnnouncementBar } from "@/components/dojo/landing/AnnouncementBar";
+import { ProofBand } from "@/components/dojo/landing/ProofBand";
+import { Modalities } from "@/components/dojo/landing/Modalities";
+import { FeatureStories } from "@/components/dojo/landing/FeatureStories";
+import { Onboarding } from "@/components/dojo/landing/Onboarding";
+import { WhatsAppFloat } from "@/components/dojo/landing/WhatsAppFloat";
 import { ModulesShowcase } from "@/components/dojo/landing/ModulesShowcase";
-import { RealScreenshots } from "@/components/dojo/landing/RealScreenshots";
+import { NewFeatures } from "@/components/dojo/landing/NewFeatures";
 import { Differentiators } from "@/components/dojo/landing/Differentiators";
 import { Comparison } from "@/components/dojo/landing/Comparison";
 import { Integrations } from "@/components/dojo/landing/Integrations";
@@ -40,13 +45,17 @@ export const Route = createFileRoute("/dojo/")({
 function DojoLanding() {
   return (
     <div className="dojo-theme min-h-screen overflow-x-clip bg-white text-[#111111] antialiased hyphens-none break-normal [overflow-wrap:normal] [&_*]:hyphens-none">
+      <AnnouncementBar />
       <LandingNav />
 
       <main>
         <Hero />
-        <Benefits />
+        <ProofBand />
+        <Modalities />
+        <FeatureStories />
         <ModulesShowcase />
-        <RealScreenshots />
+        <NewFeatures />
+        <Onboarding />
         <Differentiators />
         <Comparison />
         <Integrations />
@@ -57,6 +66,7 @@ function DojoLanding() {
         <FinalCTA />
       </main>
       <Footer />
+      <WhatsAppFloat />
     </div>
   );
 }
