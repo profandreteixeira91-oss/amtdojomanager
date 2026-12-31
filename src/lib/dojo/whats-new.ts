@@ -165,6 +165,43 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-31-site",
+    title: "Novidade: o site da sua academia",
+    intro:
+      "Monte a página da academia na internet em poucos minutos, já com o seu logo, a grade de horários, os planos e o botão de matrícula.",
+    sections: [
+      {
+        title: "Site da academia",
+        items: [
+          {
+            title: "10 modelos prontos com os seus dados",
+            text: "Em Comercial › Site da academia, escolha um modelo: ele já vem com o nome, o logo, as cores e as informações da academia. Depois troque à vontade na aba Modelos.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+          {
+            title: "Monte arrastando as seções",
+            text: "Na aba Seções, arraste para mudar a ordem, esconda o que não quiser e clique numa seção para trocar textos e fotos. Em Estilo, “Usar as cores do logo” pinta o site com as cores da academia. Veja a prévia no computador e no celular.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+          {
+            title: "Grade, planos e matrícula sempre em dia",
+            text: "A grade de horários, os planos, os professores e os contatos vêm do sistema: mudou na Agenda ou nos Planos, o site muda junto. O botão de matrícula leva para a matrícula online.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+          {
+            title: "Endereço próprio na internet",
+            text: "O site fica em suaacademia.amtdojomanager.com.br. Montar e ver a prévia é grátis; para publicar, assine o site na aba Publicar (R$ 49,90 por mês ou R$ 499 por ano, no Pix Automático ou no cartão).",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-28-assinatura",
     title: "Novidade: assinatura no Pix Automático ou no cartão",
     intro:

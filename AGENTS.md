@@ -218,7 +218,9 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   só textos, fotos, ordem e estilo, em `dojo_sites` (rascunho e publicado). Grade, planos, modalidades, professores,
   unidades e contatos são lidos do sistema na hora (`site-data.server.ts`): nunca copie esses dados para o documento.
   Endereço `<slug>.amtdojomanager.com.br` e domínio próprio: o `rewrite` do roteador (`site-host.ts`) mostra
-  `/site/<chave>` na raiz desses hosts; nessa rota a raiz do app não carrega pixel, ícones nem PWA do Dojo. Domínio
+  `/site/<chave>` na raiz desses hosts; nessa rota a raiz do app não carrega pixel, ícones nem PWA do Dojo. Nesses hosts só a raiz é o site: as outras
+  páginas vão para o domínio principal, e `/site/<chave>` no domínio principal vai para o endereço do site
+  (`siteHostRedirect`, em `src/start.ts`). Domínio
   próprio pela Cloudflare for SaaS (`site-domain.server.ts`, segredos `CF_SAAS_API_TOKEN`/`CF_SAAS_ZONE_ID`; sem eles
   fica pendente). Cobrado à parte: R$ 49,90/mês ou R$ 499/ano numa assinatura própria da AMT Pagamentos
   (`dojo_site_subscriptions`, metadados `tipo: "site"`, cobranças em `dojo_subscription_payments` com `kind = 'site'`;

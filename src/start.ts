@@ -13,6 +13,7 @@ import {
   requestHostnames,
 } from "@/lib/dojo-hosts";
 import { DOJO_PUBLIC_PAGES } from "@/lib/dojo/seo";
+import { siteHostRedirect } from "@/lib/dojo/site/site-host";
 
 /** Páginas públicas (as do sitemap e a raiz): no www elas vão para o domínio principal com 301. */
 function isPublicSeoPath(pathname: string): boolean {
@@ -55,6 +56,11 @@ const domainRoutingMiddleware = createMiddleware().server(async ({ next, request
   const isPageRequest = (request.method === "GET" || request.method === "HEAD") && acceptsHtml;
 
   if (!isPageRequest) return next();
+
+  // Site da academia (<slug>.amtdojomanager.com.br ou domínio próprio): só a raiz é o site; o resto vai para o
+  // domínio principal. E /site/<chave> no domínio principal vai para o endereço público do site.
+  const siteTarget = siteHostRedirect(hosts, url.pathname, url.search);
+  if (siteTarget) return Response.redirect(siteTarget, 301);
 
   // www → domínio principal (301) nas páginas públicas, para o Google ver um endereço só. As áreas logadas e o
   // App do Aluno ficam no www para não derrubar sessões nem apps já instalados a partir dele.

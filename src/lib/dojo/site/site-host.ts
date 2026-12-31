@@ -85,6 +85,37 @@ export function publicSiteUrl(slug: string, customDomain?: string | null): strin
   return customDomain ? `https://${customDomain}` : `https://${slug}.${DOJO_HOST}`;
 }
 
+/**
+ * Redirecionamento de páginas (só pedidos de página, GET/HEAD com HTML; nunca arquivos nem funções do servidor):
+ * - no endereço do site, só a raiz é o site: qualquer outra página vai para o mesmo caminho no domínio principal,
+ *   para ninguém navegar pelo sistema do Dojo dentro do endereço da academia;
+ * - no domínio principal, /site/<chave> vai para o endereço público do site (um endereço só para o Google).
+ * null = segue normal.
+ */
+export function siteHostRedirect(
+  hosts: readonly string[],
+  pathname: string,
+  search: string,
+): string | null {
+  const siteHost = hosts.find((h) => siteKeyFromHost(h));
+  if (siteHost) {
+    if (pathname === "/") return null;
+    return `https://${DOJO_HOST}${pathname}${search}`;
+  }
+  if (!hosts.some((h) => h === DOJO_HOST || h === `www.${DOJO_HOST}`)) return null;
+  if (!pathname.startsWith(SITE_ROUTE_PREFIX)) return null;
+  let key: string;
+  try {
+    key = decodeURIComponent(
+      pathname.slice(SITE_ROUTE_PREFIX.length).replace(/\/+$/, ""),
+    ).toLowerCase();
+  } catch {
+    return null;
+  }
+  if (isDomainKey(key)) return isCustomSiteHost(key) ? `https://${key}/${search}` : null;
+  return siteSlugFromHost(`${key}.${DOJO_HOST}`) ? `${publicSiteUrl(key)}/${search}` : null;
+}
+
 /** Rewrite do roteador: raiz de um endereço de site → /site/<chave>; e o caminho de volta para a barra. */
 export function siteRewriteInput(url: URL): URL | undefined {
   if (url.pathname !== "/") return undefined;
