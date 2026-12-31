@@ -1136,6 +1136,30 @@ async function siteSession(sb: SupabaseClient, token: unknown): Promise<SiteSess
   return data;
 }
 
+// Chat do site também no AMT Dojo Manager (botão "Fale conosco" da página inicial): só as ações site_* aceitam esses
+// domínios; o painel continua só para o Control Center (corsHeaders).
+const SITE_CHAT_ORIGINS = ["https://amtdojomanager.com.br", "https://www.amtdojomanager.com.br", "https://teste.amtsistemas.com.br"];
+
+function siteChatCors(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  return SITE_CHAT_ORIGINS.includes(origin)
+    ? {
+        "access-control-allow-origin": origin,
+        "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+        "access-control-allow-methods": "GET, POST, OPTIONS",
+        vary: "origin",
+      }
+    : {};
+}
+
+function withSiteChatCors(req: Request, response: Response): Response {
+  Object.entries({ ...siteChatCors(req), ...corsHeaders(req) }).forEach(([key, value]) => response.headers.set(key, value));
+  return response;
+}
+
+/** Quem atende na saudação: o chat do Dojo Manager manda `site: "dojo"`. */
+const siteBrand = (body: Record<string, unknown>) => (body.site === "dojo" ? "a equipe do AMT Dojo Manager" : "a AMT Sistemas");
+
 async function site(req: Request, sb: SupabaseClient, body: Record<string, unknown>): Promise<unknown> {
   const action = String(body.action ?? "");
   const cfg = requireConfig();
@@ -1169,7 +1193,7 @@ async function site(req: Request, sb: SupabaseClient, body: Record<string, unkno
     const at = new Date(Date.now() - 1000).toISOString();
     const startedAt = new Date(Date.now() - 3000).toISOString();
     const firstName = name.split(/\s+/)[0];
-    const greeting = `Olá, ${firstName}! Aqui é a AMT Sistemas. Recebemos sua mensagem pelo site:\n\n“${text}”\n\nJá vamos te responder por aqui.`;
+    const greeting = `Olá, ${firstName}! Aqui é ${siteBrand(body)}. Recebemos sua mensagem pelo site:\n\n“${text}”\n\nJá vamos te responder por aqui.`;
     const sent = await evo<any>("POST", `/message/sendText/${enc(cfg.instance)}`, { number: phone, text: greeting, delay: 0 });
     const jid: string = sent?.key?.remoteJid || found.jid || `${phone}@s.whatsapp.net`;
     // A conversa que já existe com esse telefone (pode estar guardada por @lid) ou uma nova.
@@ -1292,14 +1316,17 @@ Deno.serve(async (req: Request) => {
   if (new URL(req.url).searchParams.get("hook") === "1") {
     return req.method === "POST" ? webhook(req) : json({ ok: true, service: "support-inbox-webhook" });
   }
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...siteChatCors(req), ...corsHeaders(req) } });
+  let siteAction = false;
   try {
     const body = req.method === "POST" ? await req.json().catch(() => ({})) as Record<string, unknown> : {};
     // Chat do site: público, limitado por IP e por sessão.
-    if (String(body.action ?? "").startsWith("site_")) return withCors(req, json(await site(req, adminClient(), body)));
+    siteAction = String(body.action ?? "").startsWith("site_");
+    if (siteAction) return withSiteChatCors(req, json(await site(req, adminClient(), body)));
     await assertControlCenterAdmin(req);
     return withCors(req, json(await panel(adminClient(), body)));
   } catch (error) {
-    return withCors(req, errorResponse("support-inbox", error));
+    const response = errorResponse("support-inbox", error);
+    return siteAction ? withSiteChatCors(req, response) : withCors(req, response);
   }
 });

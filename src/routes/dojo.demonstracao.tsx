@@ -117,7 +117,11 @@ function DemoEntryPage() {
               demonstração, saia da sua conta neste navegador (os seus dados continuam guardados).
             </p>
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-              <Button asChild variant="outline">
+              <Button
+                asChild
+                variant="outline"
+                className="border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100 hover:text-neutral-900"
+              >
                 <Link to="/dojo/app">Voltar ao meu painel</Link>
               </Button>
               <Button
@@ -135,7 +139,11 @@ function DemoEntryPage() {
             <h1 className="text-lg font-semibold">Demonstração indisponível</h1>
             <p className="mt-2 text-sm text-neutral-600">{state.message}</p>
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-              <Button variant="outline" onClick={() => window.location.reload()}>
+              <Button
+                variant="outline"
+                className="border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100 hover:text-neutral-900"
+                onClick={() => window.location.reload()}
+              >
                 Tentar de novo
               </Button>
               <Button asChild className="bg-red-600 text-white hover:bg-red-700">

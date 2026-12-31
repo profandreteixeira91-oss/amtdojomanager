@@ -18,7 +18,7 @@ import {
   Star,
   Swords,
 } from "lucide-react";
-import { MadeByAmt } from "@/components/common/MadeByAmt";
+import { MadeWithDojo } from "@/components/dojo/site/MadeWithDojo";
 import { contrast, fromHex, shade, textOn } from "@/lib/dojo/site/logo-palette";
 import {
   addressLine,
@@ -384,10 +384,7 @@ function Footer({
         <span>
           © {new Date().getFullYear()} {a.name}
         </span>
-        <MadeByAmt
-          source="dojo-site-academia"
-          tone={doc.theme.mode === "escuro" ? "dark" : "light"}
-        />
+        <MadeWithDojo academySlug={a.slug} tone={doc.theme.mode === "escuro" ? "dark" : "light"} />
       </div>
     </footer>
   );

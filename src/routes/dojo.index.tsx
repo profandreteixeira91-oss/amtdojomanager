@@ -6,8 +6,9 @@ import { AnnouncementBar } from "@/components/dojo/landing/AnnouncementBar";
 import { ProofBand } from "@/components/dojo/landing/ProofBand";
 import { Modalities } from "@/components/dojo/landing/Modalities";
 import { FeatureStories } from "@/components/dojo/landing/FeatureStories";
+import { DevicesShowcase } from "@/components/dojo/landing/DevicesShowcase";
 import { Onboarding } from "@/components/dojo/landing/Onboarding";
-import { WhatsAppFloat } from "@/components/dojo/landing/WhatsAppFloat";
+import { SiteChat } from "@/components/dojo/landing/SiteChat";
 import { ModulesShowcase } from "@/components/dojo/landing/ModulesShowcase";
 import { NewFeatures } from "@/components/dojo/landing/NewFeatures";
 import { Differentiators } from "@/components/dojo/landing/Differentiators";
@@ -52,6 +53,7 @@ function DojoLanding() {
         <Hero />
         <ProofBand />
         <Modalities />
+        <DevicesShowcase />
         <FeatureStories />
         <ModulesShowcase />
         <NewFeatures />
@@ -66,7 +68,7 @@ function DojoLanding() {
         <FinalCTA />
       </main>
       <Footer />
-      <WhatsAppFloat />
+      <SiteChat />
     </div>
   );
 }

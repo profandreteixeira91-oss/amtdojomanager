@@ -256,6 +256,13 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   (`src/components/common/MadeByAmt.tsx`, link e UTM em `src/lib/amt-sistemas.ts`) no rodapé do site, nas ferramentas,
   no rodapé da barra lateral do painel e no login do App do Aluno. Cada lugar tem o seu `utm_source` (`utm_medium=selo`),
   contado no site da AMT Sistemas em /admin › Visitas. Página pública nova recebe o selo.
+  Exceção: o site da academia (Comercial › Site da academia) leva "Site feito com AMT Dojo Manager" (`MadeWithDojo`,
+  `src/components/dojo/site/MadeWithDojo.tsx`), com link para `/dojo` e a academia no `utm_content`, em vez do selo da
+  AMT Sistemas. O texto do link é a marca, nunca palavras-chave.
+- Chat do site (botão "Fale conosco" da página inicial, `src/components/dojo/landing/SiteChat.tsx`): o mesmo do site da
+  AMT Sistemas, ligado ao WhatsApp do suporte pelas ações `site_*` da Edge Function `support-inbox` (CORS liberado só
+  para elas em `SITE_CHAT_ORIGINS`; com `site: "dojo"` a saudação sai em nome do AMT Dojo Manager). A conversa cai no
+  Control Center com a origem "Chat do site" e a página. Ao mudar o chat num dos dois sites, mude no outro.
 - Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
   8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no

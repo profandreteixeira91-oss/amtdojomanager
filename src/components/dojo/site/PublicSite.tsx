@@ -2,7 +2,7 @@
 // páginas de <slug>.amtdojomanager.com.br e do domínio próprio): cabeçalho para o Google e a página escolhida.
 
 import { SiteRenderer } from "@/components/dojo/site/SiteRenderer";
-import { MadeByAmt } from "@/components/common/MadeByAmt";
+import { MadeWithDojo } from "@/components/dojo/site/MadeWithDojo";
 import { getPublicSite, type PublicSite } from "@/lib/dojo/site/site.functions";
 import { findPageBySlug, googleFontsHref, pagePath, type SitePage } from "@/lib/dojo/site/site-doc";
 import siteCss from "@/components/dojo/site/site.css?url";
@@ -93,7 +93,7 @@ function SiteUnavailable() {
           pela academia, entre no painel do AMT Dojo Manager em Comercial › Site da academia.
         </p>
       </div>
-      <MadeByAmt source="dojo-site-academia" tone="light" />
+      <MadeWithDojo tone="light" />
     </div>
   );
 }
