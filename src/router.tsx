@@ -3,6 +3,7 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { PageRouteError } from "@/components/common/route-error";
 import { installStaleBundleRecovery } from "@/lib/stale-bundle";
+import { siteRewriteInput, siteRewriteOutput } from "@/lib/dojo/site/site-host";
 
 export const getRouter = () => {
   const queryClient = new QueryClient();
@@ -17,6 +18,11 @@ export const getRouter = () => {
     defaultPreloadStaleTime: 0,
     // Erro numa página fica dentro do layout (menu continua na tela) e tenta se recuperar sozinho.
     defaultErrorComponent: PageRouteError,
+    // Site da academia: a raiz de <slug>.amtdojomanager.com.br (ou do domínio próprio) mostra /site/<chave>.
+    rewrite: {
+      input: ({ url }) => siteRewriteInput(url),
+      output: ({ url }) => siteRewriteOutput(url),
+    },
   });
 
   return router;

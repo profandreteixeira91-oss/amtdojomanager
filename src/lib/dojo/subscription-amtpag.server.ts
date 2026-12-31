@@ -367,6 +367,20 @@ export async function processAmtpagNotice(
   const meta = readAmtpagMeta(aviso.assinatura?.metadados ?? aviso.cobranca?.metadados);
   if (!meta) return { status: 200, body: { ok: true, ignored: true } };
 
+  // Assinatura do Site da academia: separada da assinatura do sistema (site-billing.server.ts).
+  const { isSiteMeta } = await import("@/lib/dojo/site/site-billing");
+  if (isSiteMeta(aviso.assinatura?.metadados ?? aviso.cobranca?.metadados)) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { applySiteNotice } = await import("@/lib/dojo/site/site-billing.server");
+      const applied = await applySiteNotice(supabaseAdmin as Admin, aviso, meta);
+      return { status: 200, body: applied ? { ok: true } : { ok: true, ignored: true } };
+    } catch (e) {
+      console.error("[site] aviso do núcleo", aviso.id, e instanceof Error ? e.message : e);
+      return { status: 500, body: { ok: false } };
+    }
+  }
+
   // Cobrança à parte: só espelha a linha (pagar ou não pagar não mexe no acesso nem no período).
   if (
     aviso.cobranca &&

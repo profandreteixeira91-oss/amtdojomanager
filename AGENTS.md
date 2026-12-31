@@ -213,6 +213,19 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `is_my_student` exigem a marca `dojo` e as tabelas de cliente e gestão da loja têm a política restritiva "so conta da
   loja" (`account_in_system`). Conta antiga sem marca vale nos dois. O Dojo não tem mais código da loja (pedidos, frete,
   visitas): o webhook do Mercado Pago daqui cuida só do Dojo.
+- Site da academia (Comercial › Site da academia, `/dojo/app/site`, decisões do dono em 30/12/2026): editor por seções
+  com 10 modelos (`src/lib/dojo/site/site-templates.ts`); o documento (`site-doc.ts`, conferido por `parseSiteDoc`) guarda
+  só textos, fotos, ordem e estilo, em `dojo_sites` (rascunho e publicado). Grade, planos, modalidades, professores,
+  unidades e contatos são lidos do sistema na hora (`site-data.server.ts`): nunca copie esses dados para o documento.
+  Endereço `<slug>.amtdojomanager.com.br` e domínio próprio: o `rewrite` do roteador (`site-host.ts`) mostra
+  `/site/<chave>` na raiz desses hosts; nessa rota a raiz do app não carrega pixel, ícones nem PWA do Dojo. Domínio
+  próprio pela Cloudflare for SaaS (`site-domain.server.ts`, segredos `CF_SAAS_API_TOKEN`/`CF_SAAS_ZONE_ID`; sem eles
+  fica pendente). Cobrado à parte: R$ 49,90/mês ou R$ 499/ano numa assinatura própria da AMT Pagamentos
+  (`dojo_site_subscriptions`, metadados `tipo: "site"`, cobranças em `dojo_subscription_payments` com `kind = 'site'`;
+  regras em `site-billing.ts`). Montar e ver a prévia é livre; publicar e ligar domínio exigem a assinatura em dia, e o
+  site sai do ar sozinho 5 dias depois do vencimento sem pagamento (`siteSubscriptionLive`). Fotos em `dojo-brand`,
+  pasta `<dono>/site/`. Seção ou modelo novo: atualize o catálogo, o renderizador e as entradas `site-academia` e
+  `site-dominio` do Assistente.
 - Selo "Desenvolvido pela AMT Sistemas" (divulgação orgânica da AMT Sistemas): `MadeByAmt`
   (`src/components/common/MadeByAmt.tsx`, link e UTM em `src/lib/amt-sistemas.ts`) no rodapé do site, nas ferramentas,
   no rodapé da barra lateral do painel e no login do App do Aluno. Cada lugar tem o seu `utm_source` (`utm_medium=selo`),

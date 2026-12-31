@@ -43,6 +43,7 @@ import { Route as FerramentasGeradorDeChavesRouteImport } from './routes/ferrame
 import { Route as FerramentasGradeDeHorariosRouteImport } from './routes/ferramentas.grade-de-horarios'
 import { Route as MatriculaSlugRouteImport } from './routes/matricula.$slug'
 import { Route as PayInvoiceIdRouteImport } from './routes/pay.$invoiceId'
+import { Route as SiteSlugRouteImport } from './routes/site.$slug'
 import { Route as ApiDojoApkUploadRouteImport } from './routes/api/dojo/apk-upload'
 import { Route as ApiPublicDojoManifestDotwebmanifestRouteImport } from './routes/api/public/dojo-manifest[.]webmanifest'
 import { Route as AppStudentAgendaRouteImport } from './routes/app._student.agenda'
@@ -91,6 +92,7 @@ import { Route as DojoAppPlansRouteImport } from './routes/dojo.app.plans'
 import { Route as DojoAppRankingRouteImport } from './routes/dojo.app.ranking'
 import { Route as DojoAppSalesRouteImport } from './routes/dojo.app.sales'
 import { Route as DojoAppScheduleRouteImport } from './routes/dojo.app.schedule'
+import { Route as DojoAppSiteRouteImport } from './routes/dojo.app.site'
 import { Route as DojoAppStoreRouteImport } from './routes/dojo.app.store'
 import { Route as DojoAppStudentAppQrRouteImport } from './routes/dojo.app.student-app-qr'
 import { Route as DojoAppStudentNotificationsConfigRouteImport } from './routes/dojo.app.student-notifications-config'
@@ -363,6 +365,11 @@ const PayInvoiceIdRoute = PayInvoiceIdRouteImport.update({
   path: '/pay/$invoiceId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SiteSlugRoute = SiteSlugRouteImport.update({
+  id: '/site/$slug',
+  path: '/site/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDojoApkUploadRoute = ApiDojoApkUploadRouteImport.update({
   id: '/api/dojo/apk-upload',
   path: '/api/dojo/apk-upload',
@@ -603,6 +610,11 @@ const DojoAppSalesRoute = DojoAppSalesRouteImport.update({
 const DojoAppScheduleRoute = DojoAppScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
+  getParentRoute: () => DojoAppRoute,
+} as any)
+const DojoAppSiteRoute = DojoAppSiteRouteImport.update({
+  id: '/site',
+  path: '/site',
   getParentRoute: () => DojoAppRoute,
 } as any)
 const DojoAppStoreRoute = DojoAppStoreRouteImport.update({
@@ -1169,6 +1181,7 @@ export interface FileRoutesByFullPath {
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
+  '/site/$slug': typeof SiteSlugRoute
   '/app/': typeof AppIndexRoute
   '/dojo/': typeof DojoIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
@@ -1218,6 +1231,7 @@ export interface FileRoutesByFullPath {
   '/dojo/app/ranking': typeof DojoAppRankingRoute
   '/dojo/app/sales': typeof DojoAppSalesRoute
   '/dojo/app/schedule': typeof DojoAppScheduleRoute
+  '/dojo/app/site': typeof DojoAppSiteRoute
   '/dojo/app/store': typeof DojoAppStoreRouteWithChildren
   '/dojo/app/student-app-qr': typeof DojoAppStudentAppQrRoute
   '/dojo/app/student-notifications-config': typeof DojoAppStudentNotificationsConfigRoute
@@ -1347,6 +1361,7 @@ export interface FileRoutesByTo {
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
+  '/site/$slug': typeof SiteSlugRoute
   '/dojo': typeof DojoIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
@@ -1390,6 +1405,7 @@ export interface FileRoutesByTo {
   '/dojo/app/ranking': typeof DojoAppRankingRoute
   '/dojo/app/sales': typeof DojoAppSalesRoute
   '/dojo/app/schedule': typeof DojoAppScheduleRoute
+  '/dojo/app/site': typeof DojoAppSiteRoute
   '/dojo/app/student-app-qr': typeof DojoAppStudentAppQrRoute
   '/dojo/app/student-notifications-config': typeof DojoAppStudentNotificationsConfigRoute
   '/dojo/app/subscription': typeof DojoAppSubscriptionRoute
@@ -1517,6 +1533,7 @@ export interface FileRoutesById {
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
+  '/site/$slug': typeof SiteSlugRoute
   '/app/': typeof AppIndexRoute
   '/dojo/': typeof DojoIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
@@ -1566,6 +1583,7 @@ export interface FileRoutesById {
   '/dojo/app/ranking': typeof DojoAppRankingRoute
   '/dojo/app/sales': typeof DojoAppSalesRoute
   '/dojo/app/schedule': typeof DojoAppScheduleRoute
+  '/dojo/app/site': typeof DojoAppSiteRoute
   '/dojo/app/store': typeof DojoAppStoreRouteWithChildren
   '/dojo/app/student-app-qr': typeof DojoAppStudentAppQrRoute
   '/dojo/app/student-notifications-config': typeof DojoAppStudentNotificationsConfigRoute
@@ -1699,6 +1717,7 @@ export interface FileRouteTypes {
     | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
+    | '/site/$slug'
     | '/app/'
     | '/dojo/'
     | '/api/dojo/apk-upload'
@@ -1748,6 +1767,7 @@ export interface FileRouteTypes {
     | '/dojo/app/ranking'
     | '/dojo/app/sales'
     | '/dojo/app/schedule'
+    | '/dojo/app/site'
     | '/dojo/app/store'
     | '/dojo/app/student-app-qr'
     | '/dojo/app/student-notifications-config'
@@ -1877,6 +1897,7 @@ export interface FileRouteTypes {
     | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
+    | '/site/$slug'
     | '/dojo'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
@@ -1920,6 +1941,7 @@ export interface FileRouteTypes {
     | '/dojo/app/ranking'
     | '/dojo/app/sales'
     | '/dojo/app/schedule'
+    | '/dojo/app/site'
     | '/dojo/app/student-app-qr'
     | '/dojo/app/student-notifications-config'
     | '/dojo/app/subscription'
@@ -2046,6 +2068,7 @@ export interface FileRouteTypes {
     | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
     | '/pay/$invoiceId'
+    | '/site/$slug'
     | '/app/'
     | '/dojo/'
     | '/api/dojo/apk-upload'
@@ -2095,6 +2118,7 @@ export interface FileRouteTypes {
     | '/dojo/app/ranking'
     | '/dojo/app/sales'
     | '/dojo/app/schedule'
+    | '/dojo/app/site'
     | '/dojo/app/store'
     | '/dojo/app/student-app-qr'
     | '/dojo/app/student-notifications-config'
@@ -2213,6 +2237,7 @@ export interface RootRouteChildren {
   FerramentasGradeDeHorariosRoute: typeof FerramentasGradeDeHorariosRoute
   MatriculaSlugRoute: typeof MatriculaSlugRoute
   PayInvoiceIdRoute: typeof PayInvoiceIdRoute
+  SiteSlugRoute: typeof SiteSlugRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
   ApiPublicDojoManifestDotwebmanifestRoute: typeof ApiPublicDojoManifestDotwebmanifestRoute
   ApiPublicAppManifestDotwebmanifestRoute: typeof ApiPublicAppManifestDotwebmanifestRoute
@@ -2473,6 +2498,13 @@ declare module '@tanstack/react-router' {
       path: '/pay/$invoiceId'
       fullPath: '/pay/$invoiceId'
       preLoaderRoute: typeof PayInvoiceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/site/$slug': {
+      id: '/site/$slug'
+      path: '/site/$slug'
+      fullPath: '/site/$slug'
+      preLoaderRoute: typeof SiteSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/dojo/apk-upload': {
@@ -2809,6 +2841,13 @@ declare module '@tanstack/react-router' {
       path: '/schedule'
       fullPath: '/dojo/app/schedule'
       preLoaderRoute: typeof DojoAppScheduleRouteImport
+      parentRoute: typeof DojoAppRoute
+    }
+    '/dojo/app/site': {
+      id: '/dojo/app/site'
+      path: '/site'
+      fullPath: '/dojo/app/site'
+      preLoaderRoute: typeof DojoAppSiteRouteImport
       parentRoute: typeof DojoAppRoute
     }
     '/dojo/app/store': {
@@ -3828,6 +3867,7 @@ interface DojoAppRouteChildren {
   DojoAppRankingRoute: typeof DojoAppRankingRoute
   DojoAppSalesRoute: typeof DojoAppSalesRoute
   DojoAppScheduleRoute: typeof DojoAppScheduleRoute
+  DojoAppSiteRoute: typeof DojoAppSiteRoute
   DojoAppStoreRoute: typeof DojoAppStoreRouteWithChildren
   DojoAppStudentAppQrRoute: typeof DojoAppStudentAppQrRoute
   DojoAppStudentNotificationsConfigRoute: typeof DojoAppStudentNotificationsConfigRoute
@@ -3875,6 +3915,7 @@ const DojoAppRouteChildren: DojoAppRouteChildren = {
   DojoAppRankingRoute: DojoAppRankingRoute,
   DojoAppSalesRoute: DojoAppSalesRoute,
   DojoAppScheduleRoute: DojoAppScheduleRoute,
+  DojoAppSiteRoute: DojoAppSiteRoute,
   DojoAppStoreRoute: DojoAppStoreRouteWithChildren,
   DojoAppStudentAppQrRoute: DojoAppStudentAppQrRoute,
   DojoAppStudentNotificationsConfigRoute:
@@ -3997,6 +4038,7 @@ const rootRouteChildren: RootRouteChildren = {
   FerramentasGradeDeHorariosRoute: FerramentasGradeDeHorariosRoute,
   MatriculaSlugRoute: MatriculaSlugRoute,
   PayInvoiceIdRoute: PayInvoiceIdRoute,
+  SiteSlugRoute: SiteSlugRoute,
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,
   ApiPublicDojoManifestDotwebmanifestRoute:
     ApiPublicDojoManifestDotwebmanifestRoute,

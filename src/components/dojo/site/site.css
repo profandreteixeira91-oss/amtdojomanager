@@ -1,0 +1,718 @@
+/* Site da academia: CSS próprio (prefixo ds-), independente do visual do painel. As cores, as fontes e os cantos
+   vêm do tema em variáveis (SiteRenderer). Mobile primeiro; o layout largo usa container queries, então a prévia do
+   editor (celular/computador) mostra o mesmo que o site público. */
+
+.ds {
+  container-type: inline-size;
+  min-height: 100%;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  font-family: var(--ds-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.ds *,
+.ds *::before,
+.ds *::after {
+  box-sizing: border-box;
+}
+.ds a {
+  color: inherit;
+}
+.ds img {
+  display: block;
+  max-width: 100%;
+}
+.ds h1,
+.ds h2,
+.ds h3 {
+  margin: 0;
+  font-family: var(--ds-heading);
+  font-weight: var(--ds-heading-weight);
+  line-height: 1.1;
+  letter-spacing: var(--ds-heading-spacing);
+  text-transform: var(--ds-heading-case);
+}
+.ds p {
+  margin: 0;
+}
+
+.ds-wrap {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+.ds-section {
+  position: relative;
+  padding: 4rem 0;
+  scroll-margin-top: 4.5rem;
+}
+.ds-section-alt {
+  background: var(--ds-surface);
+}
+.ds-head {
+  max-width: 40rem;
+  margin-bottom: 2.25rem;
+}
+.ds-head-center {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+.ds-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+  color: var(--ds-primary-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.ds-title {
+  font-size: clamp(1.9rem, 5cqi, 2.9rem);
+}
+.ds-sub {
+  margin-top: 0.75rem;
+  color: var(--ds-muted);
+  font-size: 1.05rem;
+}
+
+/* ------------------------------------------------------------------ botões */
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border: 2px solid transparent;
+  border-radius: var(--ds-radius-btn);
+  font-weight: 700;
+  font-size: 0.98rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    filter 0.15s,
+    background 0.15s;
+}
+.ds-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+.ds-btn-primary {
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+}
+.ds-btn-ghost {
+  border-color: currentColor;
+  background: transparent;
+}
+.ds-btn-light {
+  background: #fff;
+  color: #111;
+}
+
+/* ------------------------------------------------------------------ topo */
+.ds-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--ds-bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-top-in {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 4rem;
+}
+.ds-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  font-family: var(--ds-heading);
+  font-weight: 700;
+  text-decoration: none;
+}
+.ds-brand img {
+  width: 2.4rem;
+  height: 2.4rem;
+  object-fit: contain;
+}
+.ds-brand span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ds-nav {
+  display: none;
+  gap: 1.4rem;
+  margin-left: auto;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.ds-nav a {
+  text-decoration: none;
+  opacity: 0.8;
+}
+.ds-nav a:hover {
+  opacity: 1;
+  color: var(--ds-primary-text);
+}
+.ds-top .ds-btn {
+  min-height: 2.5rem;
+  margin-left: auto;
+  padding: 0 1rem;
+  font-size: 0.88rem;
+}
+
+/* ------------------------------------------------------------------ capa */
+.ds-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 5rem 0 4.5rem;
+}
+.ds-hero-foto {
+  display: flex;
+  align-items: flex-end;
+  min-height: 34rem;
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.72)),
+    var(--ds-hero-image, linear-gradient(135deg, var(--ds-primary), var(--ds-secondary)));
+  background-size: cover;
+  background-position: center;
+}
+.ds-hero-centro {
+  text-align: center;
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--ds-primary) 22%, transparent), transparent),
+    var(--ds-bg);
+}
+.ds-hero-centro .ds-hero-text {
+  margin: 0 auto;
+}
+.ds-hero-centro .ds-hero-actions {
+  justify-content: center;
+}
+.ds-hero-logo {
+  width: 5.5rem;
+  height: 5.5rem;
+  margin-bottom: 1.5rem;
+  object-fit: contain;
+}
+.ds-hero-centro .ds-hero-logo {
+  margin-left: auto;
+  margin-right: auto;
+  width: 7rem;
+  height: 7rem;
+}
+.ds-hero-text {
+  max-width: 42rem;
+}
+.ds-hero h1 {
+  font-size: clamp(2.5rem, 9cqi, 4.6rem);
+}
+.ds-hero-sub {
+  margin-top: 1.1rem;
+  font-size: 1.15rem;
+  opacity: 0.88;
+}
+.ds-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.ds-hero-split {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+}
+.ds-hero-media {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--ds-radius-lg);
+  background: linear-gradient(135deg, var(--ds-primary), var(--ds-secondary));
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ds-hero-media img.ds-hero-media-logo {
+  width: 45%;
+  max-height: 60%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 30px rgb(0 0 0 / 0.3));
+}
+
+/* ------------------------------------------------------------------ blocos comuns */
+.ds-grid {
+  display: grid;
+  gap: 1rem;
+}
+.ds-card {
+  padding: 1.5rem;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card);
+}
+.ds-card h3 {
+  font-size: 1.3rem;
+}
+.ds-card p {
+  margin-top: 0.5rem;
+  color: var(--ds-muted);
+}
+.ds-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ds-primary) 14%, transparent);
+  color: var(--ds-primary-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.ds-icon-badge {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1rem;
+  border-radius: var(--ds-radius);
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+}
+.ds-empty {
+  padding: 2rem;
+  border: 1px dashed var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  color: var(--ds-muted);
+  text-align: center;
+}
+
+/* sobre */
+.ds-about {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+}
+.ds-about-text {
+  white-space: pre-line;
+  color: var(--ds-muted);
+  font-size: 1.05rem;
+}
+.ds-about-media {
+  aspect-ratio: 5 / 4;
+  border-radius: var(--ds-radius-lg);
+  background: linear-gradient(135deg, var(--ds-secondary), var(--ds-primary));
+  background-size: cover;
+  background-position: center;
+}
+.ds-highlights {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.ds-highlight {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 600;
+}
+.ds-highlight svg {
+  flex: none;
+  color: var(--ds-primary-text);
+}
+
+/* lista com linhas */
+.ds-rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ds-border);
+}
+.ds-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 0;
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-row h3 {
+  font-size: 1.35rem;
+}
+.ds-row p {
+  color: var(--ds-muted);
+}
+
+/* grade */
+.ds-week {
+  display: grid;
+  gap: 0.85rem;
+}
+.ds-day {
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card);
+  overflow: hidden;
+}
+.ds-day-name {
+  padding: 0.7rem 1rem;
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+  font-family: var(--ds-heading);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+}
+.ds-slot {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--ds-border);
+}
+.ds-slot:first-of-type {
+  border-top: 0;
+}
+.ds-slot-time {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ds-slot-name {
+  font-weight: 600;
+}
+.ds-slot-meta {
+  color: var(--ds-muted);
+  font-size: 0.85rem;
+}
+.ds-day-line {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-day-line h3 {
+  font-size: 1.15rem;
+}
+.ds-day-line ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* planos */
+.ds-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.ds-plan-price {
+  margin-top: 0.9rem;
+  font-family: var(--ds-heading);
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.ds-plan-period {
+  color: var(--ds-muted);
+  font-size: 0.9rem;
+}
+.ds-plan .ds-btn {
+  margin-top: 1.4rem;
+}
+.ds-plan-fee {
+  margin-top: 0.4rem;
+  color: var(--ds-muted);
+  font-size: 0.82rem;
+}
+
+/* professores */
+.ds-person {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ds-avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--ds-radius-lg);
+  background: linear-gradient(135deg, var(--ds-primary), var(--ds-secondary));
+  background-size: cover;
+  background-position: center;
+  color: var(--ds-on-primary);
+  font-family: var(--ds-heading);
+  font-size: 2.5rem;
+  font-weight: 800;
+}
+.ds-person h3 {
+  font-size: 1.2rem;
+}
+
+.ds-people {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* galeria */
+.ds-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.ds-gallery img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--ds-radius);
+}
+.ds-gallery-mosaico img:nth-child(5n + 1) {
+  grid-column: span 2;
+  aspect-ratio: 2 / 1;
+}
+
+/* depoimentos */
+.ds-quote {
+  font-size: 1.05rem;
+}
+.ds-quote footer {
+  margin-top: 1rem;
+  font-weight: 700;
+}
+.ds-quote-big {
+  max-width: 46rem;
+  margin: 0 auto;
+  text-align: center;
+  font-family: var(--ds-heading);
+  font-size: clamp(1.4rem, 4cqi, 2rem);
+  line-height: 1.35;
+  text-transform: none;
+}
+
+/* experimental */
+.ds-cta-band {
+  padding: 3.5rem 0;
+  background: linear-gradient(120deg, var(--ds-primary), color-mix(in srgb, var(--ds-primary) 65%, var(--ds-secondary)));
+  color: var(--ds-on-primary);
+}
+.ds-cta-band-in {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+.ds-cta-band h2 {
+  font-size: clamp(1.7rem, 5cqi, 2.6rem);
+}
+.ds-cta-band p {
+  margin-top: 0.6rem;
+  opacity: 0.9;
+}
+.ds-cta-card {
+  display: grid;
+  gap: 1.25rem;
+  padding: 2.25rem;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-card);
+  border: 2px solid var(--ds-primary);
+}
+
+/* localização */
+.ds-map {
+  width: 100%;
+  height: 22rem;
+  border: 0;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+.ds-place {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+.ds-place svg {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--ds-primary-text);
+}
+
+/* faq */
+.ds-faq {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+.ds-faq details {
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--ds-border);
+}
+.ds-faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.ds-faq summary::-webkit-details-marker {
+  display: none;
+}
+.ds-faq summary::after {
+  content: "+";
+  color: var(--ds-primary-text);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.ds-faq details[open] summary::after {
+  content: "–";
+}
+.ds-faq details p {
+  margin-top: 0.6rem;
+  color: var(--ds-muted);
+}
+
+/* contato */
+.ds-contact-band {
+  padding: 3.5rem 0;
+  background: var(--ds-secondary);
+  color: var(--ds-on-secondary);
+}
+.ds-contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.ds-contact-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  text-decoration: none;
+}
+.ds-contact-card small {
+  display: block;
+  color: var(--ds-muted);
+}
+
+/* rodapé */
+.ds-foot {
+  padding: 2rem 0 2.5rem;
+  border-top: 1px solid var(--ds-border);
+  color: var(--ds-muted);
+  font-size: 0.85rem;
+}
+.ds-foot-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ds-foot a {
+  text-decoration: none;
+}
+.ds-wa-float {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+/* Na prévia do editor o botão flutuante cobriria a seção escolhida. */
+.ds-preview .ds-wa-float {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ edição (prévia do editor) */
+.ds-editable {
+  position: relative;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color 0.15s;
+}
+.ds-editable:hover {
+  outline-color: color-mix(in srgb, #3b82f6 55%, transparent);
+}
+.ds-editable[data-selecionada] {
+  outline-color: #3b82f6;
+}
+.ds-editable[data-selecionada]::before {
+  content: attr(data-rotulo);
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 5;
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
+  background: #3b82f6;
+  color: #fff;
+  font:
+    600 12px/1.6 system-ui,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ------------------------------------------------------------------ telas largas */
+@container (min-width: 720px) {
+  .ds-section {
+    padding: 5.5rem 0;
+  }
+  .ds-nav {
+    display: flex;
+  }
+  .ds-top .ds-btn {
+    margin-left: 0.5rem;
+  }
+  .ds-hero-split {
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .ds-about {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ds-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ds-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ds-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ds-week {
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  }
+  .ds-day-line {
+    grid-template-columns: 9rem 1fr;
+    align-items: baseline;
+  }
+  .ds-highlights {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ds-gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ds-cta-band-in {
+    grid-template-columns: 1fr auto;
+  }
+  .ds-cta-card {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}

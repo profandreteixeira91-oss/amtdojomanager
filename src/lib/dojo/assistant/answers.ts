@@ -1257,6 +1257,55 @@ No app, o aluno vê o calendário, a hospedagem e o transporte, e marca “Tenho
 
   // ───────────────────────── Comercial ─────────────────────────
   {
+    id: "site-academia",
+    tema: "Comercial",
+    perguntas: [
+      "Como faço o site da minha academia?",
+      "site da academia",
+      "página da academia na internet",
+      "criar site",
+      "montar minha página",
+      "site com grade de horários",
+      "modelos de site",
+      "editor do site",
+      "quanto custa o site",
+      "publicar o site",
+    ],
+    resposta: `Em [Site da academia](/dojo/app/site) (menu Comercial) você monta a página da academia na internet:
+1. Escolha um dos **10 modelos**. A página já sai com o nome, o logo, as cores (do cadastro ou lidas do logo), as modalidades, a grade de horários, os planos, os contatos e as fotos das unidades.
+2. Na aba **Seções**, arraste para mudar a ordem, clique no olho para esconder e clique numa seção (ou direto na prévia) para escrever os textos, trocar o desenho e enviar fotos. **Adicionar seção** traz as que faltam (galeria, depoimentos, perguntas frequentes…).
+3. Em **Estilo**, ajuste cores, fundo claro ou escuro, fontes e cantos. **Usar as cores do logo** pega as cores do seu logo.
+4. Veja como fica no computador e no celular pelos botões acima da prévia. O rascunho salva sozinho.
+5. Clique em **Publicar**. O site fica em seuendereco.amtdojomanager.com.br.
+
+A grade, os planos, os professores e os contatos vêm do sistema: mudou na Agenda, nos Planos ou em Dados da academia, o site muda junto. O botão de matrícula leva para a matrícula online.
+
+Montar e ver a prévia é livre. Para colocar no ar, ative a **assinatura do site** na aba Publicar: R$ 49,90 por mês ou R$ 499,00 por ano, separada do plano do sistema, no Pix Automático ou no cartão.`,
+    tela: "/dojo/app/site",
+    relacionadas: ["site-dominio"],
+  },
+  {
+    id: "site-dominio",
+    tema: "Comercial",
+    perguntas: [
+      "Como ligo o meu domínio no site da academia?",
+      "domínio próprio",
+      "usar www da minha academia",
+      "apontar domínio",
+      "cname do site",
+      "tirar o site do ar",
+      "cancelar a assinatura do site",
+    ],
+    resposta: `Com a assinatura do site ativa, abra [Site da academia](/dojo/app/site) › aba **Publicar** › **Domínio próprio**:
+1. Digite o endereço com www (ex.: www.suaacademia.com.br) e clique em **Ligar**.
+2. No painel onde o domínio foi registrado (Registro.br, GoDaddy, Hostinger…), crie o registro **CNAME** que a tela mostra, apontando para sites.amtdojomanager.com.br.
+3. A mudança pode levar algumas horas. Clique em **Conferir agora** para ver se já está ativo. O https é feito sozinho.
+
+Na mesma aba você tira o site do ar (o rascunho fica salvo) ou cancela a assinatura do site: cancelada, o site continua no ar até o fim do período já pago.`,
+    tela: "/dojo/app/site",
+    relacionadas: ["site-academia"],
+  },
+  {
     id: "loja",
     tema: "Comercial",
     perguntas: [

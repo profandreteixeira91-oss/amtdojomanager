@@ -563,7 +563,11 @@ export const listMySubscriptionPayments = createServerFn({ method: "GET" })
         const extra = p.kind === "avulsa";
         const item = {
           id: String(p.amtpag_cobranca_id),
-          description: extra ? String(p.description ?? "Cobrança à parte — AMT Dojo Manager") : description,
+          description: extra
+            ? String(p.description ?? "Cobrança à parte — AMT Dojo Manager")
+            : p.kind === "site"
+              ? String(p.description ?? "Site da academia — AMT Dojo Manager")
+              : description,
           amount: Number(p.status === "paga" ? (p.paid_amount ?? p.amount) : p.amount),
           due_date: p.due_date,
           paid_at: p.paid_at,

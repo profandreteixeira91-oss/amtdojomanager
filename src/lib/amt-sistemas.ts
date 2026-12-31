@@ -3,6 +3,7 @@
 
 export type MadeByAmtSource =
   | "dojo-site"
+  | "dojo-site-academia"
   | "dojo-ferramentas"
   | "dojo-painel"
   | "dojo-app-aluno"
