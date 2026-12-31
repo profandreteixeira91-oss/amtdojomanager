@@ -63,13 +63,13 @@ const FONT_DECORATIVE = "https://fonts.googleapis.com/css2?family=Space+Grotesk:
 
 /** Páginas públicas (indexadas): só Inter, para carregar rápido. */
 /** Site da academia (<slug>.amtdojomanager.com.br ou domínio próprio): página da academia, sem pixel, ícones nem PWA do Dojo. */
-const SITE_ROUTE_ID = "/site/$slug";
+const SITE_ROUTE_IDS: readonly string[] = ["/site/$slug", "/site/$slug_/$page"];
 
 const PUBLIC_PAGE_IDS = new Set<string>(["/dojo/", "/dojo/planos", "/ferramentas/calculadora-ticket-medio", "/ferramentas/cronometro-de-rounds", "/ferramentas/gerador-de-chaves", "/ferramentas/grade-de-horarios", "/privacy", "/terms", "/data-deletion", "/dojo/termos", "/dojo/privacidade"]);
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: ({ matches }) => {
-    const isSite = matches.some((match) => (match.routeId as string) === SITE_ROUTE_ID);
+    const isSite = matches.some((match) => SITE_ROUTE_IDS.includes(match.routeId as string));
     return {
     meta: [
       { charSet: "utf-8" },
@@ -131,7 +131,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 const DOMAIN_ROUTING_SCRIPT = `(function(){try{var h=location.hostname,p=location.pathname,s=location.search||"",x=location.hash||"",dh=${JSON.stringify(DOJO_HOSTS)};if(h!=="localhost"&&h!=="127.0.0.1"&&!h.endsWith(".workers.dev")){var sp=${JSON.stringify(DOJO_SHARED_PATH_PREFIXES)},shared=false;for(var i=0;i<sp.length;i++){if(p.indexOf(sp[i])===0){shared=true;break;}}var isDojoArea=shared||p.indexOf("/dojo")===0||p.indexOf("/app")===0||p.indexOf("/api/public/app")===0;var onDojo=dh.indexOf(h)!==-1;if(!onDojo&&p.indexOf("/dojo")===0){location.replace("https://${DOJO_HOST}"+p+s+x);return;}if(onDojo&&!isDojoArea){location.replace("https://"+h+"/dojo"+(p==="/"?"":p)+s+x);return;}}}catch(e){}try{window.__amtInstallPrompt=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__amtInstallPrompt=e;window.dispatchEvent(new Event("amt:install-ready"));});window.addEventListener("appinstalled",function(){window.__amtInstallPrompt=null;window.__amtInstalled=true;window.dispatchEvent(new Event("amt:install-ready"));});}catch(e){}})();`;
 
 function useIsSitePage(): boolean {
-  return useRouterState({ select: (s) => s.matches.some((m) => m.routeId === SITE_ROUTE_ID) });
+  return useRouterState({ select: (s) => s.matches.some((m) => SITE_ROUTE_IDS.includes(m.routeId as string)) });
 }
 
 function RootShell({ children }: { children: ReactNode }) {

@@ -1,12 +1,27 @@
-// Site da academia: formato da página que o dono monta no editor (por seções) e que o site público desenha.
+// Site da academia: formato do site que o dono monta no editor e que o site público desenha.
 //
-// O documento guarda só o que o dono escolhe (modelo, cores, fonte, ordem das seções, textos e fotos). O que muda
-// no sistema (grade de horários, planos, modalidades, professores, unidades, contatos) é lido na hora de mostrar a
-// página, então o site nunca fica desatualizado. Funções puras, sem banco.
+// Versão 2 (31/12/2026): várias páginas (Início, Sobre, Horários…), cada uma com seções. Há as seções prontas
+// (capa, grade, planos…) e a seção livre, em colunas com blocos (site-blocks.ts); toda seção aceita estilo próprio
+// (fundo, cores, espaçamento). O documento guarda só o que o dono escolhe (modelo, cores, fontes, páginas, textos e
+// fotos). O que muda no sistema (grade de horários, planos, modalidades, professores, unidades, contatos) é lido na
+// hora de mostrar a página, então o site nunca fica desatualizado. Funções puras, sem banco. O documento da versão 1
+// (uma página só) é convertido na leitura (`parseSiteDoc`).
 
 import { z } from "zod";
+import {
+  freeContentSchema,
+  newId,
+  sectionStyleSchema,
+  type FreeContent,
+  type SectionStyle,
+  type SiteImage,
+} from "./site-blocks";
+import { validPageSlug } from "./site-host";
 
-export const SITE_DOC_VERSION = 1;
+export type { SiteImage } from "./site-blocks";
+export { RESERVED_PAGE_SLUGS, validPageSlug } from "./site-host";
+
+export const SITE_DOC_VERSION = 2;
 
 /** Seções que o dono pode arrastar para a página. */
 export type SectionType =
@@ -21,7 +36,8 @@ export type SectionType =
   | "experimental"
   | "localizacao"
   | "faq"
-  | "contato";
+  | "contato"
+  | "livre";
 
 export type FontId =
   | "inter"
@@ -47,8 +63,6 @@ export type SiteTheme = {
   /** Cantos: retos, suaves ou redondos. */
   corners: "retos" | "suaves" | "redondos";
 };
-
-export type SiteImage = { url: string; alt?: string };
 
 /** Conteúdo de cada seção: só o que o dono escreve ou escolhe. */
 export type SectionContent = {
@@ -76,6 +90,8 @@ export type SectionContent = {
   localizacao: { title: string; showMap: boolean };
   faq: { title: string; items: { question: string; answer: string }[] };
   contato: { title: string; text: string };
+  /** Seção livre: colunas com blocos (título, texto, imagem, botão…). */
+  livre: FreeContent;
 };
 
 export type Section<T extends SectionType = SectionType> = {
@@ -86,15 +102,33 @@ export type Section<T extends SectionType = SectionType> = {
     variant: string;
     hidden: boolean;
     content: SectionContent[K];
+    /** Fundo, cores, espaçamento e largura desta seção (sem ele, o do tema). */
+    style?: SectionStyle;
   };
 }[T];
+
+export type SiteSeo = { title: string; description: string };
+
+/** Uma página do site. A primeira é o Início (slug vazio, endereço "/"). */
+export type SitePage = {
+  id: string;
+  /** Pedaço do endereço: "horarios" → /horarios. Vazio só no Início. */
+  slug: string;
+  /** Nome no menu e no título da aba. */
+  title: string;
+  /** Aparece no menu do topo. */
+  menu: boolean;
+  sections: Section[];
+  /** Título e descrição para o Google desta página; vazio usa os do site. */
+  seo?: SiteSeo;
+};
 
 export type SiteDoc = {
   version: typeof SITE_DOC_VERSION;
   template: string;
   theme: SiteTheme;
-  sections: Section[];
-  seo: { title: string; description: string };
+  pages: SitePage[];
+  seo: SiteSeo;
 };
 
 /** Catálogo do editor: nome, para que serve e desenhos de cada seção. */
@@ -195,6 +229,12 @@ export const SECTION_CATALOG: Record<
       { id: "faixa", label: "Faixa" },
       { id: "cartoes", label: "Cartões" },
     ],
+  },
+  livre: {
+    label: "Seção livre",
+    hint: "Colunas com os blocos que você quiser: textos, imagens, botões, vídeos…",
+    variants: [{ id: "colunas", label: "Colunas" }],
+    multiple: true,
   },
 };
 
@@ -311,6 +351,7 @@ const contentSchemas: { [K in SectionType]: z.ZodType<SectionContent[K]> } = {
     items: z.array(z.object({ question: short(160), answer: short(800) })).max(15),
   }),
   contato: z.object({ title: short(90), text: short(400) }),
+  livre: freeContentSchema,
 };
 
 const sectionSchema = z
@@ -320,6 +361,7 @@ const sectionSchema = z
     variant: z.string().max(30),
     hidden: z.boolean(),
     content: z.unknown(),
+    style: sectionStyleSchema.optional(),
   })
   .superRefine((s, ctx) => {
     if (!SECTION_CATALOG[s.type].variants.some((v) => v.id === s.variant)) {
@@ -331,42 +373,95 @@ const sectionSchema = z
 
 const fontIds = Object.keys(FONTS) as [FontId, ...FontId[]];
 
-export const siteDocSchema = z.object({
-  version: z.literal(SITE_DOC_VERSION),
-  template: z.string().max(30),
-  theme: z.object({
-    primary: z.string().regex(HEX),
-    secondary: z.string().regex(HEX),
-    mode: z.enum(["claro", "escuro"]),
-    headingFont: z.enum(fontIds),
-    bodyFont: z.enum(fontIds),
-    corners: z.enum(["retos", "suaves", "redondos"]),
-  }),
-  sections: z.array(sectionSchema).max(30),
-  seo: z.object({ title: short(70), description: short(170) }),
+const themeSchema = z.object({
+  primary: z.string().regex(HEX),
+  secondary: z.string().regex(HEX),
+  mode: z.enum(["claro", "escuro"]),
+  headingFont: z.enum(fontIds),
+  bodyFont: z.enum(fontIds),
+  corners: z.enum(["retos", "suaves", "redondos"]),
 });
 
-/** Confere um documento vindo do editor; devolve o documento ou a primeira mensagem de erro. */
+const seoSchema = z.object({ title: short(70), description: short(170) });
+
+/** Limites do site inteiro (o documento vai inteiro em cada salvamento). */
+export const SITE_LIMITS = { pages: 12, sectionsPerPage: 30, blocks: 400 };
+
+const pageSchema = z.object({
+  id: z.string().min(1).max(40),
+  slug: z.string().max(40),
+  title: short(40),
+  menu: z.boolean(),
+  sections: z.array(sectionSchema).max(SITE_LIMITS.sectionsPerPage),
+  seo: seoSchema.optional(),
+});
+
+export const siteDocSchema = z
+  .object({
+    version: z.literal(SITE_DOC_VERSION),
+    template: z.string().max(30),
+    theme: themeSchema,
+    pages: z.array(pageSchema).min(1).max(SITE_LIMITS.pages),
+    seo: seoSchema,
+  })
+  .superRefine((d, ctx) => {
+    if (d.pages[0]!.slug !== "")
+      ctx.addIssue({ code: "custom", message: "O Início não tem endereço" });
+    const slugs = new Set<string>();
+    const ids = new Set<string>();
+    d.pages.forEach((p, i) => {
+      if (i > 0 && !validPageSlug(p.slug))
+        ctx.addIssue({
+          code: "custom",
+          message: `Endereço inválido na página ${p.title || i + 1}`,
+        });
+      if (slugs.has(p.slug))
+        ctx.addIssue({ code: "custom", message: `Duas páginas com o endereço /${p.slug}` });
+      slugs.add(p.slug);
+      if (ids.has(p.id)) ctx.addIssue({ code: "custom", message: "Página repetida" });
+      ids.add(p.id);
+    });
+    const blocks = d.pages
+      .flatMap((p) => p.sections)
+      .reduce(
+        (n, s) =>
+          n +
+          (s.type === "livre"
+            ? (s.content as FreeContent).columns.reduce((k, c) => k + c.blocks.length, 0)
+            : 0),
+        0,
+      );
+    if (blocks > SITE_LIMITS.blocks)
+      ctx.addIssue({ code: "custom", message: `O site passou de ${SITE_LIMITS.blocks} blocos` });
+  });
+
+/** Documento da versão 1 (uma página só) no formato atual: as seções viram o Início. */
+export function migrateSiteDoc(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const r = raw as Record<string, unknown>;
+  if (r.version !== 1 || !Array.isArray(r.sections)) return raw;
+  const { sections, ...rest } = r;
+  return {
+    ...rest,
+    version: SITE_DOC_VERSION,
+    pages: [{ id: "inicio", slug: "", title: "Início", menu: true, sections }],
+  };
+}
+
+/** Confere um documento vindo do editor ou do banco; devolve o documento ou a primeira mensagem de erro. */
 export function parseSiteDoc(
   raw: unknown,
 ): { ok: true; doc: SiteDoc } | { ok: false; error: string } {
-  const r = siteDocSchema.safeParse(raw);
+  const r = siteDocSchema.safeParse(migrateSiteDoc(raw));
   if (!r.success) return { ok: false, error: r.error.issues[0]?.message ?? "Página inválida" };
   return { ok: true, doc: r.data as SiteDoc };
 }
 
 // ------------------------------------------------------------------ edição
 
-let seq = 0;
 /** Id curto e estável para uma seção nova. */
 export function newSectionId(type: SectionType, taken: Iterable<string> = []): string {
-  const used = new Set(taken);
-  let id = "";
-  do {
-    seq += 1;
-    id = `${type}-${Date.now().toString(36).slice(-4)}${seq.toString(36)}`;
-  } while (used.has(id));
-  return id;
+  return newId(type, taken);
 }
 
 /** Move a seção `from` para a posição `to` (arrastar e soltar). */
@@ -383,7 +478,10 @@ export function moveSection(sections: Section[], from: number, to: number): Sect
 export function updateSection<T extends SectionType>(
   sections: Section[],
   id: string,
-  patch: Partial<Pick<Section<T>, "variant" | "hidden">> & { content?: Partial<SectionContent[T]> },
+  patch: Partial<Pick<Section<T>, "variant" | "hidden">> & {
+    content?: Partial<SectionContent[T]>;
+    style?: SectionStyle;
+  },
 ): Section[] {
   return sections.map((s) => {
     if (s.id !== id) return s;
@@ -391,12 +489,57 @@ export function updateSection<T extends SectionType>(
       ...s,
       ...(patch.variant !== undefined ? { variant: patch.variant } : {}),
       ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
+      ...(patch.style !== undefined ? { style: patch.style } : {}),
       content: { ...s.content, ...(patch.content ?? {}) },
     } as Section;
   });
 }
 
-/** Seções que podem aparecer só uma vez (todas, por enquanto: a página é de apresentação). */
+/** Seções prontas aparecem uma vez por página; a seção livre, quantas vezes quiser. */
 export function canAddSection(sections: Section[], type: SectionType): boolean {
   return SECTION_CATALOG[type].multiple === true || !sections.some((s) => s.type === type);
+}
+
+// ------------------------------------------------------------------ páginas
+
+/** "Nossos Horários!" → "nossos-horarios". */
+export function slugifyPage(title: string): string {
+  return title
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+}
+
+/** Endereço livre para uma página: o slug do título, com número no fim se já existir ou for reservado. */
+export function uniquePageSlug(title: string, pages: SitePage[], exceptId?: string): string {
+  const base = slugifyPage(title) || "pagina";
+  const taken = new Set(pages.filter((p) => p.id !== exceptId).map((p) => p.slug));
+  let slug = base;
+  for (let n = 2; !validPageSlug(slug) || taken.has(slug); n++) {
+    slug = `${base.slice(0, 36)}-${n}`;
+  }
+  return slug;
+}
+
+/** Caminho da página no site: "/" no Início, "/slug" nas outras. */
+export function pagePath(page: Pick<SitePage, "slug">): string {
+  return page.slug ? `/${page.slug}` : "/";
+}
+
+export function findPageBySlug(doc: SiteDoc, slug: string | null | undefined): SitePage | null {
+  const s = (slug ?? "").toLowerCase();
+  return doc.pages.find((p) => p.slug === s) ?? null;
+}
+
+export function updatePage(doc: SiteDoc, pageId: string, fn: (p: SitePage) => SitePage): SiteDoc {
+  return { ...doc, pages: doc.pages.map((p) => (p.id === pageId ? fn(p) : p)) };
+}
+
+/** Todas as seções do site (de todas as páginas). */
+export function allSections(doc: SiteDoc): Section[] {
+  return doc.pages.flatMap((p) => p.sections);
 }

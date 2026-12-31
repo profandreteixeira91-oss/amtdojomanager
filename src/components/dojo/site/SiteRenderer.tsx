@@ -1,16 +1,21 @@
 // Desenha o site da academia a partir do documento (o que o dono montou) e dos dados vivos do sistema. O mesmo
-// componente serve o site público e a prévia do editor (com `editor`, cada seção fica clicável).
+// componente serve o site público (uma página por vez) e a prévia do editor (com `editor`, seções e blocos ficam
+// clicáveis, o texto dos blocos se edita ali mesmo e o editor pode embrulhar colunas e blocos para arrastar).
 
 import type { CSSProperties, ReactNode } from "react";
 import {
   CalendarCheck,
   Check,
   Facebook,
+  ImagePlus,
   Instagram,
   Mail,
   MapPin,
+  Menu,
   MessageCircle,
   Phone,
+  PlayCircle,
+  Star,
   Swords,
 } from "lucide-react";
 import { MadeByAmt } from "@/components/common/MadeByAmt";
@@ -30,14 +35,51 @@ import {
 import {
   FONTS,
   SECTION_CATALOG,
+  pagePath,
   type Section,
   type SiteDoc,
+  type SitePage,
   type SiteTheme,
 } from "@/lib/dojo/site/site-doc";
+import {
+  BLOCK_CATALOG,
+  paragraphs,
+  parseInline,
+  safeUrl,
+  videoEmbedUrl,
+  type Block,
+  type Column,
+  type SectionStyle,
+  type SiteLink,
+} from "@/lib/dojo/site/site-blocks";
 import { findTemplate } from "@/lib/dojo/site/site-templates";
 import "./site.css";
 
-type Editor = { selectedId: string | null; onSelect: (id: string) => void };
+/** O que o editor escolheu na prévia: uma seção ou um bloco dentro dela. */
+export type SiteSelection = { sectionId: string; blockId?: string } | null;
+
+/** Campos de texto de bloco que se editam direto na prévia. */
+export type InlineField = "text" | "eyebrow" | "label" | "author" | "value";
+
+export type SiteEditorHooks = {
+  selection: SiteSelection;
+  onSelect: (sel: SiteSelection) => void;
+  /** Clique numa página do menu da prévia. */
+  onNavigate?: (pageId: string) => void;
+  /** Texto de bloco editado na prévia (ao sair do campo). */
+  onBlockText?: (sectionId: string, blockId: string, field: InlineField, value: string) => void;
+  /** Embrulha a coluna (para soltar blocos nela). */
+  wrapColumn?: (p: { section: Section<"livre">; column: Column; children: ReactNode }) => ReactNode;
+  /** Embrulha o bloco (para arrastar). */
+  wrapBlock?: (p: {
+    section: Section<"livre">;
+    column: Column;
+    block: Block;
+    children: ReactNode;
+  }) => ReactNode;
+  /** Botões da seção escolhida (subir, descer, duplicar, apagar). */
+  sectionTools?: (section: Section) => ReactNode;
+};
 
 const CONDENSED = new Set(["oswald", "bebas", "barlow"]);
 
@@ -88,23 +130,120 @@ export function themeVars(theme: SiteTheme, templateId: string): CSSProperties {
   } as CSSProperties;
 }
 
+const PAD: Record<NonNullable<SectionStyle["padding"]>, [string, string]> = {
+  nenhum: ["0", "0"],
+  p: ["2rem", "2.5rem"],
+  m: ["4rem", "5.5rem"],
+  g: ["6rem", "8rem"],
+  gg: ["8rem", "10.5rem"],
+};
+
+/** A seção pinta o próprio fundo (e o site não alterna a faixa nela). */
+function ownBackground(style: SectionStyle | undefined): boolean {
+  return Boolean(style?.bg && style.bg !== "padrao" && style.bg !== "faixa");
+}
+
+/** Variáveis CSS de uma seção com estilo próprio: fundo, texto, destaques, espaçamento e largura. */
+export function sectionVars(style: SectionStyle | undefined, theme: SiteTheme): CSSProperties {
+  if (!style) return {};
+  const v: Record<string, string> = {};
+  let bg: string | null = null;
+  if (style.bg === "cor" && style.bgColor) bg = style.bgColor;
+  else if (style.bg === "principal") bg = theme.primary;
+  else if (style.bg === "apoio") bg = theme.secondary;
+  else if (style.bg === "imagem") bg = "#111111";
+  if (bg) {
+    const text = style.text || textOn(bg);
+    const dark = textOn(bg).toLowerCase() === "#ffffff";
+    v["--ds-bg"] = bg;
+    v["--ds-text"] = text;
+    v["--ds-muted"] = `color-mix(in srgb, ${text} 72%, transparent)`;
+    v["--ds-border"] = `color-mix(in srgb, ${text} 16%, transparent)`;
+    v["--ds-surface"] = `color-mix(in srgb, ${text} 6%, ${bg})`;
+    v["--ds-card"] = dark ? `color-mix(in srgb, #ffffff 8%, ${bg})` : "#ffffff";
+    const bgRgb = fromHex(bg) ?? { r: 0, g: 0, b: 0 };
+    const pRgb = fromHex(theme.primary) ?? { r: 0, g: 0, b: 0 };
+    if (contrast(pRgb, bgRgb) < 1.7) {
+      // Fundo da mesma cor dos botões: os botões passam a ser da cor do texto.
+      v["--ds-primary"] = text;
+      v["--ds-on-primary"] = bg;
+      v["--ds-primary-text"] = text;
+    } else if (contrast(pRgb, bgRgb) < 3) {
+      v["--ds-primary-text"] = text;
+    }
+    v.color = text;
+    v.background = bg;
+    if (style.bg === "imagem" && style.bgImage?.url) {
+      const o = Math.min(90, Math.max(0, style.overlay ?? 45)) / 100;
+      v.background = `linear-gradient(rgb(0 0 0 / ${o}), rgb(0 0 0 / ${o})), url("${style.bgImage.url.replace(/"/g, "%22")}") center / cover no-repeat, ${bg}`;
+    }
+  } else if (style.text) {
+    v["--ds-text"] = style.text;
+    v["--ds-muted"] = `color-mix(in srgb, ${style.text} 72%, transparent)`;
+    v.color = style.text;
+  }
+  if (style.accent) {
+    v["--ds-heading-color"] = style.accent;
+    v["--ds-primary-text"] = style.accent;
+  }
+  if (style.padding) {
+    v["--ds-pad-y"] = PAD[style.padding][0];
+    v["--ds-pad-y-wide"] = PAD[style.padding][1];
+  }
+  if (style.width === "largo") v["--ds-wrap-max"] = "90rem";
+  if (style.width === "cheio") v["--ds-wrap-max"] = "none";
+  return v as CSSProperties;
+}
+
 export function SiteRenderer({
   doc,
   data,
+  page: pageProp,
   origin,
   editor,
+  notFound,
 }: {
   doc: SiteDoc;
   data: SiteData;
+  /** Página a desenhar; sem ela, o Início. */
+  page?: SitePage;
   /** Origem do Dojo para o link de matrícula (padrão: o domínio público). */
   origin?: string;
-  editor?: Editor;
+  editor?: SiteEditorHooks;
+  /** Endereço de página que não existe: mostra o aviso com o menu do site. */
+  notFound?: boolean;
 }) {
+  const page = pageProp ?? doc.pages[0]!;
   const links = siteLinks(data, origin);
-  const visible = doc.sections.filter((s) => !s.hidden);
+  const visible = page.sections.filter((s) => !s.hidden);
+  const menuPages = doc.pages.filter((p) => p.menu);
+  // Com uma página só no menu, o menu leva às seções dela (como um site de página única).
   const navTypes: Section["type"][] = ["modalidades", "grade", "planos", "sobre", "contato"];
-  const nav = visible.filter((s) => navTypes.includes(s.type)).slice(0, 5);
-  const ctx: Ctx = { data, links, doc };
+  const anchors =
+    menuPages.length <= 1 ? visible.filter((s) => navTypes.includes(s.type)).slice(0, 5) : [];
+  const ctx: Ctx = { data, links, doc, editor };
+  const go = (p: SitePage) => (editor?.onNavigate ? () => editor.onNavigate!(p.id) : undefined);
+  const navItems = (
+    <>
+      {menuPages.length > 1
+        ? menuPages.map((p) => (
+            <a
+              key={p.id}
+              href={pagePath(p)}
+              onClick={go(p)}
+              aria-current={p.id === page.id && !notFound ? "page" : undefined}
+            >
+              {p.title || "Página"}
+            </a>
+          ))
+        : anchors.map((s) => (
+            <a key={s.id} href={`#${s.id}`}>
+              {s.type === "grade" ? "Horários" : SECTION_CATALOG[s.type].label}
+            </a>
+          ))}
+    </>
+  );
+  let alt = false;
   return (
     <div
       className={editor ? "ds ds-preview" : "ds"}
@@ -116,40 +255,59 @@ export function SiteRenderer({
     >
       <header className="ds-top">
         <div className="ds-wrap ds-top-in">
-          <a className="ds-brand" href="#inicio">
+          <a className="ds-brand" href="/" onClick={go(doc.pages[0]!)}>
             {data.academy.logoUrl && <img src={data.academy.logoUrl} alt="" />}
             <span>{data.academy.name}</span>
           </a>
-          <nav className="ds-nav" aria-label="Seções">
-            {nav.map((s) => (
-              <a key={s.id} href={`#${s.id}`}>
-                {s.type === "grade" ? "Horários" : SECTION_CATALOG[s.type].label}
-              </a>
-            ))}
+          <nav className="ds-nav" aria-label="Menu">
+            {navItems}
           </nav>
           <a className="ds-btn ds-btn-primary" href={links.enrollment}>
             Matricule-se
           </a>
+          {(menuPages.length > 1 || anchors.length > 0) && (
+            <details className="ds-menu">
+              <summary aria-label="Abrir o menu">
+                <Menu size={22} />
+              </summary>
+              <nav aria-label="Menu">{navItems}</nav>
+            </details>
+          )}
         </div>
       </header>
       <main id="inicio">
-        {visible.map((s, i) => (
-          <Editable key={s.id} section={s} editor={editor}>
-            {renderSection(s, ctx, i)}
-          </Editable>
-        ))}
+        {notFound ? (
+          <section className="ds-section">
+            <div className="ds-wrap ds-head ds-head-center">
+              <h1 className="ds-title">Página não encontrada</h1>
+              <p className="ds-sub">Este endereço não existe no site da {data.academy.name}.</p>
+              <p style={{ marginTop: "1.5rem" }}>
+                <a className="ds-btn ds-btn-primary" href="/">
+                  Ir para o início
+                </a>
+              </p>
+            </div>
+          </section>
+        ) : (
+          visible.map((s) => {
+            // A faixa alternada segue a ordem; seção com fundo próprio não conta.
+            const own = ownBackground(s.style);
+            const isAlt = s.style?.bg === "faixa" ? true : own ? false : alt;
+            if (!own) alt = !isAlt;
+            return (
+              <Frame key={s.id} section={s} theme={doc.theme} editor={editor}>
+                {renderSection(s, ctx, isAlt)}
+              </Frame>
+            );
+          })
+        )}
+        {!notFound && !visible.length && editor && (
+          <div className="ds-empty-page">
+            Esta página ainda não tem seções. Use a aba <strong>Adicionar</strong> para colocar uma.
+          </div>
+        )}
       </main>
-      <footer className="ds-foot">
-        <div className="ds-wrap ds-foot-in">
-          <span>
-            © {new Date().getFullYear()} {data.academy.name}
-          </span>
-          <MadeByAmt
-            source="dojo-site-academia"
-            tone={doc.theme.mode === "escuro" ? "dark" : "light"}
-          />
-        </div>
-      </footer>
+      <Footer doc={doc} data={data} links={links} menuPages={menuPages} go={go} />
       {links.whatsapp && (
         <a
           className="ds-wa-float"
@@ -165,34 +323,130 @@ export function SiteRenderer({
   );
 }
 
-function Editable({
+function Footer({
+  doc,
+  data,
+  links,
+  menuPages,
+  go,
+}: {
+  doc: SiteDoc;
+  data: SiteData;
+  links: ReturnType<typeof siteLinks>;
+  menuPages: SitePage[];
+  go: (p: SitePage) => (() => void) | undefined;
+}) {
+  const a = data.academy;
+  const ig = instagramUrl(a.instagram);
+  const fb = facebookUrl(a.facebook);
+  const address = addressLine(a);
+  return (
+    <footer className="ds-foot">
+      <div className="ds-wrap ds-foot-grid">
+        <div className="ds-foot-brand">
+          <strong>{a.name}</strong>
+          {address && <p>{address}</p>}
+          <div className="ds-foot-social">
+            {links.whatsapp && (
+              <a href={links.whatsapp} target="_blank" rel="noopener" aria-label="WhatsApp">
+                <MessageCircle size={18} />
+              </a>
+            )}
+            {ig && (
+              <a href={ig} target="_blank" rel="noopener" aria-label="Instagram">
+                <Instagram size={18} />
+              </a>
+            )}
+            {fb && (
+              <a href={fb} target="_blank" rel="noopener" aria-label="Facebook">
+                <Facebook size={18} />
+              </a>
+            )}
+            {a.email && (
+              <a href={`mailto:${a.email}`} aria-label="E-mail">
+                <Mail size={18} />
+              </a>
+            )}
+          </div>
+        </div>
+        {menuPages.length > 1 && (
+          <nav className="ds-foot-nav" aria-label="Páginas">
+            {menuPages.map((p) => (
+              <a key={p.id} href={pagePath(p)} onClick={go(p)}>
+                {p.title || "Página"}
+              </a>
+            ))}
+            <a href={links.enrollment}>Matrícula online</a>
+          </nav>
+        )}
+      </div>
+      <div className="ds-wrap ds-foot-in">
+        <span>
+          © {new Date().getFullYear()} {a.name}
+        </span>
+        <MadeByAmt
+          source="dojo-site-academia"
+          tone={doc.theme.mode === "escuro" ? "dark" : "light"}
+        />
+      </div>
+    </footer>
+  );
+}
+
+/** Embrulho de cada seção: estilo próprio e, no editor, seleção e botões. */
+function Frame({
   section,
+  theme,
   editor,
   children,
 }: {
   section: Section;
-  editor?: Editor;
+  theme: SiteTheme;
+  editor?: SiteEditorHooks;
   children: ReactNode;
 }) {
-  if (!editor) return <>{children}</>;
+  const vars = sectionVars(section.style, theme);
+  const own = ownBackground(section.style);
+  const cls = [
+    "ds-frame",
+    own ? "ds-frame-bg" : "",
+    section.style?.align === "centro" ? "ds-align-centro" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  if (!editor) {
+    return (
+      <div className={cls} style={vars}>
+        {children}
+      </div>
+    );
+  }
+  const selected = editor.selection?.sectionId === section.id && !editor.selection.blockId;
   return (
     <div
-      className="ds-editable"
+      className={`${cls} ds-editable`}
+      style={vars}
       data-secao={section.id}
-      data-selecionada={editor.selectedId === section.id ? "" : undefined}
+      data-selecionada={selected ? "" : undefined}
       data-rotulo={SECTION_CATALOG[section.type].label}
-      onClickCapture={(e) => {
-        // Na prévia, clicar escolhe a seção; os links não navegam.
-        e.preventDefault();
-        editor.onSelect(section.id);
-      }}
+      onClick={() => editor.onSelect({ sectionId: section.id })}
     >
+      {selected && editor.sectionTools && (
+        <div className="ds-tools" onClick={(e) => e.stopPropagation()}>
+          {editor.sectionTools(section)}
+        </div>
+      )}
       {children}
     </div>
   );
 }
 
-type Ctx = { data: SiteData; links: ReturnType<typeof siteLinks>; doc: SiteDoc };
+type Ctx = {
+  data: SiteData;
+  links: ReturnType<typeof siteLinks>;
+  doc: SiteDoc;
+  editor?: SiteEditorHooks;
+};
 
 function ctaHref(cta: "matricula" | "experimental" | "whatsapp", links: Ctx["links"]): string {
   if (cta === "matricula") return links.enrollment;
@@ -224,8 +478,9 @@ function bgImage(url: string | undefined | null): CSSProperties | undefined {
   return url ? { backgroundImage: `url("${url.replace(/"/g, "%22")}")` } : undefined;
 }
 
-function renderSection(s: Section, { data, links, doc }: Ctx, index: number): ReactNode {
-  const alt = index % 2 === 1 ? "ds-section ds-section-alt" : "ds-section";
+function renderSection(s: Section, ctx: Ctx, isAlt: boolean): ReactNode {
+  const { data, links } = ctx;
+  const alt = isAlt ? "ds-section ds-section-alt" : "ds-section";
   const logo = data.academy.logoUrl;
   switch (s.type) {
     case "capa": {
@@ -772,6 +1027,8 @@ function renderSection(s: Section, { data, links, doc }: Ctx, index: number): Re
         </section>
       );
     }
+    case "livre":
+      return <FreeSection section={s} ctx={ctx} className={alt} />;
   }
 }
 
@@ -800,4 +1057,410 @@ function initials(name: string): string {
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join("");
+}
+
+// ------------------------------------------------------------------ seção livre e blocos
+
+function FreeSection({
+  section,
+  ctx,
+  className,
+}: {
+  section: Section<"livre">;
+  ctx: Ctx;
+  className: string;
+}) {
+  const c = section.content;
+  const editor = ctx.editor;
+  return (
+    <section id={section.id} className={`${className} ds-free`}>
+      <div className="ds-wrap">
+        <div className={`ds-cols ds-cols-${c.layout}`} data-valign={c.vAlign}>
+          {c.columns.map((col) => {
+            const blocks = col.blocks.map((b) => {
+              const node = <BlockView key={b.id} block={b} section={section} ctx={ctx} />;
+              return editor?.wrapBlock ? (
+                <WrapKey key={b.id}>
+                  {editor.wrapBlock({ section, column: col, block: b, children: node })}
+                </WrapKey>
+              ) : (
+                node
+              );
+            });
+            const inner = (
+              <div className="ds-col">
+                {blocks}
+                {editor && !col.blocks.length && (
+                  <div className="ds-col-empty">Solte um bloco aqui</div>
+                )}
+              </div>
+            );
+            return (
+              <WrapKey key={col.id}>
+                {editor?.wrapColumn
+                  ? editor.wrapColumn({ section, column: col, children: inner })
+                  : inner}
+              </WrapKey>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WrapKey({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
+
+const SPACE: Record<string, string> = {
+  nenhum: "0",
+  p: "0.5rem",
+  m: "1rem",
+  g: "2rem",
+  gg: "3.5rem",
+};
+const GAP: Record<string, string> = {
+  nenhum: "0",
+  p: "1rem",
+  m: "2.5rem",
+  g: "4.5rem",
+  gg: "7rem",
+};
+
+/** Endereço de um link de bloco; null = sem link. */
+export function linkHref(
+  link: SiteLink,
+  ctx: Pick<Ctx, "links" | "doc">,
+): { href: string; external: boolean } | null {
+  switch (link.kind) {
+    case "matricula":
+      return { href: ctx.links.enrollment, external: false };
+    case "experimental":
+      return { href: ctx.links.trial, external: true };
+    case "whatsapp":
+      return {
+        href: ctx.links.whatsapp ?? ctx.links.enrollment,
+        external: Boolean(ctx.links.whatsapp),
+      };
+    case "pagina": {
+      const p = ctx.doc.pages.find((x) => x.id === link.pageId);
+      return { href: p ? pagePath(p) : "/", external: false };
+    }
+    case "url": {
+      const u = safeUrl(link.url);
+      return u ? { href: u, external: /^https?:/i.test(u) } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+function Inline({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <>
+      {lines.map((line, i) => (
+        <span key={i}>
+          {i > 0 && <br />}
+          {parseInline(line).map((r, k) =>
+            r.bold ? (
+              <strong key={k}>{r.text}</strong>
+            ) : r.italic ? (
+              <em key={k}>{r.text}</em>
+            ) : (
+              <span key={k}>{r.text}</span>
+            ),
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Texto editável na prévia quando o bloco está escolhido; fora disso, o texto formatado. */
+function EditableText({
+  as: Tag,
+  value,
+  field,
+  ctx,
+  section,
+  block,
+  className,
+  multiline,
+  placeholder,
+}: {
+  as: "h1" | "h2" | "h3" | "p" | "span" | "div";
+  value: string;
+  field: InlineField;
+  ctx: Ctx;
+  section: Section;
+  block: Block;
+  className?: string;
+  multiline?: boolean;
+  placeholder?: string;
+}) {
+  const editor = ctx.editor;
+  const active =
+    editor?.onBlockText &&
+    editor.selection?.sectionId === section.id &&
+    editor.selection.blockId === block.id;
+  if (!active) {
+    return <Tag className={className}>{multiline ? <Inline text={value} /> : value}</Tag>;
+  }
+  return (
+    <Tag
+      className={`${className ?? ""} ds-inline-edit`}
+      contentEditable="plaintext-only"
+      suppressContentEditableWarning
+      data-placeholder={placeholder}
+      spellCheck
+      onKeyDown={(e) => {
+        if (!multiline && e.key === "Enter") {
+          e.preventDefault();
+          (e.target as HTMLElement).blur();
+        }
+        if (e.key === "Escape") (e.target as HTMLElement).blur();
+        e.stopPropagation();
+      }}
+      onBlur={(e) => {
+        const next = (e.currentTarget.innerText ?? "")
+          .replace(/\u00a0/g, " ")
+          .replace(/\n{3,}/g, "\n\n");
+        const clean = multiline ? next.trimEnd() : next.replace(/\n/g, " ").trim();
+        if (clean !== value) editor!.onBlockText!(section.id, block.id, field, clean);
+      }}
+    >
+      {value}
+    </Tag>
+  );
+}
+
+function BlockView({ block, section, ctx }: { block: Block; section: Section; ctx: Ctx }) {
+  const st = block.style ?? {};
+  const editor = ctx.editor;
+  const selected =
+    editor?.selection?.sectionId === section.id && editor.selection.blockId === block.id;
+  const style: CSSProperties = {
+    ...(st.align
+      ? { textAlign: st.align === "esquerda" ? "left" : st.align === "centro" ? "center" : "right" }
+      : {}),
+    ...(st.color ? { color: st.color, ["--ds-heading-color" as string]: st.color } : {}),
+    ...(st.bg
+      ? { background: st.bg, padding: "1.25rem", borderRadius: "var(--ds-radius-lg)" }
+      : {}),
+    marginBottom: SPACE[st.spaceBelow ?? "m"],
+  };
+  const cls = `ds-block ds-b-${block.type}${st.size ? ` ds-size-${st.size}` : ""}`;
+  return (
+    <div
+      className={editor ? `${cls} ds-block-edit` : cls}
+      style={style}
+      data-align={st.align}
+      data-bloco={editor ? block.id : undefined}
+      data-selecionada={selected ? "" : undefined}
+      data-rotulo={editor ? BLOCK_CATALOG[block.type].label : undefined}
+      onClick={
+        editor
+          ? (e) => {
+              e.stopPropagation();
+              editor.onSelect({ sectionId: section.id, blockId: block.id });
+            }
+          : undefined
+      }
+    >
+      {renderBlock(block, section, ctx)}
+    </div>
+  );
+}
+
+function renderBlock(block: Block, section: Section, ctx: Ctx): ReactNode {
+  const e = { ctx, section, block };
+  switch (block.type) {
+    case "titulo": {
+      const d = block.data;
+      const tag = d.level === 1 ? "h1" : d.level === 3 ? "h3" : "h2";
+      return (
+        <>
+          {(d.eyebrow || (ctx.editor && ctx.editor.selection?.blockId === block.id)) && (
+            <EditableText
+              {...e}
+              as="span"
+              className="ds-eyebrow"
+              field="eyebrow"
+              value={d.eyebrow}
+              placeholder="Sobretítulo (opcional)"
+            />
+          )}
+          <EditableText
+            {...e}
+            as={tag}
+            className={`ds-b-h ds-b-h${d.level}`}
+            field="text"
+            value={d.text}
+          />
+        </>
+      );
+    }
+    case "texto":
+      return paragraphs(block.data.text).length || ctx.editor ? (
+        ctx.editor?.selection?.blockId === block.id ? (
+          <EditableText
+            {...e}
+            as="div"
+            className="ds-b-text"
+            field="text"
+            value={block.data.text}
+            multiline
+          />
+        ) : (
+          <div className="ds-b-text">
+            {paragraphs(block.data.text).map((p, i) => (
+              <p key={i}>
+                <Inline text={p} />
+              </p>
+            ))}
+          </div>
+        )
+      ) : null;
+    case "imagem": {
+      const d = block.data;
+      if (!d.image) {
+        return ctx.editor ? (
+          <div className={`ds-b-img-empty ds-shape-${d.shape}`}>
+            <ImagePlus size={28} />
+            <span>Escolha uma imagem no painel</span>
+          </div>
+        ) : null;
+      }
+      const img = (
+        <img
+          className={`ds-b-img ds-shape-${d.shape}`}
+          src={d.image.url}
+          alt={d.image.alt ?? ""}
+          loading="lazy"
+        />
+      );
+      const link = linkHref(d.link, ctx);
+      return (
+        <figure className="ds-b-figure">
+          {link ? (
+            <a href={link.href} {...(link.external ? { target: "_blank", rel: "noopener" } : {})}>
+              {img}
+            </a>
+          ) : (
+            img
+          )}
+          {d.caption && <figcaption>{d.caption}</figcaption>}
+        </figure>
+      );
+    }
+    case "botao": {
+      const d = block.data;
+      const link = linkHref(d.link, ctx);
+      const cls = `ds-btn ${d.variant === "contorno" ? "ds-btn-outline" : d.variant === "claro" ? "ds-btn-light" : "ds-btn-primary"}${d.full ? " ds-btn-full" : ""}`;
+      const label = <EditableText {...e} as="span" field="label" value={d.label || "Botão"} />;
+      return link ? (
+        <a
+          className={cls}
+          href={link.href}
+          {...(link.external ? { target: "_blank", rel: "noopener" } : {})}
+        >
+          {label}
+        </a>
+      ) : (
+        <span className={cls}>{label}</span>
+      );
+    }
+    case "video": {
+      const src = videoEmbedUrl(block.data.url);
+      if (!src) {
+        return ctx.editor ? (
+          <div className="ds-b-video ds-b-video-empty">
+            <PlayCircle size={34} />
+            <span>Cole o link do YouTube ou do Vimeo no painel</span>
+          </div>
+        ) : null;
+      }
+      return (
+        <div className="ds-b-video">
+          <iframe
+            src={src}
+            title="Vídeo"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            style={ctx.editor ? { pointerEvents: "none" } : undefined}
+          />
+        </div>
+      );
+    }
+    case "lista": {
+      const d = block.data;
+      const items = d.items.filter((i) => i.trim());
+      const Tag = d.icon === "numero" ? "ol" : "ul";
+      return (
+        <Tag className={`ds-b-list ds-b-list-${d.icon}`}>
+          {items.map((it, i) => (
+            <li key={i}>
+              {d.icon === "check" && <Check size={18} className="ds-b-list-ico" />}
+              {d.icon === "estrela" && <Star size={16} className="ds-b-list-ico" />}
+              <span>
+                <Inline text={it} />
+              </span>
+            </li>
+          ))}
+        </Tag>
+      );
+    }
+    case "citacao":
+      return (
+        <blockquote className="ds-b-quote">
+          <EditableText {...e} as="p" field="text" value={block.data.text} multiline />
+          {(block.data.author || ctx.editor) && (
+            <footer>
+              <EditableText
+                {...e}
+                as="span"
+                field="author"
+                value={block.data.author}
+                placeholder="Quem disse"
+              />
+            </footer>
+          )}
+        </blockquote>
+      );
+    case "numero":
+      return (
+        <div className="ds-b-number">
+          <EditableText
+            {...e}
+            as="div"
+            className="ds-b-number-value"
+            field="value"
+            value={block.data.value}
+          />
+          <EditableText
+            {...e}
+            as="div"
+            className="ds-b-number-label"
+            field="label"
+            value={block.data.label}
+          />
+        </div>
+      );
+    case "espaco":
+      return <div aria-hidden style={{ height: GAP[block.data.size] }} />;
+    case "divisor":
+      return (
+        <hr
+          className="ds-b-hr"
+          style={{
+            borderTopWidth: block.data.thickness,
+            width: block.data.width === "curto" ? "4rem" : "100%",
+          }}
+        />
+      );
+  }
 }

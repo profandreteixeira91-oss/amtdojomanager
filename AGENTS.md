@@ -213,21 +213,29 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `is_my_student` exigem a marca `dojo` e as tabelas de cliente e gestão da loja têm a política restritiva "so conta da
   loja" (`account_in_system`). Conta antiga sem marca vale nos dois. O Dojo não tem mais código da loja (pedidos, frete,
   visitas): o webhook do Mercado Pago daqui cuida só do Dojo.
-- Site da academia (Comercial › Site da academia, `/dojo/app/site`, decisões do dono em 30/12/2026): editor por seções
-  com 10 modelos (`src/lib/dojo/site/site-templates.ts`); o documento (`site-doc.ts`, conferido por `parseSiteDoc`) guarda
-  só textos, fotos, ordem e estilo, em `dojo_sites` (rascunho e publicado). Grade, planos, modalidades, professores,
-  unidades e contatos são lidos do sistema na hora (`site-data.server.ts`): nunca copie esses dados para o documento.
+- Site da academia (Comercial › Site da academia, `/dojo/app/site`, decisões do dono em 30/12/2026): editor no jeito dos
+  construtores de site (31/12/2026, blocos em colunas e várias páginas): 10 modelos (`src/lib/dojo/site/site-templates.ts`),
+  páginas (Início sempre a primeira, sem endereço), seções prontas ligadas ao sistema e a seção livre em colunas com
+  blocos (`site-blocks.ts`: título, texto com **negrito**/*itálico*, imagem, botão, vídeo do YouTube/Vimeo, lista,
+  citação, número, espaço, divisor), estilo por seção e por bloco, edição do texto na prévia, arrastar e soltar e
+  desfazer. O documento (`site-doc.ts`, versão 2 com `pages`; a versão 1 é convertida na leitura por `parseSiteDoc`)
+  guarda só textos, fotos, ordem e estilo, em `dojo_sites` (rascunho e publicado), nunca HTML: links são montados
+  pelo renderizador (`safeUrl`, `linkHref`). Grade, planos, modalidades, professores, unidades e contatos são lidos do
+  sistema na hora (`site-data.server.ts`): nunca copie esses dados para o documento.
   Endereço `<slug>.amtdojomanager.com.br` e domínio próprio: o `rewrite` do roteador (`site-host.ts`) mostra
-  `/site/<chave>` na raiz desses hosts; nessa rota a raiz do app não carrega pixel, ícones nem PWA do Dojo. Nesses hosts só a raiz é o site: as outras
-  páginas vão para o domínio principal, e `/site/<chave>` no domínio principal vai para o endereço do site
-  (`siteHostRedirect`, em `src/start.ts`). Domínio
+  `/site/<chave>` na raiz desses hosts e `/site/<chave>/<página>` em `/<página>`; nessas rotas a raiz do app não carrega
+  pixel, ícones nem PWA do Dojo. Nesses hosts só a raiz e as páginas do site são o site: os outros caminhos vão para o
+  domínio principal, e `/site/<chave>[/<página>]` no domínio principal vai para o endereço do site (`siteHostRedirect`,
+  em `src/start.ts`; endereços reservados em `RESERVED_PAGE_SLUGS`). Na Cloudflare, as rotas `*/*` e
+  `*.amtdojomanager.com.br/*` levam tudo ao Worker: subdomínio que aponte para outro serviço (como `whatsapp.`, o túnel
+  da Evolution) precisa de uma rota sem Worker, senão o Worker responde no lugar dele. Domínio
   próprio pela Cloudflare for SaaS (`site-domain.server.ts`, segredos `CF_SAAS_API_TOKEN`/`CF_SAAS_ZONE_ID`; sem eles
   fica pendente). Cobrado à parte: R$ 49,90/mês ou R$ 499/ano numa assinatura própria da AMT Pagamentos
   (`dojo_site_subscriptions`, metadados `tipo: "site"`, cobranças em `dojo_subscription_payments` com `kind = 'site'`;
   regras em `site-billing.ts`). Montar e ver a prévia é livre; publicar e ligar domínio exigem a assinatura em dia, e o
   site sai do ar sozinho 5 dias depois do vencimento sem pagamento (`siteSubscriptionLive`). Fotos em `dojo-brand`,
-  pasta `<dono>/site/`. Seção ou modelo novo: atualize o catálogo, o renderizador e as entradas `site-academia` e
-  `site-dominio` do Assistente.
+  pasta `<dono>/site/`. Seção, bloco ou modelo novo: atualize o catálogo, a validação, o renderizador e as entradas
+  `site-academia`, `site-editor` e `site-dominio` do Assistente.
 - Selo "Desenvolvido pela AMT Sistemas" (divulgação orgânica da AMT Sistemas): `MadeByAmt`
   (`src/components/common/MadeByAmt.tsx`, link e UTM em `src/lib/amt-sistemas.ts`) no rodapé do site, nas ferramentas,
   no rodapé da barra lateral do painel e no login do App do Aluno. Cada lugar tem o seu `utm_source` (`utm_medium=selo`),

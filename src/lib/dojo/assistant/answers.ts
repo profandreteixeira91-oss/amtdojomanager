@@ -1271,18 +1271,42 @@ No app, o aluno vê o calendário, a hospedagem e o transporte, e marca “Tenho
       "quanto custa o site",
       "publicar o site",
     ],
-    resposta: `Em [Site da academia](/dojo/app/site) (menu Comercial) você monta a página da academia na internet:
-1. Escolha um dos **10 modelos**. A página já sai com o nome, o logo, as cores (do cadastro ou lidas do logo), as modalidades, a grade de horários, os planos, os contatos e as fotos das unidades.
-2. Na aba **Seções**, arraste para mudar a ordem, clique no olho para esconder e clique numa seção (ou direto na prévia) para escrever os textos, trocar o desenho e enviar fotos. **Adicionar seção** traz as que faltam (galeria, depoimentos, perguntas frequentes…).
-3. Em **Estilo**, ajuste cores, fundo claro ou escuro, fontes e cantos. **Usar as cores do logo** pega as cores do seu logo.
-4. Veja como fica no computador e no celular pelos botões acima da prévia. O rascunho salva sozinho.
-5. Clique em **Publicar**. O site fica em seuendereco.amtdojomanager.com.br.
+    resposta: `Em [Site da academia](/dojo/app/site) (menu Comercial) você monta o site da academia na internet:
+1. Escolha um dos **10 modelos**. O site já sai com as páginas Início, A academia, Horários, Planos e Contato, o nome, o logo, as cores (do cadastro ou lidas do logo), as modalidades, a grade, os planos, os contatos e as fotos das unidades.
+2. Clique em qualquer seção ou bloco na prévia para editar: o painel da esquerda mostra **Conteúdo** e **Estilo** (cores, fundo, espaço, alinhamento). Títulos e textos também se escrevem direto na prévia.
+3. Na aba **Adicionar**, arraste blocos (título, texto, imagem, botão, vídeo, lista, citação, número, espaço, divisor) para uma coluna da prévia, crie uma **seção em colunas** ou coloque uma seção pronta (grade, planos, professores…).
+4. Em **Páginas**, crie páginas novas, mude o nome, o endereço e o que aparece no menu. Em **Estilo**, as cores, as fontes e os cantos do site todo.
+5. Veja no computador, no tablet e no celular pelos botões acima da prévia. Ctrl+Z desfaz. O rascunho salva sozinho.
+6. Clique em **Publicar**. O site fica em seuendereco.amtdojomanager.com.br.
 
 A grade, os planos, os professores e os contatos vêm do sistema: mudou na Agenda, nos Planos ou em Dados da academia, o site muda junto. O botão de matrícula leva para a matrícula online.
 
 Montar e ver a prévia é livre. Para colocar no ar, ative a **assinatura do site** na aba Publicar: R$ 49,90 por mês ou R$ 499,00 por ano, separada do plano do sistema, no Pix Automático ou no cartão.`,
     tela: "/dojo/app/site",
-    relacionadas: ["site-dominio"],
+    relacionadas: ["site-editor", "site-dominio"],
+  },
+  {
+    id: "site-editor",
+    tema: "Comercial",
+    perguntas: [
+      "Como coloco uma imagem ou um texto no site?",
+      "arrastar bloco no site",
+      "mudar a cor de uma seção do site",
+      "criar página nova no site",
+      "colocar vídeo no site",
+      "botão no site",
+      "colunas no site",
+      "desfazer no editor do site",
+    ],
+    resposta: `No [Site da academia](/dojo/app/site):
+- **Imagem, texto, botão, vídeo…**: aba **Adicionar** › arraste o bloco para uma coluna da prévia (ou clique nele para colocar na coluna escolhida). Para começar uma área nova, escolha uma **Seção em colunas** (1 a 4 colunas).
+- **Editar um bloco**: clique nele na prévia. Em **Conteúdo** ficam o texto, a foto, o link do botão (matrícula, WhatsApp, outra página ou um endereço); em **Estilo**, alinhamento, tamanho, cor e fundo. Os botões em cima do bloco sobem, descem, duplicam e apagam; a alça arrasta para outra coluna.
+- **Cor de uma seção**: clique na seção › **Estilo** › **Fundo** (cor, cor principal, cor de apoio ou imagem), cor do texto, espaço e largura.
+- **Página nova**: aba **Páginas** › digite o nome › **Criar página**. O endereço sai do nome (ex.: /kids) e dá para mudar no lápis.
+- **Vídeo**: bloco Vídeo › cole o link do YouTube ou do Vimeo.
+- Errou? **Ctrl+Z** desfaz e **Ctrl+Y** refaz (ou as setas acima da prévia).`,
+    tela: "/dojo/app/site",
+    relacionadas: ["site-academia", "site-dominio"],
   },
   {
     id: "site-dominio",

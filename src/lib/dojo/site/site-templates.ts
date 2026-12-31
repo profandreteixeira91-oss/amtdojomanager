@@ -1,5 +1,6 @@
-// Os 10 modelos prontos do site e o preenchimento automático: escolhido o modelo, a página já sai com o nome, o
-// logo, as cores (da academia ou tiradas do logo), as modalidades, a cidade e os textos de cada seção. Funções puras.
+// Os 10 modelos prontos do site e o preenchimento automático: escolhido o modelo, o site já sai com o nome, o
+// logo, as cores (da academia ou tiradas do logo), as modalidades, a cidade e os textos de cada seção, repartido
+// nas páginas Início, A academia, Horários, Planos e Contato. Funções puras.
 
 import {
   newSectionId,
@@ -9,8 +10,10 @@ import {
   type SectionContent,
   type SectionType,
   type SiteDoc,
+  type SitePage,
   type SiteTheme,
 } from "./site-doc";
+import { freeContent, newBlock } from "./site-blocks";
 import type { SiteData } from "./site-data";
 
 type Tone = "classico" | "impacto" | "familia" | "premium";
@@ -381,8 +384,55 @@ export function defaultContent<T extends SectionType>(
       title: "Fale com a gente",
       text: "Tire suas dúvidas pelo WhatsApp ou venha nos visitar.",
     },
+    livre: freeContent("1", [
+      [
+        newBlock("titulo", { text: "Escreva o título desta seção", level: 2 }),
+        newBlock("texto", {
+          text: "Arraste blocos da aba Adicionar para cá: textos, imagens, botões, vídeos e listas.",
+        }),
+      ],
+    ]),
   };
   return all[type] as SectionContent[T];
+}
+
+/** Seção livre de abertura do Início: três motivos para treinar na academia, em colunas. */
+export function reasonsSection(data: SiteData, tone: Tone, taken: string[]): Section {
+  const family = tone === "familia";
+  const reasons: [string, string][] = family
+    ? [
+        [
+          "Turmas por idade",
+          "Crianças, jovens e adultos aprendem no ritmo certo, com acompanhamento de perto.",
+        ],
+        ["Ambiente seguro", "Respeito, disciplina e professores graduados cuidando de cada aluno."],
+        ["Primeira aula grátis", "Traga a família para conhecer a academia antes de decidir."],
+      ]
+    : [
+        [
+          "Para todos os níveis",
+          "Do primeiro dia à competição: turmas para iniciantes e graduados.",
+        ],
+        [
+          "Professores graduados",
+          "Quem ensina tem experiência no tatame e acompanha a sua evolução.",
+        ],
+        ["Aula experimental", `Venha conhecer a ${data.academy.name} antes de fazer a matrícula.`],
+      ];
+  return {
+    id: newSectionId("livre", taken),
+    type: "livre",
+    variant: "colunas",
+    hidden: false,
+    style: { align: "centro", padding: "m" },
+    content: freeContent(
+      "1-1-1",
+      reasons.map(([title, text]) => [
+        newBlock("titulo", { text: title, level: 3 }),
+        newBlock("texto", { text }),
+      ]),
+    ),
+  };
 }
 
 /** Tema do modelo com as cores da academia (cadastro) ou do logo; sem nenhuma, as do modelo. */
@@ -421,7 +471,32 @@ function withPhotos(
   return content;
 }
 
-/** Página completa a partir de um modelo e dos dados da academia. */
+/** Em que página cada seção pronta entra quando o site nasce de um modelo. */
+const PAGE_OF: Record<SectionType, "inicio" | "sobre" | "horarios" | "planos" | "contato"> = {
+  capa: "inicio",
+  modalidades: "inicio",
+  experimental: "inicio",
+  depoimentos: "inicio",
+  livre: "inicio",
+  sobre: "sobre",
+  professores: "sobre",
+  galeria: "sobre",
+  grade: "horarios",
+  planos: "planos",
+  faq: "planos",
+  localizacao: "contato",
+  contato: "contato",
+};
+
+const PAGES: { key: (typeof PAGE_OF)[SectionType]; slug: string; title: string }[] = [
+  { key: "inicio", slug: "", title: "Início" },
+  { key: "sobre", slug: "sobre", title: "A academia" },
+  { key: "horarios", slug: "horarios", title: "Horários" },
+  { key: "planos", slug: "planos", title: "Planos" },
+  { key: "contato", slug: "contato", title: "Contato" },
+];
+
+/** Site completo a partir de um modelo e dos dados da academia. */
 export function buildSiteFromTemplate(
   templateId: string,
   data: SiteData,
@@ -429,32 +504,48 @@ export function buildSiteFromTemplate(
 ): SiteDoc {
   const t = findTemplate(templateId);
   const ids: string[] = [];
-  const sections = t.sections
-    // Sem turma, a grade e os professores começam escondidos; sem plano ativo, os planos.
-    .map(({ type, variant }) => {
-      const id = newSectionId(type, ids);
-      ids.push(id);
-      const empty =
-        ((type === "grade" || type === "professores") && !data.classes.length) ||
-        (type === "planos" && !data.plans.length) ||
-        type === "galeria" ||
-        type === "depoimentos";
-      return {
-        id,
-        type,
-        variant,
-        hidden: empty,
-        content: withPhotos(type, defaultContent(type, data, t.tone), data.photos),
-      } as Section;
-    })
-    .map((s) => (s.type === "galeria" && data.photos.length >= 3 ? { ...s, hidden: false } : s));
+  const make = (type: SectionType, variant: string): Section => {
+    const id = newSectionId(type, ids);
+    ids.push(id);
+    // Sem turma, a grade e os professores começam escondidos; sem plano ativo, os planos; sem 3 fotos, a galeria.
+    const empty =
+      ((type === "grade" || type === "professores") && !data.classes.length) ||
+      (type === "planos" && !data.plans.length) ||
+      (type === "galeria" && data.photos.length < 3) ||
+      type === "depoimentos";
+    return {
+      id,
+      type,
+      variant,
+      hidden: empty,
+      content: withPhotos(type, defaultContent(type, data, t.tone), data.photos),
+    } as Section;
+  };
+  const byPage = new Map<string, Section[]>(PAGES.map((p) => [p.key, []]));
+  for (const { type, variant } of t.sections) byPage.get(PAGE_OF[type])!.push(make(type, variant));
+  // Início: logo depois da capa, os três motivos em colunas; no fim, o contato.
+  const home = byPage.get("inicio")!;
+  home.splice(home[0]?.type === "capa" ? 1 : 0, 0, reasonsSection(data, t.tone, ids));
+  const contact = t.sections.find((s) => s.type === "contato");
+  if (contact) home.push(make("contato", contact.variant));
+  const pages: SitePage[] = PAGES.map((p) => {
+    const sections = byPage.get(p.key)!;
+    return {
+      id: p.key,
+      slug: p.slug,
+      title: p.title,
+      // Página sem nenhuma seção à mostra fica fora do menu (o dono liga quando quiser).
+      menu: p.key === "inicio" || sections.some((s) => !s.hidden),
+      sections,
+    };
+  }).filter((p) => p.id === "inicio" || p.sections.length > 0);
   const mods = joinPt(data.modalities.map((m) => m.label));
   const where = place(data);
   return {
     version: SITE_DOC_VERSION,
     template: t.id,
     theme: themeFor(t, data, logoPalette),
-    sections,
+    pages,
     seo: {
       title: [data.academy.name, mods].filter(Boolean).join(" · ").slice(0, 70),
       description:
@@ -467,30 +558,12 @@ export function buildSiteFromTemplate(
 }
 
 /**
- * Troca de modelo sem perder o que o dono escreveu: o tema (menos as cores) e os desenhos vêm do modelo novo, os
- * textos e fotos das seções que já existiam ficam; seções do modelo que ainda não existiam entram com o texto
- * automático, e as que o modelo não usa vão para o fim.
+ * Troca de modelo sem perder o que o dono montou: as fontes, os cantos e o fundo vêm do modelo novo, e cada seção
+ * pronta ganha o desenho que o modelo usa para ela. Páginas, textos, fotos, blocos e cores ficam como estão.
  */
-export function applyTemplate(doc: SiteDoc, templateId: string, data: SiteData): SiteDoc {
+export function applyTemplate(doc: SiteDoc, templateId: string): SiteDoc {
   const t = findTemplate(templateId);
-  const byType = new Map(doc.sections.map((s) => [s.type, s]));
-  const ids = doc.sections.map((s) => s.id);
-  const sections = t.sections.map(({ type, variant }) => {
-    const old = byType.get(type);
-    if (old) return { ...old, variant } as Section;
-    const id = newSectionId(type, ids);
-    ids.push(id);
-    return {
-      id,
-      type,
-      variant,
-      hidden: false,
-      content: defaultContent(type, data, t.tone),
-    } as Section;
-  });
-  // Seções que o dono já tinha e o modelo novo não usa vão para o fim, do jeito que estavam.
-  const inTemplate = new Set(t.sections.map((s) => s.type));
-  sections.push(...doc.sections.filter((s) => !inTemplate.has(s.type)));
+  const variantOf = new Map(t.sections.map((s) => [s.type, s.variant]));
   return {
     ...doc,
     template: t.id,
@@ -501,6 +574,12 @@ export function applyTemplate(doc: SiteDoc, templateId: string, data: SiteData):
       bodyFont: t.bodyFont,
       corners: t.corners,
     },
-    sections,
+    pages: doc.pages.map((p) => ({
+      ...p,
+      sections: p.sections.map((s) => {
+        const variant = variantOf.get(s.type);
+        return variant ? ({ ...s, variant } as Section) : s;
+      }),
+    })),
   };
 }

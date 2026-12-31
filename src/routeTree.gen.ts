@@ -109,6 +109,7 @@ import { Route as DojoMatriculaSlugRouteImport } from './routes/dojo.matricula.$
 import { Route as DojoPayInvoiceIdRouteImport } from './routes/dojo.pay.$invoiceId'
 import { Route as DojoStaffPortalRouteImport } from './routes/dojo.staff._portal'
 import { Route as DojoStaffAuthRouteImport } from './routes/dojo.staff.auth'
+import { Route as SiteSlugPageRouteImport } from './routes/site.$slug_.$page'
 import { Route as ApiPublicAppManifestDotwebmanifestRouteImport } from './routes/api/public/app/manifest[.]webmanifest'
 import { Route as ApiPublicCertificateHashRouteImport } from './routes/api/public/certificate.$hash'
 import { Route as ApiPublicDojoAmtpagRouteImport } from './routes/api/public/dojo/amtpag'
@@ -698,6 +699,11 @@ const DojoStaffAuthRoute = DojoStaffAuthRouteImport.update({
   path: '/staff/auth',
   getParentRoute: () => DojoRoute,
 } as any)
+const SiteSlugPageRoute = SiteSlugPageRouteImport.update({
+  id: '/site/$slug_/$page',
+  path: '/site/$slug/$page',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAppManifestDotwebmanifestRoute =
   ApiPublicAppManifestDotwebmanifestRouteImport.update({
     id: '/api/public/app/manifest.webmanifest',
@@ -1248,6 +1254,7 @@ export interface FileRoutesByFullPath {
   '/dojo/pay/$invoiceId': typeof DojoPayInvoiceIdRoute
   '/dojo/staff': typeof DojoStaffPortalRouteWithChildren
   '/dojo/staff/auth': typeof DojoStaffAuthRoute
+  '/site/$slug/$page': typeof SiteSlugPageRoute
   '/dojo/app/': typeof DojoAppIndexRoute
   '/api/public/app/manifest.webmanifest': typeof ApiPublicAppManifestDotwebmanifestRoute
   '/api/public/certificate/$hash': typeof ApiPublicCertificateHashRoute
@@ -1418,6 +1425,7 @@ export interface FileRoutesByTo {
   '/dojo/matricula/$slug': typeof DojoMatriculaSlugRoute
   '/dojo/pay/$invoiceId': typeof DojoPayInvoiceIdRoute
   '/dojo/staff/auth': typeof DojoStaffAuthRoute
+  '/site/$slug/$page': typeof SiteSlugPageRoute
   '/dojo/app': typeof DojoAppIndexRoute
   '/api/public/app/manifest.webmanifest': typeof ApiPublicAppManifestDotwebmanifestRoute
   '/api/public/certificate/$hash': typeof ApiPublicCertificateHashRoute
@@ -1600,6 +1608,7 @@ export interface FileRoutesById {
   '/dojo/pay/$invoiceId': typeof DojoPayInvoiceIdRoute
   '/dojo/staff/_portal': typeof DojoStaffPortalRouteWithChildren
   '/dojo/staff/auth': typeof DojoStaffAuthRoute
+  '/site/$slug_/$page': typeof SiteSlugPageRoute
   '/dojo/app/': typeof DojoAppIndexRoute
   '/api/public/app/manifest.webmanifest': typeof ApiPublicAppManifestDotwebmanifestRoute
   '/api/public/certificate/$hash': typeof ApiPublicCertificateHashRoute
@@ -1784,6 +1793,7 @@ export interface FileRouteTypes {
     | '/dojo/pay/$invoiceId'
     | '/dojo/staff'
     | '/dojo/staff/auth'
+    | '/site/$slug/$page'
     | '/dojo/app/'
     | '/api/public/app/manifest.webmanifest'
     | '/api/public/certificate/$hash'
@@ -1954,6 +1964,7 @@ export interface FileRouteTypes {
     | '/dojo/matricula/$slug'
     | '/dojo/pay/$invoiceId'
     | '/dojo/staff/auth'
+    | '/site/$slug/$page'
     | '/dojo/app'
     | '/api/public/app/manifest.webmanifest'
     | '/api/public/certificate/$hash'
@@ -2135,6 +2146,7 @@ export interface FileRouteTypes {
     | '/dojo/pay/$invoiceId'
     | '/dojo/staff/_portal'
     | '/dojo/staff/auth'
+    | '/site/$slug_/$page'
     | '/dojo/app/'
     | '/api/public/app/manifest.webmanifest'
     | '/api/public/certificate/$hash'
@@ -2240,6 +2252,7 @@ export interface RootRouteChildren {
   SiteSlugRoute: typeof SiteSlugRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
   ApiPublicDojoManifestDotwebmanifestRoute: typeof ApiPublicDojoManifestDotwebmanifestRoute
+  SiteSlugPageRoute: typeof SiteSlugPageRoute
   ApiPublicAppManifestDotwebmanifestRoute: typeof ApiPublicAppManifestDotwebmanifestRoute
   ApiPublicCertificateHashRoute: typeof ApiPublicCertificateHashRoute
   ApiPublicDojoAmtpagRoute: typeof ApiPublicDojoAmtpagRoute
@@ -2961,6 +2974,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dojo/staff/auth'
       preLoaderRoute: typeof DojoStaffAuthRouteImport
       parentRoute: typeof DojoRoute
+    }
+    '/site/$slug_/$page': {
+      id: '/site/$slug_/$page'
+      path: '/site/$slug/$page'
+      fullPath: '/site/$slug/$page'
+      preLoaderRoute: typeof SiteSlugPageRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/app/manifest.webmanifest': {
       id: '/api/public/app/manifest.webmanifest'
@@ -4042,6 +4062,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,
   ApiPublicDojoManifestDotwebmanifestRoute:
     ApiPublicDojoManifestDotwebmanifestRoute,
+  SiteSlugPageRoute: SiteSlugPageRoute,
   ApiPublicAppManifestDotwebmanifestRoute:
     ApiPublicAppManifestDotwebmanifestRoute,
   ApiPublicCertificateHashRoute: ApiPublicCertificateHashRoute,

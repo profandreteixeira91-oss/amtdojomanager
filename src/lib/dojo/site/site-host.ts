@@ -85,11 +85,49 @@ export function publicSiteUrl(slug: string, customDomain?: string | null): strin
   return customDomain ? `https://${customDomain}` : `https://${slug}.${DOJO_HOST}`;
 }
 
+/** Pedaços de endereço que uma página do site não pode usar: são do sistema do Dojo. */
+export const RESERVED_PAGE_SLUGS: readonly string[] = [
+  "dojo",
+  "app",
+  "api",
+  "site",
+  "sites",
+  "assets",
+  "ferramentas",
+  "matricula",
+  "admin",
+  "login",
+  "auth",
+  "static",
+  "inicio",
+];
+
+const PAGE_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
+/** Endereço de página do site: letras, números e hífen, até 40, fora os do sistema. */
+export function validPageSlug(slug: string): boolean {
+  return PAGE_SLUG.test(slug) && !RESERVED_PAGE_SLUGS.includes(slug);
+}
+
+/** "/horarios" ou "/horarios/" → "horarios"; null se o caminho não for de uma página do site. */
+export function pageSlugFromPath(pathname: string): string | null {
+  const m = pathname.match(/^\/([^/]+)\/?$/);
+  if (!m) return null;
+  let seg: string;
+  try {
+    seg = decodeURIComponent(m[1]!).toLowerCase();
+  } catch {
+    return null;
+  }
+  return validPageSlug(seg) ? seg : null;
+}
+
 /**
  * Redirecionamento de páginas (só pedidos de página, GET/HEAD com HTML; nunca arquivos nem funções do servidor):
- * - no endereço do site, só a raiz é o site: qualquer outra página vai para o mesmo caminho no domínio principal,
- *   para ninguém navegar pelo sistema do Dojo dentro do endereço da academia;
- * - no domínio principal, /site/<chave> vai para o endereço público do site (um endereço só para o Google).
+ * - no endereço do site, a raiz e as páginas do site (/<página>) são o site; qualquer outro caminho vai para o
+ *   mesmo caminho no domínio principal, para ninguém navegar pelo sistema do Dojo dentro do endereço da academia;
+ * - no domínio principal, /site/<chave>[/<página>] vai para o endereço público do site (um endereço só para o
+ *   Google).
  * null = segue normal.
  */
 export function siteHostRedirect(
@@ -99,35 +137,59 @@ export function siteHostRedirect(
 ): string | null {
   const siteHost = hosts.find((h) => siteKeyFromHost(h));
   if (siteHost) {
-    if (pathname === "/") return null;
+    if (pathname === "/" || pageSlugFromPath(pathname)) return null;
     return `https://${DOJO_HOST}${pathname}${search}`;
   }
   if (!hosts.some((h) => h === DOJO_HOST || h === `www.${DOJO_HOST}`)) return null;
   if (!pathname.startsWith(SITE_ROUTE_PREFIX)) return null;
-  let key: string;
+  let parts: string[];
   try {
-    key = decodeURIComponent(
-      pathname.slice(SITE_ROUTE_PREFIX.length).replace(/\/+$/, ""),
-    ).toLowerCase();
+    parts = decodeURIComponent(pathname.slice(SITE_ROUTE_PREFIX.length))
+      .toLowerCase()
+      .split("/")
+      .filter(Boolean);
   } catch {
     return null;
   }
-  if (isDomainKey(key)) return isCustomSiteHost(key) ? `https://${key}/${search}` : null;
-  return siteSlugFromHost(`${key}.${DOJO_HOST}`) ? `${publicSiteUrl(key)}/${search}` : null;
+  const [key, page, ...rest] = parts;
+  if (!key || rest.length) return null;
+  if (page && !validPageSlug(page)) return null;
+  const tail = `/${page ?? ""}${search}`;
+  if (isDomainKey(key)) return isCustomSiteHost(key) ? `https://${key}${tail}` : null;
+  return siteSlugFromHost(`${key}.${DOJO_HOST}`) ? `${publicSiteUrl(key)}${tail}` : null;
 }
 
-/** Rewrite do roteador: raiz de um endereço de site → /site/<chave>; e o caminho de volta para a barra. */
+/**
+ * Rewrite do roteador: a raiz de um endereço de site → /site/<chave>; /<página> → /site/<chave>/<página>; e o
+ * caminho de volta para a barra.
+ */
 export function siteRewriteInput(url: URL): URL | undefined {
-  if (url.pathname !== "/") return undefined;
   const key = siteKeyFromHost(url.hostname);
   if (!key) return undefined;
-  url.pathname = `${SITE_ROUTE_PREFIX}${key}`;
+  if (url.pathname === "/") {
+    url.pathname = `${SITE_ROUTE_PREFIX}${key}`;
+    return url;
+  }
+  const page = pageSlugFromPath(url.pathname);
+  if (!page) return undefined;
+  url.pathname = `${SITE_ROUTE_PREFIX}${key}/${page}`;
   return url;
 }
 
 export function siteRewriteOutput(url: URL): URL | undefined {
   const key = siteKeyFromHost(url.hostname);
-  if (!key || url.pathname !== `${SITE_ROUTE_PREFIX}${key}`) return undefined;
-  url.pathname = "/";
-  return url;
+  if (!key) return undefined;
+  const base = `${SITE_ROUTE_PREFIX}${key}`;
+  if (url.pathname === base) {
+    url.pathname = "/";
+    return url;
+  }
+  if (url.pathname.startsWith(`${base}/`)) {
+    const page = url.pathname.slice(base.length + 1);
+    if (validPageSlug(page)) {
+      url.pathname = `/${page}`;
+      return url;
+    }
+  }
+  return undefined;
 }

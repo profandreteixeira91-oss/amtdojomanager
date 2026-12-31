@@ -281,7 +281,7 @@ function GalleryField({
   );
 }
 
-function ListEditor<T>({
+export function ListEditor<T>({
   items,
   onChange,
   empty,
@@ -732,5 +732,8 @@ export function SectionForm({
         </div>
       );
     }
+    case "livre":
+      // A seção livre tem painel próprio (colunas e blocos, FreeSectionForm).
+      return null;
   }
 }
