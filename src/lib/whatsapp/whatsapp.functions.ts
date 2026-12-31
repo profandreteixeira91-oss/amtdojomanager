@@ -133,6 +133,21 @@ export const startWhatsAppConnection = createServerFn({ method: "POST" })
         .single();
       if (ins.error) throw new Error(ins.error.message);
       row = ins.data;
+    } else {
+      // Registro no banco, mas a instância sumiu do servidor (troca de servidor,
+      // apagada à mão): recria com o mesmo nome, senão o QR responde 404.
+      const missing = await s
+        .evolutionConnectionState(instanceName)
+        .then(() => false)
+        .catch((err: any) => err?.status === 404);
+      if (missing) {
+        const created = await s.evolutionCreateInstance(instanceName);
+        firstQr = created.qr;
+        await db
+          .from(s.INSTANCES_TABLE)
+          .update({ instance_token: created.token, status: "connecting", last_status_at: new Date().toISOString() })
+          .eq("owner_id", ownerId);
+      }
     }
 
     const { dojoPublicOrigin } = await import("@/lib/asaas/dojo-credentials.server");
