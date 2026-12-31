@@ -165,6 +165,43 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2026-12-31-editor-site",
+    title: "Novidade: editor completo do site da academia",
+    intro:
+      "O Site da academia ganhou um editor no jeito dos construtores de site: várias páginas, colunas, imagens e textos livres e cores por seção.",
+    sections: [
+      {
+        title: "Site da academia",
+        items: [
+          {
+            title: "Várias páginas",
+            text: "O site já sai com Início, A academia, Horários, Planos e Contato, cada uma com o seu endereço (como /horarios). Na aba Páginas, crie páginas novas, mude o nome e escolha o que aparece no menu.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+          {
+            title: "Imagens, textos e botões onde quiser",
+            text: "Na aba Adicionar, arraste para a prévia um título, texto, imagem, botão, vídeo do YouTube ou Vimeo, lista, citação, número, espaço ou divisor. Monte seções de 1 a 4 colunas.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+          {
+            title: "Cores e fundo por seção",
+            text: "Clique numa seção e abra Estilo: fundo com cor, cor principal ou foto, cor do texto e dos títulos, espaço e largura. Cada bloco também tem o seu alinhamento, tamanho e cor.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+          {
+            title: "Escreva direto na prévia e desfaça quando quiser",
+            text: "Clique num título ou texto e escreva ali mesmo. Ctrl+Z desfaz e Ctrl+Y refaz. Veja como fica no computador, no tablet e no celular.",
+            to: "/dojo/app/site",
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-31-site",
     title: "Novidade: o site da sua academia",
     intro:
