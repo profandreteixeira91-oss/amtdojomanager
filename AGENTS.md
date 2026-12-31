@@ -153,7 +153,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   `dojo_referral_trial_bonus`. A comissão só sai de `supabase/functions/amt-partners/commission.ts` (função pura: `paga`,
   `kind` ciclo/avulsa, sem `credito` nem site, estorno depois do repasse desconta no mês seguinte); a Edge Function
   `amt-partners` busca as linhas, monta o extrato e registra o repasse. Sem repasse automático: o app da Efí não tem
-  `pix.send`. Mudou a regra, mude o texto de `/dojo/parceiros` e a entrada `parceiros-amt` do Assistente.
+  `pix.send`. Na 1ª aprovação (ou no cadastro pela AMT) as boas-vindas com o link saem sozinhas pelo número do suporte
+  (`amt-partners/welcome.ts`); a `support-inbox` as reconhece pela 1ª frase (`support-inbox/partners.ts`): não contam
+  como equipe nem no ritmo, e a conversa ganha a etiqueta `Parceiro AMT`, sem menu, teste, origem nem sequências (o
+  assistente agradece uma vez e passa para a equipe). Mudou a 1ª frase, mude as duas e faça o deploy das duas funções.
+  A home (`PartnersBand`, `#parceiros`) e o rodapé levam para `/dojo/parceiros`. Mudou a regra, mude o texto de
+  `/dojo/parceiros`, da `PartnersBand` e a entrada `parceiros-amt` do Assistente.
 - Radar da Academia (card no topo da página inicial do painel do dono, `src/components/dojo/RadarCard.tsx`): as regras
   dos alertas (atraso, alunos sumidos, contas a pagar, comprovantes, experimentais, contratos, trancamento,
   aniversários) ficam só na função pura `src/lib/dojo/radar.ts`; `radar.functions.ts` só busca as linhas (dono logado e

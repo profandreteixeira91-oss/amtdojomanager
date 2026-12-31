@@ -11,6 +11,7 @@ import { leadOnInbound, leadResume, leadsOverview, leadStop, runLeads, saveLeadS
 import { scheduleTakeoverCheck, takeOver } from "./takeover.ts";
 import { markVivaRota, mentionsVivaRota, VIVA_ROTA_TAG, VIVA_ROTA_TAGS_FILTER } from "./viva-rota.ts";
 import { AMT_SISTEMAS_TAG, AMT_SISTEMAS_TAGS_FILTER, isAmtSistemasChat, isAmtSistemasProspect, markAmtSistemas } from "./amt-sistemas.ts";
+import { isPartnerChat, isPartnerWelcome, markPartner } from "./partners.ts";
 import {
   onboardingOnInbound, onboardingOverview, onboardingResume, onboardingStop, runOnboarding, saveOnboardingSettings,
 } from "./onboarding.ts";
@@ -464,6 +465,8 @@ async function handleEvent(sb: SupabaseClient, payload: any, instance: string) {
       if (inserted && mentionsVivaRota(p.body)) await tagVivaRota(sb, chatId);
       // Mensagem da prospecção da AMT Sistemas (sites e sistemas): vai para a caixa AMT Sistemas.
       if (inserted && p.from_me && support && isAmtSistemasProspect(p.body)) await tagAmtSistemas(sb, chatId, p.message_id);
+      // Boas-vindas do Parceiros AMT (Edge Function amt-partners): etiqueta "Parceiro AMT" (partners.ts).
+      if (inserted && p.from_me && support && isPartnerWelcome(p.body)) await tagPartner(sb, chatId);
       // Mensagem nova do cliente (não reentrega): resposta a um follow-up do teste para a sequência;
       // senão, o Assistente Virtual decide se responde.
       if (inserted && !p.from_me && support && (await prospectChat(sb, chatId))) {
@@ -508,10 +511,18 @@ async function tagAmtSistemas(sb: SupabaseClient, chatId: string, messageId: str
   }
 }
 
-/** Conversa da prospecção da AMT Sistemas (etiqueta AMT Sistemas)? */
+async function tagPartner(sb: SupabaseClient, chatId: string) {
+  try {
+    await markPartner(sb, chatId);
+  } catch (err) {
+    console.error("support-inbox: etiqueta Parceiro AMT", err instanceof Error ? err.message : err);
+  }
+}
+
+/** Conversa da prospecção da AMT Sistemas ou de um Parceiro AMT (etiquetas): sem origem nem sequências do Dojo. */
 async function prospectChat(sb: SupabaseClient, chatId: string): Promise<boolean> {
   const { data } = await sb.from("support_wa_chats").select("tags").eq("id", chatId).maybeSingle();
-  return isAmtSistemasChat(data?.tags);
+  return isAmtSistemasChat(data?.tags) || isPartnerChat(data?.tags);
 }
 
 async function tagVivaRota(sb: SupabaseClient, chatId: string) {

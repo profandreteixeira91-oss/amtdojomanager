@@ -2,6 +2,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { originText, trialLink } from "./origin.ts";
 import { isVivaRotaChat, mentionsVivaRota, VIVA_ROTA_URL } from "./viva-rota.ts";
 import { isAmtSistemasChat, isAutoReply, wantsOptOut } from "./amt-sistemas.ts";
+import { isPartnerChat } from "./partners.ts";
 
 // Assistente Virtual AMT Sistemas: atendimento por regras no WhatsApp do suporte (sem IA).
 //
@@ -466,6 +467,16 @@ export async function decide(sb: SupabaseClient, chat: ChatRow, state: BotState,
     return handoff(
       "AMT Sistemas: empresa respondeu à prospecção",
       `Obrigado pelo retorno${first}! 🙂 Já avisei a equipe da AMT Sistemas e uma pessoa continua a conversa por aqui em instantes.`,
+    );
+  }
+  if (isPartnerChat(chat.tags)) {
+    // Parceiro AMT (recebeu as boas-vindas do programa): nada de menu nem teste do Dojo. Agradece uma vez e passa para
+    // a equipe (partners.ts).
+    if (state.step === "done" || !text || !normalize(text) || THANKS.test(normalize(text))) return { messages: [], state };
+    const first = chat.name ? `, ${chat.name.split(/\s+/)[0]}` : "";
+    return handoff(
+      "Parceiro AMT respondeu",
+      `Obrigado pela mensagem${first}! 🙂 Já avisei a equipe da AMT e uma pessoa continua a conversa por aqui em instantes.`,
     );
   }
   if (text && wantsHuman(text)) return handoff("Pediu para falar com um atendente");

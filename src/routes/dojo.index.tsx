@@ -11,6 +11,7 @@ import { Integrations } from "@/components/dojo/landing/Integrations";
 import { Plans } from "@/components/dojo/landing/Plans";
 import { FAQ } from "@/components/dojo/landing/FAQ";
 import { FreeTools } from "@/components/dojo/landing/FreeTools";
+import { PartnersBand } from "@/components/dojo/landing/PartnersBand";
 import { FinalCTA } from "@/components/dojo/landing/FinalCTA";
 import { Footer } from "@/components/dojo/landing/Footer";
 import { dojoCanonical } from "@/lib/dojo-hosts";
@@ -52,6 +53,7 @@ function DojoLanding() {
         <Plans />
         <FAQ />
         <FreeTools />
+        <PartnersBand />
         <FinalCTA />
       </main>
       <Footer />

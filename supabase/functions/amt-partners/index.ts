@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { adminClient, assertControlCenterAdmin, corsHeaders, errorResponse, HttpError, json, withCors } from "../_shared/control-center.ts";
 import { periodOf, previousPeriod, statement, type Payment, type Payout, type Referral } from "./commission.ts";
+import { sendWelcome, type WelcomeResult } from "./welcome.ts";
 
 // Parceiros AMT (fase 1, 31/12/2026) para o Control Center da AMT (amtsistemas.com.br/admin › Parceiros).
 //
@@ -13,7 +14,11 @@ import { periodOf, previousPeriod, statement, type Payment, type Payout, type Re
 // POST { action: "counters" }                         -> { pending }
 // POST { action: "list" }                             -> { affiliates, period }
 // POST { action: "get", id, period? }                 -> { affiliate, referrals, payouts, statement }
-// POST { action: "save", id?, ...campos }             -> { affiliate }   (sem id = cadastro pela AMT, já ativo)
+// POST { action: "save", id?, ...campos }             -> { affiliate, whatsapp } (sem id = cadastro pela AMT, já ativo)
+// POST { action: "welcome", id }                      -> { whatsapp }    (reenvia as boas-vindas)
+//
+// Boas-vindas (welcome.ts): saem sozinhas pelo WhatsApp do suporte na 1ª aprovação (approved_at vazio -> ativo) e no
+// cadastro pela AMT; `whatsapp` diz se saiu ({ sent, error? }) ou é null quando não era hora de mandar.
 // POST { action: "pay", id, period, note? }           -> { payout }      (o valor é recalculado aqui)
 // POST { action: "unpay", id, period }                -> { ok }
 //
@@ -232,7 +237,7 @@ async function save(admin: SupabaseClient, body: Row) {
 
   let current: Row | null = null;
   if (id) {
-    const { data } = await admin.from("dojo_amt_partners").select("code, status").eq("id", id).maybeSingle();
+    const { data } = await admin.from("dojo_amt_partners").select("code, status, approved_at").eq("id", id).maybeSingle();
     if (!data) throw new HttpError(404, "Parceiro não encontrado.");
     current = data;
   } else {
@@ -251,7 +256,17 @@ async function save(admin: SupabaseClient, body: Row) {
     if (error.code === "23505") throw new HttpError(409, "Esse código já está em uso (por um parceiro ou uma academia).");
     throw new Error(error.code);
   }
-  return { affiliate: data };
+  // 1ª aprovação (ou cadastro pela AMT, que já nasce ativo): boas-vindas com o link no WhatsApp.
+  const firstApproval = data.status === "ativo" && (!current || (!current.approved_at && current.status !== "ativo"));
+  const whatsapp: WelcomeResult | null = firstApproval ? await sendWelcome(data) : null;
+  return { affiliate: data, whatsapp };
+}
+
+async function welcome(admin: SupabaseClient, id: string) {
+  const { data: a } = await admin.from("dojo_amt_partners").select(AFFILIATE_COLS).eq("id", id).maybeSingle();
+  if (!a) throw new HttpError(404, "Parceiro não encontrado.");
+  if (a.status !== "ativo") throw new HttpError(400, "Só parceiro ativo recebe as boas-vindas.");
+  return { whatsapp: await sendWelcome(a) };
 }
 
 async function pay(admin: SupabaseClient, id: string, period: string, note: unknown, userId: string) {
@@ -296,6 +311,7 @@ Deno.serve(async (req: Request) => {
     } else if (action === "list") out = await list(admin);
     else if (action === "get") out = await get(admin, requireId(body), requirePeriod(body, previousPeriod(new Date().toISOString())));
     else if (action === "save") out = await save(admin, body);
+    else if (action === "welcome") out = await welcome(admin, requireId(body));
     else if (action === "pay") out = await pay(admin, requireId(body), requirePeriod(body), body.note, userId);
     else if (action === "unpay") out = await unpay(admin, requireId(body), requirePeriod(body));
     else throw new HttpError(400, "Ação desconhecida.");

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { isVivaRotaAutomatic } from "./viva-rota.ts";
 import { isAmtSistemasProspect } from "./amt-sistemas.ts";
+import { isPartnerWelcome } from "./partners.ts";
 
 // Conversa assumida pela equipe (decidido pelo dono em 15/12/2026): quando alguém da equipe escreve para o contato,
 // pelo painel do Control Center ou direto pelo celular do número do suporte, o Assistente Virtual para na hora e
@@ -40,9 +41,9 @@ export function isTeamMessage(m: OutgoingMessage): boolean {
   return !isSystemText(m.body);
 }
 
-/** Código do cadastro ou aviso da implantação: mensagem de serviço, pedida pela pessoa (não é conversa). */
+/** Código do cadastro, aviso da implantação ou boas-vindas do Parceiros AMT: mensagem de serviço (não é conversa). */
 export function isSystemText(body: string | null | undefined): boolean {
-  return SYSTEM_TEXT_RE.test(body ?? "");
+  return SYSTEM_TEXT_RE.test(body ?? "") || isPartnerWelcome(body);
 }
 
 /** Sistemas das sequências em trial_followup_state (onboarding.ts, followup.ts, leads.ts). */

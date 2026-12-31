@@ -1508,7 +1508,7 @@ Indicar a própria academia não vale.`,
 Para quem quer indicar o sistema e receber em dinheiro (professores, contadores, federações, lojas de artigos de luta), existe o **Parceiros AMT**, na página [amtdojomanager.com.br/dojo/parceiros](/dojo/parceiros):
 - o parceiro recebe **25%** do que cada academia indicada pagar nos primeiros **12 meses**, por Pix, uma vez por mês, com o extrato;
 - a academia que chega pelo link do parceiro testa **30 dias** grátis, com a implantação gratuita;
-- o pedido é feito no formulário da página e a equipe AMT aprova pelo WhatsApp.
+- o pedido é feito no formulário da página; a equipe AMT confere e, na aprovação, o link e o código chegam no WhatsApp.
 
 Uma academia fica ligada a um programa só: ou ao Indique e ganhe, ou a um parceiro.`,
     relacionadas: ["indique-e-ganhe"],

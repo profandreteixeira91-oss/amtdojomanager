@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DojoLogo } from "@/components/dojo/DojoLogo";
 
-const links = [
+// wide: só aparece na barra a partir de lg (no md não cabe); no menu do celular aparece sempre.
+const links: Array<{ href: string; label: string; wide?: boolean }> = [
   { href: "#recursos", label: "Recursos" },
   { href: "#modulos", label: "Módulos" },
   { href: "#comparativo", label: "Comparativo" },
@@ -12,6 +13,7 @@ const links = [
   { href: "#ferramentas", label: "Ferramentas" },
   { href: "#planos", label: "Planos" },
   { href: "#faq", label: "FAQ" },
+  { href: "#parceiros", label: "Parceiros", wide: true },
 ];
 
 export function LandingNav() {
@@ -22,12 +24,12 @@ export function LandingNav() {
         <a href="#top" className="flex items-center gap-2" aria-label="AMT Dojo Manager">
           <DojoLogo className="h-11 w-auto md:h-12" />
         </a>
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className="hidden items-center gap-6 md:flex lg:gap-8">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
-              className="text-sm font-medium text-[#111111]/70 transition-colors hover:text-[#C1121F]"
+              className={`text-sm font-medium text-[#111111]/70 transition-colors hover:text-[#C1121F] ${l.wide ? "hidden lg:inline" : ""}`}
             >
               {l.label}
             </a>
