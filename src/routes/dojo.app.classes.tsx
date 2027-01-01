@@ -29,6 +29,7 @@ import {
   Copy,
   CalendarDays,
   Search,
+  EyeOff,
 } from "lucide-react";
 import { listClasses, deleteClass, duplicateClass, listSpaces } from "@/lib/dojo/schedule.functions";
 import { listDojoUnits } from "@/lib/dojo/dojo.functions";
@@ -271,6 +272,12 @@ function ClassesPage() {
                       {c.dojo_units?.name ? ` · ${c.dojo_units.name}` : ""}
                     </span>
                   </div>
+                  {c.show_public === false && (
+                    <div className="flex items-start gap-1.5 text-amber-700">
+                      <EyeOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">Reservada: fora do site e do chatbot</span>
+                    </div>
+                  )}
                   <div className="flex items-start gap-1.5">
                     <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span className="min-w-0 break-words">

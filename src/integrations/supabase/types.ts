@@ -4611,6 +4611,7 @@ export type Database = {
           name: string
           notes: string | null
           owner_id: string
+          show_public: boolean
           space_id: string | null
           status: string
           teacher_id: string | null
@@ -4630,6 +4631,7 @@ export type Database = {
           name: string
           notes?: string | null
           owner_id: string
+          show_public?: boolean
           space_id?: string | null
           status?: string
           teacher_id?: string | null
@@ -4648,6 +4650,7 @@ export type Database = {
           name?: string
           notes?: string | null
           owner_id?: string
+          show_public?: boolean
           space_id?: string | null
           status?: string
           teacher_id?: string | null

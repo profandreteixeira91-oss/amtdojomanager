@@ -52,6 +52,8 @@ export async function loadSiteData(
       )
       .eq("owner_id", ownerId)
       .eq("status", "active")
+      // Turma reservada (ex.: aula particular com o nome do aluno) fica fora do Site e do Chatbot.
+      .eq("show_public", true)
       .order("name", { ascending: true })
       .limit(200),
     admin

@@ -770,6 +770,20 @@ Avisos aparecem quando falta intervalo de 1 h, quando há menos de 11 h entre jo
     relacionadas: ["alunos-turma"],
   },
   {
+    id: "turma-reservada",
+    tema: "Turmas e agenda",
+    perguntas: [
+      "Como tiro uma turma do site e do chatbot?",
+      "esconder aula particular do site",
+      "turma particular aparece no site",
+      "não mostrar turma no chatbot",
+      "turma reservada",
+    ],
+    resposta: `Edite a turma em [Turmas](/dojo/app/classes) e desligue “Mostrar no site e no chatbot”. Use em turma reservada, como aula particular com o nome do aluno: ela sai da grade do [Site da academia](/dojo/app/site) e dos horários que o [Chatbot](/dojo/app/chatbot) responde. Na agenda, na presença e no App do Aluno de quem está nela, nada muda. Na lista de Turmas, ela aparece com o aviso “Reservada: fora do site e do chatbot”.`,
+    tela: "/dojo/app/classes",
+    relacionadas: ["editar-turma", "site-academia", "chatbot"],
+  },
+  {
     id: "agenda",
     tema: "Turmas e agenda",
     perguntas: [
@@ -1279,7 +1293,7 @@ No app, o aluno vê o calendário, a hospedagem e o transporte, e marca “Tenho
 5. Veja no computador, no tablet e no celular pelos botões acima da prévia. Ctrl+Z desfaz. O rascunho salva sozinho.
 6. Clique em **Publicar**. O site fica em seuendereco.amtdojomanager.com.br.
 
-A grade, os planos, os professores e os contatos vêm do sistema: mudou na Agenda, nos Planos ou em Dados da academia, o site muda junto. Plano de R$ 0 (bolsa, gratuidade) não aparece no site. O botão de matrícula leva para a matrícula online.
+A grade, os planos, os professores e os contatos vêm do sistema: mudou na Agenda, nos Planos ou em Dados da academia, o site muda junto. Plano de R$ 0 (bolsa, gratuidade) não aparece no site, nem a turma com “Mostrar no site e no chatbot” desligado (aula particular, por exemplo). O botão de matrícula leva para a matrícula online.
 
 Montar e ver a prévia é livre. Para colocar no ar, ative a **assinatura do site** na aba Publicar: R$ 49,90 por mês ou R$ 499,00 por ano, separada do plano do sistema, no Pix Automático ou no cartão.`,
     tela: "/dojo/app/site",
@@ -1346,7 +1360,7 @@ Na mesma aba você tira o site do ar (o rascunho fica salvo) ou cancela a assina
     resposta: `Em [Chatbot](/dojo/app/chatbot) (menu Comercial) você monta o atendimento automático da academia. Ele não usa IA: segue o caminho que você desenhar e responde com os dados do sistema.
 1. Clique em **Usar o modelo pronto**: o fluxo já vem com o menu (mensalidade e PIX, horários das aulas, graduação e faixa, planos e valores, aula experimental e falar com a equipe). Ou comece em branco.
 2. Clique em **Editar**. Arraste blocos da coluna **Blocos** (mensagem, menu, pergunta, condição, transferir, encerrar) e ligue as saídas. O rascunho salva sozinho; **Organizar** arruma o desenho.
-3. O bloco **Consulta ao sistema** responde com os dados da academia: mensalidade em aberto com o PIX (QR e copia e cola, da chave de Financeiro › Formas de pagamento), a grade de horários (no recesso, avisa a volta e mostra a grade), a graduação do aluno (faixa, aulas e meses desde a última e o que falta), os planos (menos os de R$ 0, como bolsa) e o pedido de aula experimental. Ele tem três saídas: respondeu, nada encontrado e sem cadastro.
+3. O bloco **Consulta ao sistema** responde com os dados da academia: mensalidade em aberto com o PIX (QR e copia e cola, da chave de Financeiro › Formas de pagamento), a grade de horários (sem as turmas reservadas; no recesso, avisa a volta e mostra a grade), a graduação do aluno (faixa, aulas e meses desde a última e o que falta), os planos (menos os de R$ 0, como bolsa) e o pedido de aula experimental. Ele tem três saídas: respondeu, nada encontrado e sem cadastro.
 4. Clique em **Testar** e, no alto do simulador, troque “Contato sem cadastro (interessado)” por um aluno: o simulador responde com os dados de verdade dele, sem gravar nada e sem mandar mensagem. O aluno é reconhecido pelo celular da ficha (ou do responsável).
 5. Clique em **Publicar**. Se faltar algo (uma saída sem ligar, uma consulta sem escolher), o sistema mostra as pendências.
 6. Ligue o robô em **Robô no WhatsApp da academia**, na mesma tela.

@@ -68,6 +68,8 @@ const classSchema = z.object({
   max_students: z.number().int().positive(),
   status: z.enum(["active", "inactive"]).optional(),
   notes: z.string().nullable().optional(),
+  // Grade pública (Site da academia e Chatbot). Ausente = não mexe (turma reservada continua reservada).
+  show_public: z.boolean().optional(),
   schedules: z.array(scheduleSchema).min(1),
 });
 

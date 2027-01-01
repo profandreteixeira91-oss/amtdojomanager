@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2 } from "lucide-react";
 import { saveClass, listSpaces } from "@/lib/dojo/schedule.functions";
@@ -44,6 +45,7 @@ export function ClassFormDialog({
     color: "#dc2626",
     max_students: 20,
     status: "active" as const,
+    show_public: true as boolean | undefined,
     space_id: null as string | null,
     unit_id: null as string | null,
     teacher_id: null as string | null,
@@ -65,6 +67,8 @@ export function ClassFormDialog({
           color: initial.color ?? "#dc2626",
           max_students: initial.max_students ?? 20,
           status: initial.status ?? "active",
+          // Sem o campo (tela que não o trouxe), não mexe: o servidor mantém o que está no banco.
+          show_public: typeof initial.show_public === "boolean" ? initial.show_public : undefined,
           space_id: initial.space_id ?? null,
           unit_id: initial.unit_id ?? null,
           teacher_id: initial.teacher_id ?? null,
@@ -209,6 +213,20 @@ export function ClassFormDialog({
                     onChange={(e) => setForm({ ...form, max_students: Number(e.target.value) || 1 })}
                   />
                 </div>
+              </div>
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-[color:var(--dojo-border)] bg-white p-3">
+                <div className="min-w-0">
+                  <Label htmlFor="class-show-public">Mostrar no site e no chatbot</Label>
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                    Desligue em turma reservada, como aula particular com o nome do aluno: ela sai da grade do Site da
+                    academia e das respostas do Chatbot, e continua normal na agenda, na presença e no app de quem está nela.
+                  </p>
+                </div>
+                <Switch
+                  id="class-show-public"
+                  checked={form.show_public !== false}
+                  onCheckedChange={(v) => setForm({ ...form, show_public: v })}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>Cor da turma</Label>
