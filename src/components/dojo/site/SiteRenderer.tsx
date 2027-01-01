@@ -695,7 +695,7 @@ function renderSection(s: Section, ctx: Ctx, isAlt: boolean): ReactNode {
           <div className="ds-wrap">
             <Head title={c.title} sub={c.subtitle} />
             {!data.plans.length ? (
-              <p className="ds-empty">Os planos ativos aparecem aqui.</p>
+              <p className="ds-empty">Os planos ativos (menos os de R$ 0) aparecem aqui.</p>
             ) : s.variant === "tabela" ? (
               <div className="ds-rows">
                 {data.plans.map((p) => {

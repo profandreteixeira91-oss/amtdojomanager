@@ -164,15 +164,9 @@ function mensalidade(d: DadosChatbot, hoje: string): RespostaConsulta {
 }
 
 function horarios(d: DadosChatbot): RespostaConsulta {
-  if (d.recesso?.ativo)
-    return {
-      situacao: "ok",
-      acoes: [
-        texto(
-          `A academia está em recesso (${d.recesso.titulo}) até ${dia(d.recesso.fim)}. As aulas voltam em ${dia(proximoDia(d.recesso.fim))} 🙂`,
-        ),
-      ],
-    };
+  const avisoRecesso = d.recesso?.ativo
+    ? `A academia está em recesso (${d.recesso.titulo}) até ${dia(d.recesso.fim)}. As aulas voltam em ${dia(proximoDia(d.recesso.fim))} 🙂`
+    : null;
   const porUnidade =
     d.unidades.length > 1
       ? d.unidades.map((u) => ({ titulo: u.name, grade: weeklyGrade(d.turmas, u.id) }))
@@ -186,6 +180,14 @@ function horarios(d: DadosChatbot): RespostaConsulta {
       );
       return [u.titulo ? `📍 ${u.titulo}` : null, ...dias].filter(Boolean).join("\n\n");
     });
+  // No recesso: o aviso e, logo depois, a grade que vale na volta.
+  if (avisoRecesso)
+    return {
+      situacao: "ok",
+      acoes: blocos.length
+        ? [texto(avisoRecesso), texto(`Horários das aulas na volta:\n\n${blocos.join("\n\n")}`)]
+        : [texto(avisoRecesso)],
+    };
   if (!blocos.length)
     return { situacao: "vazio", acoes: [texto("A grade de horários ainda não foi cadastrada. A equipe te passa os horários.")] };
   const acoes: Acao[] = [texto(`Horários das aulas:\n\n${blocos.join("\n\n")}`)];
@@ -196,9 +198,9 @@ function horarios(d: DadosChatbot): RespostaConsulta {
   return { situacao: "ok", acoes };
 }
 
-function linhaGraduacao(a: AlunoChatbot, g: GraduacaoChatbot, varios: boolean): string {
-  const quem = varios ? `${primeiro(a.nome)}: ` : "";
-  const faixa = `${quem}faixa ${g.faixa}${g.grau > 0 ? `, ${g.grau}º grau` : ""}.`;
+function linhaGraduacao(a: AlunoChatbot, g: GraduacaoChatbot): string {
+  // Sempre com o nome: quem escreve muitas vezes é o responsável, e irmãos vêm na mesma resposta.
+  const faixa = `*${primeiro(a.nome)}* está na faixa ${g.faixa}${g.grau > 0 ? `, ${g.grau}º grau` : ""}.`;
   if (g.criterio !== "classes" && g.criterio !== "time")
     return `${faixa}\nA próxima graduação é ${g.criterio === "evaluation" ? "por avaliação" : "por mérito"}: quem decide é o professor.`;
   if (g.minAulas == null && g.minMeses == null)
@@ -221,10 +223,9 @@ function graduacao(d: DadosChatbot): RespostaConsulta {
       situacao: "vazio",
       acoes: [texto("Ainda não há faixa registrada no cadastro. A equipe confere para você 🙂")],
     };
-  const varios = alunos.length > 1;
   return {
     situacao: "ok",
-    acoes: [texto(comFaixa.map((a) => linhaGraduacao(a, a.graduacao!, varios)).join("\n\n"))],
+    acoes: [texto(comFaixa.map((a) => linhaGraduacao(a, a.graduacao!)).join("\n\n"))],
     variaveis: comFaixa.length === 1 ? { faixa: comFaixa[0].graduacao!.faixa } : undefined,
   };
 }

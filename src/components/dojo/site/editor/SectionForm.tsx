@@ -542,7 +542,7 @@ export function SectionForm({
             />
           </div>
           <FromSystem to="/dojo/app/plans" label="Abrir Planos">
-            Aparecem os planos ativos, com o botão para a matrícula online.
+            Aparecem os planos ativos (menos os de R$ 0, como bolsa), com o botão para a matrícula online.
           </FromSystem>
         </div>
       );

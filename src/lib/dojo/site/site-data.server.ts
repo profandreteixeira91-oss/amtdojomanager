@@ -59,6 +59,8 @@ export async function loadSiteData(
       .select("id, name, description, amount, enrollment_fee, frequency, custom_months, sort_order")
       .eq("owner_id", ownerId)
       .eq("active", true)
+      // Plano de R$ 0 (bolsa, gratuidade, cortesia) é interno da academia: não vai para o Site nem para o Chatbot.
+      .gt("amount", 0)
       .order("sort_order", { ascending: true })
       .order("amount", { ascending: true })
       .limit(40),

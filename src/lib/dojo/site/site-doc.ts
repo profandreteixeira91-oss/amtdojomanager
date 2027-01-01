@@ -171,7 +171,7 @@ export const SECTION_CATALOG: Record<
   },
   planos: {
     label: "Planos",
-    hint: "Os planos ativos, com o botão de matrícula",
+    hint: "Os planos ativos (menos os de R$ 0), com o botão de matrícula",
     variants: [
       { id: "cartoes", label: "Cartões" },
       { id: "tabela", label: "Tabela" },
