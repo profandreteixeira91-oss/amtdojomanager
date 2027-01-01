@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Check, Minus, X } from "lucide-react";
 import { Section, FadeIn } from "./Section";
 import { SAAS_PLANS } from "@/lib/dojo/saas-plans";
@@ -17,14 +18,30 @@ const partial = (text: string): Cell => ({ kind: "partial", text });
 const PRO = "Profissional e Premium";
 
 const COLUMNS = [
-  { key: "dojo", title: "AMT Dojo Manager", hint: "Feito para artes marciais" },
+  {
+    key: "dojo",
+    title: "AMT Dojo Manager",
+    short: "Dojo Manager",
+    hint: "Feito para artes marciais",
+  },
   {
     key: "fitness",
     title: "Sistemas de academia em geral",
+    short: "Sistemas de academia",
     hint: "Pensados para musculação e fitness",
   },
-  { key: "fight", title: "Apps simples para lutas", hint: "Cadastro, faixas e mensalidade" },
-  { key: "manual", title: "Planilha + WhatsApp", hint: "O controle feito à mão" },
+  {
+    key: "fight",
+    title: "Apps simples para lutas",
+    short: "Apps de luta",
+    hint: "Cadastro, faixas e mensalidade",
+  },
+  {
+    key: "manual",
+    title: "Planilha + WhatsApp",
+    short: "Planilha + WhatsApp",
+    hint: "O controle feito à mão",
+  },
 ] as const;
 
 type Row = { label: string; cells: [Cell, Cell, Cell, Cell] };
@@ -142,6 +159,74 @@ function CellView({ cell, highlight }: { cell: Cell; highlight: boolean }) {
   );
 }
 
+/**
+ * Celular e tablet: a tabela de 5 colunas não cabe. Mostra o Dojo Manager lado a lado com UMA alternativa por vez,
+ * escolhida nos botões do topo; cada recurso vira um bloco com o nome em cima e as duas respostas embaixo.
+ */
+function MobileComparison() {
+  const [rival, setRival] = useState<1 | 2 | 3>(1);
+  const other = COLUMNS[rival];
+  return (
+    <div className="lg:hidden">
+      <p className="mb-2 text-center text-xs font-medium text-[#111111]/55">
+        Compare o Dojo Manager com:
+      </p>
+      <div
+        role="tablist"
+        aria-label="Comparar com"
+        className="grid grid-cols-3 gap-1 rounded-2xl bg-[#111111]/[0.06] p-1"
+      >
+        {([1, 2, 3] as const).map((index) => {
+          const active = index === rival;
+          return (
+            <button
+              key={COLUMNS[index].key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setRival(index)}
+              className={`min-h-11 rounded-xl px-1.5 text-xs font-semibold leading-tight transition-colors ${active ? "bg-white text-[#111111] shadow-sm" : "text-[#111111]/60"}`}
+            >
+              {COLUMNS[index].short}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm">
+        <div className="grid grid-cols-2">
+          <div className="bg-[#C1121F] px-4 py-4 text-white">
+            <p className="text-sm font-bold leading-tight">{COLUMNS[0].title}</p>
+            <p className="mt-1 text-xs text-white/80">{COLUMNS[0].hint}</p>
+          </div>
+          <div className="bg-[#111111]/[0.04] px-4 py-4">
+            <p className="text-sm font-bold leading-tight text-[#111111]">{other.title}</p>
+            <p className="mt-1 text-xs text-[#111111]/55">{other.hint}</p>
+          </div>
+        </div>
+        <ul>
+          {ROWS.map((row) => (
+            <li key={row.label} className="border-t border-black/5 px-4 py-3.5">
+              <p className="text-sm font-semibold leading-snug text-[#111111]">{row.label}</p>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                <CellView cell={row.cells[0]} highlight />
+                <CellView cell={row.cells[rival]} highlight={false} />
+              </div>
+            </li>
+          ))}
+          <li className="border-t border-black/10 px-4 py-4">
+            <p className="text-sm font-semibold text-[#111111]">Preço</p>
+            <div className="mt-2 grid grid-cols-2 gap-3 text-sm leading-snug">
+              <p className="font-bold text-[#C1121F]">{PRICE_ROW[0]}</p>
+              <p className="text-[#111111]/70">{PRICE_ROW[rival]}</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 /** Seção "Comparativo" da landing: o Dojo Manager frente aos tipos de sistema usados hoje pelas academias. */
 export function Comparison() {
   return (
@@ -152,7 +237,8 @@ export function Comparison() {
       description="Sistemas de academia comuns foram feitos para a musculação. Apps simples resolvem só o cadastro. A planilha toma o seu tempo. Veja a diferença."
     >
       <FadeIn>
-        <div className="overflow-x-auto rounded-3xl border border-black/10 bg-white shadow-sm">
+        <MobileComparison />
+        <div className="hidden overflow-x-auto rounded-3xl border border-black/10 bg-white shadow-sm lg:block">
           <table className="w-full min-w-[56rem] border-collapse text-left">
             <caption className="sr-only">
               Comparativo entre o AMT Dojo Manager e outros tipos de sistema para academias
