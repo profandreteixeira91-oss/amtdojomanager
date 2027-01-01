@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LegalPage } from "@/components/dojo/legal/LegalPage";
 import { DOJO_LEGAL } from "@/lib/dojo/legal";
 import { dojoPageHead } from "@/lib/dojo/seo";
+import { openCookieSettings } from "@/lib/cookie-consent";
 
 export const Route = createFileRoute("/dojo/privacidade")({
   head: () =>
@@ -111,8 +112,18 @@ function PrivacyPage() {
 
       <h2>10. Cookies e armazenamento local</h2>
       <p>
-        Usamos cookies e armazenamento do navegador necessários para manter a sessão, lembrar preferências e medir visitas
-        (incluindo o Pixel da Meta).
+        <strong>Essenciais</strong> (sempre ligados): cookies e armazenamento do navegador que mantêm a sessão, a segurança e
+        as suas preferências. Também contamos as visitas das páginas públicas de forma anônima, sem cookie, sem IP e sem
+        identificar a pessoa.
+      </p>
+      <p>
+        <strong>Marketing</strong> (só com o seu consentimento): o Pixel da Meta (Facebook e Instagram), que mede quem chegou
+        pelos nossos anúncios. Ele só é carregado depois que você clica em "Aceitar" no aviso de cookies. Você pode recusar
+        ou mudar a escolha quando quiser em{" "}
+        <a href="#cookies" onClick={openCookieSettings}>
+          Preferências de cookies
+        </a>
+        , no rodapé do site.
       </p>
 
       <h2>11. Alterações</h2>

@@ -18,6 +18,8 @@ import { DOJO_HOST, DOJO_HOSTS, DOJO_SHARED_PATH_PREFIXES, isDojoHostname, isDoj
 import { DOJO_OG_IMAGE, DOJO_SITE_DESCRIPTION, DOJO_SITE_NAME } from "@/lib/dojo/seo";
 import { ScreenRouteError } from "@/components/common/route-error";
 import { DojoVisitTracker } from "@/components/dojo/DojoVisitTracker";
+import { CookieBanner } from "@/components/common/CookieBanner";
+import { pixelBootScript } from "@/lib/cookie-consent";
 
 function NotFoundComponent() {
   return (
@@ -106,20 +108,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           ]),
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      ...(isSite ? [] : [{ rel: "preconnect", href: "https://connect.facebook.net" }]),
       { rel: "stylesheet", href: FONT_INTER },
       // As fontes decorativas (certificados, contratos, loja) pesam no carregamento; as páginas públicas não usam.
       ...(isSite || matches.some((match) => PUBLIC_PAGE_IDS.has(match.routeId)) ? [] : [{ rel: "stylesheet", href: FONT_DECORATIVE }]),
     ],
-    // O pixel da Meta é do Dojo Manager: no site da academia, não.
-    scripts: isSite ? [] : [
-      {
-        children:
-          "!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','" +
-          META_PIXEL_ID +
-          "');fbq('track','PageView');",
-      },
-    ],
+    // O pixel da Meta é do Dojo Manager: no site da academia, não. E só carrega depois do "Aceitar" do banner de
+    // cookies (src/lib/cookie-consent.ts).
+    scripts: isSite ? [] : [{ children: pixelBootScript(META_PIXEL_ID) }],
     };
   },
   shellComponent: RootShell,
@@ -143,13 +138,6 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {!isSite && (
-          <noscript
-            dangerouslySetInnerHTML={{
-              __html: `<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1" alt="" />`,
-            }}
-          />
-        )}
         {children}
         <Scripts />
       </body>
@@ -204,6 +192,10 @@ function RootComponent() {
   useDojoDomainRouting();
   useMetaPixelPageViews();
   const isSite = useIsSitePage();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // O banner fica nas páginas públicas; no painel, no portal da equipe, no App do Aluno, na área do parceiro e no
+  // site da academia (que não tem pixel) ele não aparece, e o pixel só carrega se a pessoa já aceitou antes.
+  const showCookieBanner = !isSite && !/^\/(dojo\/app|dojo\/staff|app|parceiro)(\/|$)/.test(pathname);
   useEffect(() => {
     if (typeof window === "undefined") return;
     // O PWA (App do Aluno) é do Dojo: no site da academia, não instala service worker.
@@ -218,6 +210,7 @@ function RootComponent() {
           <TooltipProvider delayDuration={200}>
             <Outlet />
             <DojoVisitTracker />
+            <CookieBanner showBanner={showCookieBanner} privacyHref="/dojo/privacidade" />
             <Toaster richColors position="top-right" />
           </TooltipProvider>
         </AuthProvider>

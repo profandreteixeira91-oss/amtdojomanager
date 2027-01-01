@@ -275,6 +275,12 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   Control Center com a origem "Chat do site" e a página. Ao mudar o chat num dos dois sites, mude no outro.
 - Ids do banco nos validadores: `z.guid()`, nunca `z.string().uuid()` (o lint barra). O Postgres aceita qualquer
   8-4-4-4-12 e há contas com ids antigos como `33333333-0000-0000-0000-000000000001`, que o `uuid()` do Zod 4 recusa.
+- Cookies (LGPD e guia da ANPD, 31/12/2026): o Pixel da Meta só carrega depois do "Aceitar" do banner
+  (`CookieBanner`, `src/lib/cookie-consent.ts`: o `pixelBootScript` do `__root.tsx` carrega o pixel se a escolha guardada
+  aceitou). Sem aceite o `fbq` não existe: chame sempre `fbq?.(...)`. Aceitar e Rejeitar têm o mesmo peso; o rodapé leva
+  "Preferências de cookies". O banner não aparece no painel, no portal da equipe, no App do Aluno, na área do parceiro
+  nem no site da academia. Ferramenta nova de marketing ou medição com cookie entra na categoria Marketing (ou numa nova),
+  sobe `CONSENT_VERSION` e atualiza a Política de Privacidade.
 - Segredos de servidor ficam em `.env.local` (fora do Git) ou nos segredos da hospedagem — nunca no
   `.env` versionado e nunca com prefixo `VITE_`.
 - Hooks internos (`/api/public/hooks/*` chamados por cron/trigger) usam `checkInternalHookAuth`
