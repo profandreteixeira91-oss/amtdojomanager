@@ -27,15 +27,22 @@ const httpUrl = (v: unknown): string | null => {
   return s && /^https:\/\//.test(s) ? s : null;
 };
 
-/** Dados do site de um dono; null se a academia ainda não tem endereço público (slug). */
-export async function loadSiteData(admin: Admin, ownerId: string): Promise<SiteData | null> {
+/**
+ * Dados do site de um dono; null se a academia ainda não tem endereço público (slug). `semEndereco`: devolve mesmo sem
+ * slug (o chatbot da academia usa a grade e os planos, e não precisa do endereço público).
+ */
+export async function loadSiteData(
+  admin: Admin,
+  ownerId: string,
+  opts: { semEndereco?: boolean } = {},
+): Promise<SiteData | null> {
   const { data: p, error } = await admin
     .from("dojo_academy_profile")
     .select(PROFILE_COLUMNS)
     .eq("owner_id", ownerId)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!p?.slug) return null;
+  if (!p?.slug && !(opts.semEndereco && p)) return null;
 
   const [classesRes, plansRes, unitsRes] = await Promise.all([
     admin
@@ -129,7 +136,7 @@ export async function loadSiteData(admin: Admin, ownerId: string): Promise<SiteD
   const street = clean(p.address);
   return {
     academy: {
-      slug: p.slug,
+      slug: p.slug ?? "",
       name: clean(p.trade_name) ?? clean(p.legal_name) ?? "Academia",
       logoUrl: httpUrl(p.logo_url),
       primary: hex(p.brand_primary),

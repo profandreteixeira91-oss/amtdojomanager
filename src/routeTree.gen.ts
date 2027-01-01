@@ -84,6 +84,7 @@ import { Route as DojoAppApkVersionsRouteImport } from './routes/dojo.app.apk-ve
 import { Route as DojoAppBeltStudioRouteImport } from './routes/dojo.app.belt-studio'
 import { Route as DojoAppBeltsRouteImport } from './routes/dojo.app.belts'
 import { Route as DojoAppCertificatesRouteImport } from './routes/dojo.app.certificates'
+import { Route as DojoAppChatbotRouteImport } from './routes/dojo.app.chatbot'
 import { Route as DojoAppCheckinRouteImport } from './routes/dojo.app.checkin'
 import { Route as DojoAppClassesRouteImport } from './routes/dojo.app.classes'
 import { Route as DojoAppCompetitionsRouteImport } from './routes/dojo.app.competitions'
@@ -140,6 +141,8 @@ import { Route as AppStudentCompetitionsIdRouteImport } from './routes/app._stud
 import { Route as AppStudentDocumentsIndexRouteImport } from './routes/app._student.documents.index'
 import { Route as AppStudentDocumentsIdRouteImport } from './routes/app._student.documents.$id'
 import { Route as AppStudentInvoiceIdRouteImport } from './routes/app._student.invoice.$id'
+import { Route as DojoAppChatbotIndexRouteImport } from './routes/dojo.app.chatbot.index'
+import { Route as DojoAppChatbotIdRouteImport } from './routes/dojo.app.chatbot.$id'
 import { Route as DojoAppCompetitionsIndexRouteImport } from './routes/dojo.app.competitions.index'
 import { Route as DojoAppCompetitionsIdRouteImport } from './routes/dojo.app.competitions.$id'
 import { Route as DojoAppContractTemplatesIndexRouteImport } from './routes/dojo.app.contract-templates.index'
@@ -587,6 +590,11 @@ const DojoAppCertificatesRoute = DojoAppCertificatesRouteImport.update({
   path: '/certificates',
   getParentRoute: () => DojoAppRoute,
 } as any)
+const DojoAppChatbotRoute = DojoAppChatbotRouteImport.update({
+  id: '/chatbot',
+  path: '/chatbot',
+  getParentRoute: () => DojoAppRoute,
+} as any)
 const DojoAppCheckinRoute = DojoAppCheckinRouteImport.update({
   id: '/checkin',
   path: '/checkin',
@@ -882,6 +890,16 @@ const AppStudentInvoiceIdRoute = AppStudentInvoiceIdRouteImport.update({
   id: '/invoice/$id',
   path: '/invoice/$id',
   getParentRoute: () => AppStudentRoute,
+} as any)
+const DojoAppChatbotIndexRoute = DojoAppChatbotIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DojoAppChatbotRoute,
+} as any)
+const DojoAppChatbotIdRoute = DojoAppChatbotIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => DojoAppChatbotRoute,
 } as any)
 const DojoAppCompetitionsIndexRoute =
   DojoAppCompetitionsIndexRouteImport.update({
@@ -1294,6 +1312,7 @@ export interface FileRoutesByFullPath {
   '/dojo/app/belt-studio': typeof DojoAppBeltStudioRoute
   '/dojo/app/belts': typeof DojoAppBeltsRoute
   '/dojo/app/certificates': typeof DojoAppCertificatesRoute
+  '/dojo/app/chatbot': typeof DojoAppChatbotRouteWithChildren
   '/dojo/app/checkin': typeof DojoAppCheckinRoute
   '/dojo/app/classes': typeof DojoAppClassesRoute
   '/dojo/app/competitions': typeof DojoAppCompetitionsRouteWithChildren
@@ -1350,6 +1369,7 @@ export interface FileRoutesByFullPath {
   '/app/competitions/$id': typeof AppStudentCompetitionsIdRoute
   '/app/documents/$id': typeof AppStudentDocumentsIdRoute
   '/app/invoice/$id': typeof AppStudentInvoiceIdRoute
+  '/dojo/app/chatbot/$id': typeof DojoAppChatbotIdRoute
   '/dojo/app/competitions/$id': typeof DojoAppCompetitionsIdRoute
   '/dojo/app/contract-templates/$id': typeof DojoAppContractTemplatesIdRoute
   '/dojo/app/contracts/issued': typeof DojoAppContractsIssuedRouteWithChildren
@@ -1388,6 +1408,7 @@ export interface FileRoutesByFullPath {
   '/dojo/staff/store': typeof DojoStaffPortalStoreRoute
   '/dojo/staff/students': typeof DojoStaffPortalStudentsRoute
   '/app/documents/': typeof AppStudentDocumentsIndexRoute
+  '/dojo/app/chatbot/': typeof DojoAppChatbotIndexRoute
   '/dojo/app/competitions/': typeof DojoAppCompetitionsIndexRoute
   '/dojo/app/contract-templates/': typeof DojoAppContractTemplatesIndexRoute
   '/dojo/app/contracts/': typeof DojoAppContractsIndexRoute
@@ -1531,6 +1552,7 @@ export interface FileRoutesByTo {
   '/app/competitions/$id': typeof AppStudentCompetitionsIdRoute
   '/app/documents/$id': typeof AppStudentDocumentsIdRoute
   '/app/invoice/$id': typeof AppStudentInvoiceIdRoute
+  '/dojo/app/chatbot/$id': typeof DojoAppChatbotIdRoute
   '/dojo/app/competitions/$id': typeof DojoAppCompetitionsIdRoute
   '/dojo/app/contract-templates/$id': typeof DojoAppContractTemplatesIdRoute
   '/dojo/app/contracts/issued': typeof DojoAppContractsIssuedRouteWithChildren
@@ -1567,6 +1589,7 @@ export interface FileRoutesByTo {
   '/dojo/staff/store': typeof DojoStaffPortalStoreRoute
   '/dojo/staff/students': typeof DojoStaffPortalStudentsRoute
   '/app/documents': typeof AppStudentDocumentsIndexRoute
+  '/dojo/app/chatbot': typeof DojoAppChatbotIndexRoute
   '/dojo/app/competitions': typeof DojoAppCompetitionsIndexRoute
   '/dojo/app/contract-templates': typeof DojoAppContractTemplatesIndexRoute
   '/dojo/app/contracts': typeof DojoAppContractsIndexRoute
@@ -1668,6 +1691,7 @@ export interface FileRoutesById {
   '/dojo/app/belt-studio': typeof DojoAppBeltStudioRoute
   '/dojo/app/belts': typeof DojoAppBeltsRoute
   '/dojo/app/certificates': typeof DojoAppCertificatesRoute
+  '/dojo/app/chatbot': typeof DojoAppChatbotRouteWithChildren
   '/dojo/app/checkin': typeof DojoAppCheckinRoute
   '/dojo/app/classes': typeof DojoAppClassesRoute
   '/dojo/app/competitions': typeof DojoAppCompetitionsRouteWithChildren
@@ -1724,6 +1748,7 @@ export interface FileRoutesById {
   '/app/_student/competitions/$id': typeof AppStudentCompetitionsIdRoute
   '/app/_student/documents/$id': typeof AppStudentDocumentsIdRoute
   '/app/_student/invoice/$id': typeof AppStudentInvoiceIdRoute
+  '/dojo/app/chatbot/$id': typeof DojoAppChatbotIdRoute
   '/dojo/app/competitions/$id': typeof DojoAppCompetitionsIdRoute
   '/dojo/app/contract-templates/$id': typeof DojoAppContractTemplatesIdRoute
   '/dojo/app/contracts/issued': typeof DojoAppContractsIssuedRouteWithChildren
@@ -1762,6 +1787,7 @@ export interface FileRoutesById {
   '/dojo/staff/_portal/store': typeof DojoStaffPortalStoreRoute
   '/dojo/staff/_portal/students': typeof DojoStaffPortalStudentsRoute
   '/app/_student/documents/': typeof AppStudentDocumentsIndexRoute
+  '/dojo/app/chatbot/': typeof DojoAppChatbotIndexRoute
   '/dojo/app/competitions/': typeof DojoAppCompetitionsIndexRoute
   '/dojo/app/contract-templates/': typeof DojoAppContractTemplatesIndexRoute
   '/dojo/app/contracts/': typeof DojoAppContractsIndexRoute
@@ -1863,6 +1889,7 @@ export interface FileRouteTypes {
     | '/dojo/app/belt-studio'
     | '/dojo/app/belts'
     | '/dojo/app/certificates'
+    | '/dojo/app/chatbot'
     | '/dojo/app/checkin'
     | '/dojo/app/classes'
     | '/dojo/app/competitions'
@@ -1919,6 +1946,7 @@ export interface FileRouteTypes {
     | '/app/competitions/$id'
     | '/app/documents/$id'
     | '/app/invoice/$id'
+    | '/dojo/app/chatbot/$id'
     | '/dojo/app/competitions/$id'
     | '/dojo/app/contract-templates/$id'
     | '/dojo/app/contracts/issued'
@@ -1957,6 +1985,7 @@ export interface FileRouteTypes {
     | '/dojo/staff/store'
     | '/dojo/staff/students'
     | '/app/documents/'
+    | '/dojo/app/chatbot/'
     | '/dojo/app/competitions/'
     | '/dojo/app/contract-templates/'
     | '/dojo/app/contracts/'
@@ -2100,6 +2129,7 @@ export interface FileRouteTypes {
     | '/app/competitions/$id'
     | '/app/documents/$id'
     | '/app/invoice/$id'
+    | '/dojo/app/chatbot/$id'
     | '/dojo/app/competitions/$id'
     | '/dojo/app/contract-templates/$id'
     | '/dojo/app/contracts/issued'
@@ -2136,6 +2166,7 @@ export interface FileRouteTypes {
     | '/dojo/staff/store'
     | '/dojo/staff/students'
     | '/app/documents'
+    | '/dojo/app/chatbot'
     | '/dojo/app/competitions'
     | '/dojo/app/contract-templates'
     | '/dojo/app/contracts'
@@ -2236,6 +2267,7 @@ export interface FileRouteTypes {
     | '/dojo/app/belt-studio'
     | '/dojo/app/belts'
     | '/dojo/app/certificates'
+    | '/dojo/app/chatbot'
     | '/dojo/app/checkin'
     | '/dojo/app/classes'
     | '/dojo/app/competitions'
@@ -2292,6 +2324,7 @@ export interface FileRouteTypes {
     | '/app/_student/competitions/$id'
     | '/app/_student/documents/$id'
     | '/app/_student/invoice/$id'
+    | '/dojo/app/chatbot/$id'
     | '/dojo/app/competitions/$id'
     | '/dojo/app/contract-templates/$id'
     | '/dojo/app/contracts/issued'
@@ -2330,6 +2363,7 @@ export interface FileRouteTypes {
     | '/dojo/staff/_portal/store'
     | '/dojo/staff/_portal/students'
     | '/app/_student/documents/'
+    | '/dojo/app/chatbot/'
     | '/dojo/app/competitions/'
     | '/dojo/app/contract-templates/'
     | '/dojo/app/contracts/'
@@ -2929,6 +2963,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DojoAppCertificatesRouteImport
       parentRoute: typeof DojoAppRoute
     }
+    '/dojo/app/chatbot': {
+      id: '/dojo/app/chatbot'
+      path: '/chatbot'
+      fullPath: '/dojo/app/chatbot'
+      preLoaderRoute: typeof DojoAppChatbotRouteImport
+      parentRoute: typeof DojoAppRoute
+    }
     '/dojo/app/checkin': {
       id: '/dojo/app/checkin'
       path: '/checkin'
@@ -3320,6 +3361,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/invoice/$id'
       preLoaderRoute: typeof AppStudentInvoiceIdRouteImport
       parentRoute: typeof AppStudentRoute
+    }
+    '/dojo/app/chatbot/': {
+      id: '/dojo/app/chatbot/'
+      path: '/'
+      fullPath: '/dojo/app/chatbot/'
+      preLoaderRoute: typeof DojoAppChatbotIndexRouteImport
+      parentRoute: typeof DojoAppChatbotRoute
+    }
+    '/dojo/app/chatbot/$id': {
+      id: '/dojo/app/chatbot/$id'
+      path: '/$id'
+      fullPath: '/dojo/app/chatbot/$id'
+      preLoaderRoute: typeof DojoAppChatbotIdRouteImport
+      parentRoute: typeof DojoAppChatbotRoute
     }
     '/dojo/app/competitions/': {
       id: '/dojo/app/competitions/'
@@ -3862,6 +3917,20 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface DojoAppChatbotRouteChildren {
+  DojoAppChatbotIdRoute: typeof DojoAppChatbotIdRoute
+  DojoAppChatbotIndexRoute: typeof DojoAppChatbotIndexRoute
+}
+
+const DojoAppChatbotRouteChildren: DojoAppChatbotRouteChildren = {
+  DojoAppChatbotIdRoute: DojoAppChatbotIdRoute,
+  DojoAppChatbotIndexRoute: DojoAppChatbotIndexRoute,
+}
+
+const DojoAppChatbotRouteWithChildren = DojoAppChatbotRoute._addFileChildren(
+  DojoAppChatbotRouteChildren,
+)
+
 interface DojoAppCompetitionsRouteChildren {
   DojoAppCompetitionsIdRoute: typeof DojoAppCompetitionsIdRoute
   DojoAppCompetitionsIndexRoute: typeof DojoAppCompetitionsIndexRoute
@@ -4068,6 +4137,7 @@ interface DojoAppRouteChildren {
   DojoAppBeltStudioRoute: typeof DojoAppBeltStudioRoute
   DojoAppBeltsRoute: typeof DojoAppBeltsRoute
   DojoAppCertificatesRoute: typeof DojoAppCertificatesRoute
+  DojoAppChatbotRoute: typeof DojoAppChatbotRouteWithChildren
   DojoAppCheckinRoute: typeof DojoAppCheckinRoute
   DojoAppClassesRoute: typeof DojoAppClassesRoute
   DojoAppCompetitionsRoute: typeof DojoAppCompetitionsRouteWithChildren
@@ -4116,6 +4186,7 @@ const DojoAppRouteChildren: DojoAppRouteChildren = {
   DojoAppBeltStudioRoute: DojoAppBeltStudioRoute,
   DojoAppBeltsRoute: DojoAppBeltsRoute,
   DojoAppCertificatesRoute: DojoAppCertificatesRoute,
+  DojoAppChatbotRoute: DojoAppChatbotRouteWithChildren,
   DojoAppCheckinRoute: DojoAppCheckinRoute,
   DojoAppClassesRoute: DojoAppClassesRoute,
   DojoAppCompetitionsRoute: DojoAppCompetitionsRouteWithChildren,

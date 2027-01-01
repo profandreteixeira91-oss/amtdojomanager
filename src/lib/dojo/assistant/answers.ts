@@ -1330,6 +1330,31 @@ Na mesma aba você tira o site do ar (o rascunho fica salvo) ou cancela a assina
     relacionadas: ["site-academia"],
   },
   {
+    id: "chatbot",
+    tema: "Comercial",
+    perguntas: [
+      "Como monto o chatbot da academia?",
+      "chatbot",
+      "robô de atendimento",
+      "atendimento automático no WhatsApp",
+      "responder os alunos sozinho",
+      "fluxo de atendimento",
+      "menu automático para os alunos",
+      "o aluno pergunta a mensalidade sozinho",
+      "testar o chatbot",
+    ],
+    resposta: `Em [Chatbot](/dojo/app/chatbot) (menu Comercial) você monta o atendimento automático da academia. Ele não usa IA: segue o caminho que você desenhar e responde com os dados do sistema.
+1. Clique em **Usar o modelo pronto**: o fluxo já vem com o menu (mensalidade e PIX, horários das aulas, graduação e faixa, planos e valores, aula experimental e falar com a equipe). Ou comece em branco.
+2. Clique em **Editar**. Arraste blocos da coluna **Blocos** (mensagem, menu, pergunta, condição, transferir, encerrar) e ligue as saídas. O rascunho salva sozinho; **Organizar** arruma o desenho.
+3. O bloco **Consulta ao sistema** responde com os dados da academia: mensalidade em aberto com o PIX (QR e copia e cola, da chave de Financeiro › Formas de pagamento), a grade de horários (avisa o recesso), a graduação do aluno (aulas e meses desde a última e o que falta), os planos e o pedido de aula experimental. Ele tem três saídas: respondeu, nada encontrado e sem cadastro.
+4. Clique em **Testar** e, no alto do simulador, troque “Contato sem cadastro (interessado)” por um aluno: o simulador responde com os dados de verdade dele, sem gravar nada e sem mandar mensagem. O aluno é reconhecido pelo celular da ficha (ou do responsável).
+5. Clique em **Publicar**. Se faltar algo (uma saída sem ligar, uma consulta sem escolher), o sistema mostra as pendências.
+
+Por enquanto o chatbot é montado e testado aqui; ligar no WhatsApp da academia ainda não está disponível.`,
+    tela: "/dojo/app/chatbot",
+    relacionadas: ["site-academia"],
+  },
+  {
     id: "loja",
     tema: "Comercial",
     perguntas: [

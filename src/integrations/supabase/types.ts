@@ -4003,6 +4003,43 @@ export type Database = {
           },
         ]
       }
+      dojo_chatbot_flows: {
+        Row: {
+          active: boolean
+          created_at: string
+          draft: NonNullable<Json>
+          id: string
+          name: string
+          owner_id: string
+          published: Json | null
+          published_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          draft: NonNullable<Json>
+          id?: string
+          name: string
+          owner_id: string
+          published?: Json | null
+          published_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          draft?: NonNullable<Json>
+          id?: string
+          name?: string
+          owner_id?: string
+          published?: Json | null
+          published_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dojo_checkin_settings: {
         Row: {
           allow_admin_exception: boolean

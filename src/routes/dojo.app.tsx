@@ -55,6 +55,7 @@ import {
   MessageCircle,
   Lock,
   Globe,
+  Bot,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -203,6 +204,7 @@ const nav: { label: string; items: NavItem[] }[] = [
     label: "Comercial",
     items: [
       { to: "/dojo/app/site", label: "Site da academia", icon: Globe },
+      { to: "/dojo/app/chatbot", label: "Chatbot", icon: Bot },
       { to: "/dojo/app/store", label: "AMT Store", icon: ShoppingBag },
       { to: "/dojo/app/sales", label: "Vendas avulsas", icon: ShoppingCart },
     ],
@@ -273,6 +275,7 @@ const routeTitles: Array<{ match: (p: string) => boolean; title: string; subtitl
   { match: (p) => p.startsWith("/dojo/app/subscription"), title: "Assinatura AMT", subtitle: "Plano mensal do sistema" },
   { match: (p) => p.startsWith("/dojo/app/indicacao"), title: "Indique e ganhe", subtitle: "Seu link e seus meses grátis" },
   { match: (p) => p.startsWith("/dojo/app/site"), title: "Site da academia", subtitle: "Sua página na internet, com grade, planos e matrícula" },
+  { match: (p) => p.startsWith("/dojo/app/chatbot"), title: "Chatbot", subtitle: "Atendimento automático dos alunos, sem IA" },
   { match: (p) => p.startsWith("/dojo/app/integrations"), title: "AMT Pay", subtitle: "Central financeira do dojo" },
   { match: (p) => p.startsWith("/dojo/app/student-app-qr"), title: "QR do App do Aluno", subtitle: "Imprima e distribua para os alunos" },
   { match: (p) => p.startsWith("/dojo/app/whatsapp"), title: "WhatsApp", subtitle: "Notificações dos alunos pelo WhatsApp da academia" },

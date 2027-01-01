@@ -262,6 +262,16 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   site sai do ar sozinho 5 dias depois do vencimento sem pagamento (`siteSubscriptionLive`). Fotos em `dojo-brand`,
   pasta `<dono>/site/`. Seção, bloco ou modelo novo: atualize o catálogo, a validação, o renderizador e as entradas
   `site-academia`, `site-editor` e `site-dominio` do Assistente.
+- Chatbot da academia (Comercial › Chatbot, `/dojo/app/chatbot`, decisões do dono em 01/01/2027): fluxograma sem IA,
+  o mesmo motor e editor do AMT Assist, vindos do pacote `@amtsistemas/atendimento` (fonte em `pacotes/atendimento` do
+  repositório amtsistemas; mudar o motor ou o editor é lá, publicar versão nova e atualizar aqui). Fluxos em
+  `dojo_chatbot_flows` (rascunho e publicado, por dono). O bloco Consulta ao sistema responde com os dados da academia
+  pelas fontes de `src/lib/dojo/chatbot/consultas.ts` (função pura: mensalidade e PIX, horários, graduação, planos e aula
+  experimental); `chatbot.server.ts` só busca as linhas. O aluno é reconhecido pelo celular da ficha ou do responsável
+  (`phoneKey`); aluno cancelado ou trancado é tratado como interessado, menos na mensalidade em aberto. O PIX sai da chave de Formas de pagamento e só cobre a
+  fatura que aceita PIX e não tem cobrança do Asaas; a graduação usa `graduation-progress.ts` (a mesma regra da tela de
+  Graduações). O simulador usa os dados de verdade e não grava nada. Fonte nova entra em `FONTES_CHATBOT`, em
+  `responderConsulta` e na entrada `chatbot` do Assistente. Ligar no WhatsApp da academia ainda não existe (fase 3).
 - Selo "Desenvolvido pela AMT Sistemas" (divulgação orgânica da AMT Sistemas): `MadeByAmt`
   (`src/components/common/MadeByAmt.tsx`, link e UTM em `src/lib/amt-sistemas.ts`) no rodapé do site, nas ferramentas,
   no rodapé da barra lateral do painel e no login do App do Aluno. Cada lugar tem o seu `utm_source` (`utm_medium=selo`),
