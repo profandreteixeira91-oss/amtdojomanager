@@ -165,10 +165,12 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
-    id: "2027-01-01-chatbot",
-    title: "Novidade: chatbot da academia no WhatsApp",
+    // Mesmo dia do chatbot: a janela mostra só o pacote do topo, então a turma reservada entrou neste pacote (id novo
+    // para abrir de novo para quem já tinha visto o do chatbot, que era "2027-01-01-chatbot").
+    id: "2027-01-01-turma-reservada",
+    title: "Novidades: chatbot da academia e turma reservada",
     intro:
-      "Um robô que atende no WhatsApp da academia com o menu que você monta e responde com os dados do sistema. Não usa IA: responde só o que está no fluxo e nos seus dados.",
+      "Um robô que atende no WhatsApp da academia com o menu que você monta e responde com os dados do sistema. Não usa IA: responde só o que está no fluxo e nos seus dados. E agora você escolhe quais turmas aparecem para o público.",
     sections: [
       {
         title: "Comercial › Chatbot",
@@ -181,7 +183,7 @@ export const WHATS_NEW: WhatsNewRelease[] = [
           },
           {
             title: "Respostas com os dados de verdade",
-            text: "O aluno (ou o responsável) é reconhecido pelo celular da ficha: recebe a mensalidade em aberto com o PIX da sua chave, a grade (ou o aviso de recesso), a faixa e o que falta para a próxima graduação. Quem pede aula experimental vira aluno experimental e você recebe o aviso.",
+            text: "O aluno (ou o responsável) é reconhecido pelo celular da ficha: recebe a mensalidade em aberto com o PIX da sua chave, a grade (no recesso, o aviso da volta e a grade), a faixa e o que falta para a próxima graduação. Os planos de R$ 0, como bolsa, não aparecem. Quem pede aula experimental vira aluno experimental e você recebe o aviso.",
             to: "/dojo/app/chatbot",
             fresh: true,
           },
@@ -201,6 +203,17 @@ export const WHATS_NEW: WhatsNewRelease[] = [
             title: "Incluso no Premium",
             text: "No Premium o robô no WhatsApp vem incluso. No Essencial e no Profissional ele é uma assinatura à parte de R$ 49,90 por mês ou R$ 499 por ano. Montar e testar é livre em todos os planos.",
             to: "/dojo/app/chatbot",
+            fresh: true,
+          },
+        ],
+      },
+      {
+        title: "Turmas",
+        items: [
+          {
+            title: "Turma reservada: fora do site e do chatbot",
+            text: "Aula particular com o nome do aluno não precisa aparecer para o público. Edite a turma e desligue “Mostrar no site e no chatbot”: ela sai da grade do Site da academia e dos horários do Chatbot e continua normal na agenda, na presença e no app de quem está nela.",
+            to: "/dojo/app/classes",
             fresh: true,
           },
         ],
