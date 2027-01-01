@@ -9,11 +9,17 @@ type Props = {
   children?: ReactNode;
   className?: string;
   align?: "left" | "center";
+  /**
+   * Mesmo fundo da seção de cima: só a margem de baixo dela separa as duas (sem isso as duas margens somam ~224px
+   * de branco vazio no computador). Faixas de fundo diferente mantêm as duas margens.
+   */
+  flush?: boolean;
 };
 
-export function Section({ id, eyebrow, title, description, children, className = "", align = "center" }: Props) {
+export function Section({ id, eyebrow, title, description, children, className = "", align = "center", flush = false }: Props) {
+  const spacing = flush ? "pt-6 pb-14 md:pt-10 md:pb-28" : "py-14 md:py-28";
   return (
-    <section id={id} className={`px-4 py-14 md:px-6 md:py-28 ${className}`}>
+    <section id={id} className={`px-4 md:px-6 ${spacing} ${className}`}>
       <div className="mx-auto max-w-7xl">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

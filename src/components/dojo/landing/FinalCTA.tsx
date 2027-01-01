@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 
 export function FinalCTA() {
   return (
-    <section id="cta" className="px-4 py-14 md:px-6 md:py-24">
+    <section id="cta" className="px-4 pb-14 pt-2 md:px-6 md:pb-24 md:pt-4">
       <div className="mx-auto max-w-5xl rounded-3xl bg-[#111111] px-6 py-14 text-center text-white md:px-16 md:py-20">
         <h2 className="text-3xl font-bold tracking-tight md:text-5xl">
           Leve a gestão do seu dojo para outro nível.

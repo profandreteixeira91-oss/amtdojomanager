@@ -149,7 +149,7 @@ function Shot({ story }: { story: Story }) {
 
 export function FeatureStories() {
   return (
-    <section id="recursos" className="scroll-mt-20 px-4 py-16 md:px-6 md:py-28">
+    <section id="recursos" className="scroll-mt-20 px-4 pb-16 pt-6 md:px-6 md:pb-28 md:pt-10">
       <div className="mx-auto max-w-3xl text-center">
         <span className="inline-block rounded-full border border-[#C1121F]/20 bg-[#C1121F]/5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#C1121F]">
           Na prática

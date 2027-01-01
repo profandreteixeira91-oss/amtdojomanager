@@ -56,6 +56,7 @@ const TOOLS: FreeTool[] = [
 export function FreeTools() {
   return (
     <Section
+      flush
       id="ferramentas"
       eyebrow="Grátis"
       title="Ferramentas gratuitas para o seu dojo."

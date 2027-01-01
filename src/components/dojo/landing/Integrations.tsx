@@ -7,6 +7,7 @@ const items = [
 export function Integrations() {
   return (
     <Section
+      flush
       id="integracoes"
       eyebrow="Integrações"
       title="Conecte sua academia às principais plataformas do mercado."

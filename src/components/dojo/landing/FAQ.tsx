@@ -6,6 +6,7 @@ import { LANDING_FAQS as faqs } from "@/lib/dojo/landing-faq";
 export function FAQ() {
   return (
     <Section
+      flush
       id="faq"
       eyebrow="FAQ"
       title="Perguntas frequentes."

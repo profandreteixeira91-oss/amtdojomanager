@@ -6,7 +6,7 @@ import { FadeIn } from "./Section";
 // /dojo/parceiros: os números aqui (25%, 12 meses, Pix mensal) são os da página e de amt-partners/commission.ts.
 export function PartnersBand() {
   return (
-    <section id="parceiros" className="scroll-mt-20 px-4 py-16 md:px-6 md:py-20">
+    <section id="parceiros" className="scroll-mt-20 px-4 pb-16 pt-6 md:px-6 md:pb-20 md:pt-10">
       <FadeIn>
         <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#111111] px-6 py-10 text-white md:px-12 md:py-14">
           <div

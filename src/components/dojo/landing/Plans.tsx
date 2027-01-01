@@ -10,6 +10,7 @@ const FEATURED: SaasPlanCode = "profissional";
 export function Plans() {
   return (
     <Section
+      flush
       id="planos"
       eyebrow="Planos"
       title="Um plano para cada fase da sua academia."

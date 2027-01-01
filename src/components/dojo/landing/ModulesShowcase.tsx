@@ -18,7 +18,7 @@ export function ModulesShowcase() {
   const [active, setActive] = useState<CategoryId>("alunos");
 
   return (
-    <Section id="modulos" eyebrow="Funcionalidades" title="Tudo o que o seu dojo precisa, organizado por área.">
+    <Section flush id="modulos" eyebrow="Funcionalidades" title="Tudo o que o seu dojo precisa, organizado por área.">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
         <div role="tablist" aria-label="Áreas do sistema" className="flex flex-col gap-1.5">
           {CATEGORIES.map((c) => (
