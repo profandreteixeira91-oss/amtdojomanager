@@ -12,6 +12,7 @@ User-agent: *
 Allow: /dojo
 Allow: /dojo/planos
 Allow: /ferramentas/
+Allow: /guias
 Allow: /llms.txt
 
 # Áreas logadas, pagamento, contas e APIs

@@ -13,6 +13,7 @@ const socials = [
 const groups = [
   // Endereços completos: o rodapé também aparece em /dojo/planos, onde as âncoras da landing não existem.
   { title: "Produto", links: [{ label: "Recursos", href: "/dojo#recursos" }, { label: "Módulos", href: "/dojo#modulos" }, { label: "Planos e preços", href: "/dojo/planos" }, { label: "Sistema para academia de artes marciais", href: "/dojo/sistema-para-academia-de-artes-marciais" }, { label: "Calculadora de ticket médio", href: "/ferramentas/calculadora-ticket-medio" }, { label: "Cronômetro de rounds", href: "/ferramentas/cronometro-de-rounds" }, { label: "Gerador de chaves", href: "/ferramentas/gerador-de-chaves" }, { label: "Grade de horários", href: "/ferramentas/grade-de-horarios" }] },
+  { title: "Para academias", links: [{ label: "Guias para donos de academia", href: "/guias" }, { label: "Sistema para Jiu-Jitsu", href: "/dojo/sistema-para-academia-de-jiu-jitsu" }, { label: "Sistema para Judô", href: "/dojo/sistema-para-academia-de-judo" }, { label: "Sistema para Karatê", href: "/dojo/sistema-para-academia-de-karate" }, { label: "Sistema para Muay Thai", href: "/dojo/sistema-para-academia-de-muay-thai" }, { label: "Sistema para Taekwondo", href: "/dojo/sistema-para-academia-de-taekwondo" }] },
   { title: "Empresa", links: [{ label: "AMT Fight Wear", href: "https://amtfightwear.com.br" }, { label: "AMT Sistemas", href: amtSistemasUrl("dojo-site") }, { label: "Seja parceiro", href: "/dojo/parceiros" }, { label: "Contato", href: "mailto:contato@amtfightwear.com.br" }] },
   { title: "Legal", links: [{ label: "Política de Privacidade", href: "/dojo/privacidade" }, { label: "Termos de Uso", href: "/dojo/termos" }, { label: "Preferências de cookies", href: "#cookies" }] },
 ];
@@ -21,7 +22,7 @@ export function Footer() {
   return (
     <footer className="border-t border-black/5 bg-white">
       <div className="mx-auto max-w-7xl px-4 py-16 md:px-6">
-        <div className="grid gap-10 md:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <DojoLogo className="h-16 w-auto" />
             <p className="mt-4 max-w-xs text-sm text-[#111111]/55">

@@ -17,6 +17,7 @@ import {
 } from "@/lib/dojo/public-payment.functions";
 import { ProofUpload } from "@/components/dojo/ProofUpload";
 import { qrToDataURL } from "@/lib/qrcode-lazy";
+import { MadeWithDojo } from "@/components/dojo/site/MadeWithDojo";
 
 const brl = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n || 0);
@@ -246,6 +247,9 @@ export function PayPageView({ invoiceId }: { invoiceId: string }) {
           {identity.footerNote ? (
             <p className="text-xs text-muted-foreground">{identity.footerNote}</p>
           ) : null}
+          <p className="pt-3">
+            <MadeWithDojo place="pagamento" />
+          </p>
         </div>
       </div>
     </div>

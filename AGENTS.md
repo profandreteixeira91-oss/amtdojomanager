@@ -268,7 +268,16 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   contado no site da AMT Sistemas em /admin › Visitas. Página pública nova recebe o selo.
   Exceção: o site da academia (Comercial › Site da academia) leva "Site feito com AMT Dojo Manager" (`MadeWithDojo`,
   `src/components/dojo/site/MadeWithDojo.tsx`), com link para `/dojo` e a academia no `utm_content`, em vez do selo da
-  AMT Sistemas. O texto do link é a marca, nunca palavras-chave.
+  AMT Sistemas. O texto do link é a marca, nunca palavras-chave. O mesmo `MadeWithDojo` (com `place`) vai nas páginas que a
+  academia manda para alunos e pais: matrícula online, página da cobrança e validação do certificado, cada uma com o
+  seu `utm_source` (divulgação do Dojo Manager, 01/01/2027). Página nova que a academia manda ao aluno leva o crédito.
+- Guias e páginas por modalidade (alcance orgânico, 01/01/2027): os guias (`/guias`, `/guias/<slug>`) saem de
+  `src/lib/dojo/guides.ts`, feitos a partir dos roteiros das dicas do YouTube (`youtube/roteiros/G*.md`); ao publicar o
+  vídeo longo de uma dica, inclua o id em `videos` do guia (a data em `publishedAt` esconde o vídeo agendado até o dia).
+  As páginas por modalidade (`/dojo/sistema-para-academia-de-<modalidade>`) saem de `src/lib/dojo/modality-pages.ts`,
+  com texto próprio de cada arte e as faixas que o sistema traz prontas. Os dois entram sozinhos no sitemap, no
+  `llms.txt` e no funil (`DOJO_PUBLIC_PAGES`). Só recursos que existem; mudou o texto, mude `updated`. O vídeo carrega o
+  YouTube só no clique (`YouTubeVideo`), para não precisar do consentimento de cookies.
 - Chat do site (botão "Fale conosco" da página inicial, `src/components/dojo/landing/SiteChat.tsx`): o mesmo do site da
   AMT Sistemas, ligado ao WhatsApp do suporte pelas ações `site_*` da Edge Function `support-inbox` (CORS liberado só
   para elas em `SITE_CHAT_ORIGINS`; com `site: "dojo"` a saudação sai em nome do AMT Dojo Manager). A conversa cai no

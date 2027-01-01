@@ -5,7 +5,9 @@
 // páginas de DOJO_PUBLIC_PAGES. Manter as duas coisas juntas ao criar uma página pública nova.
 
 import { dojoCanonical } from "@/lib/dojo-hosts";
+import { GUIDES, GUIDES_PATH, guidePath } from "@/lib/dojo/guides";
 import { DOJO_LEGAL } from "@/lib/dojo/legal";
+import { MODALITY_PAGES } from "@/lib/dojo/modality-pages";
 import { SAAS_PLAN_ORDER, SAAS_PLANS } from "@/lib/dojo/saas-plans";
 
 export const DOJO_SITE_NAME = "AMT Dojo Manager";
@@ -56,8 +58,37 @@ export const DOJO_PUBLIC_PAGES: Array<{
     summary: "O que um sistema para academia de luta precisa ter (faixas e graus, presença, mensalidades, competições e app do aluno) e como o Dojo Manager resolve cada ponto.",
     priority: "0.9",
     changefreq: "monthly",
-    lastmod: "2026-12-16",
+    lastmod: "2027-01-01",
   },
+  // Uma página por modalidade (src/lib/dojo/modality-pages.ts).
+  ...MODALITY_PAGES.map((m) => ({
+    path: m.path,
+    title: `Sistema para academia de ${m.name}`,
+    summary: m.description,
+    priority: "0.8",
+    changefreq: "monthly",
+    lastmod: m.updated,
+  })),
+  {
+    path: GUIDES_PATH,
+    title: "Guias para donos de academia",
+    summary: "Guias práticos de gestão para academias de artes marciais: graduação, reajuste, cobrança, evasão, frequência e comunicação.",
+    priority: "0.7",
+    changefreq: "weekly",
+    lastmod:
+      GUIDES.map((g) => g.updated)
+        .sort()
+        .at(-1) ?? "2027-01-01",
+  },
+  // Cada guia (src/lib/dojo/guides.ts).
+  ...GUIDES.map((g) => ({
+    path: guidePath(g.slug),
+    title: g.title,
+    summary: g.description,
+    priority: "0.6",
+    changefreq: "monthly",
+    lastmod: g.updated,
+  })),
   {
     path: "/ferramentas/calculadora-ticket-medio",
     title: "Calculadora de Ticket Médio para Academias",
@@ -205,9 +236,18 @@ type HeadInput = {
   jsonLd?: Array<Record<string, unknown>>;
   /** Trilha (schema.org BreadcrumbList), do início até esta página. */
   breadcrumb?: Array<{ name: string; path: string }>;
+  /** Open Graph: "article" nos guias; o padrão é "website". */
+  ogType?: "website" | "article";
 };
 
-export function dojoPageHead({ title, description, path, jsonLd = [], breadcrumb }: HeadInput) {
+export function dojoPageHead({
+  title,
+  description,
+  path,
+  jsonLd = [],
+  breadcrumb,
+  ogType = "website",
+}: HeadInput) {
   const url = dojoCanonical(path);
   const graph: Array<Record<string, unknown>> = [DOJO_ORGANIZATION, ...jsonLd];
   if (breadcrumb?.length) {
@@ -229,7 +269,7 @@ export function dojoPageHead({ title, description, path, jsonLd = [], breadcrumb
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:url", content: url },
-      { property: "og:type", content: "website" },
+      { property: "og:type", content: ogType },
       { name: "twitter:title", content: title },
       { name: "twitter:description", content: description },
     ],

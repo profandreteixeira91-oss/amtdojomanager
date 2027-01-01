@@ -220,15 +220,33 @@ const EXTRAS = [
   },
 ];
 
-const MODALITIES = [
+// Com `href`: a modalidade tem página própria (src/lib/dojo/modality-pages.ts).
+const MODALITIES: Array<{ name: string; text: string; href?: string }> = [
   {
     name: "Jiu-Jitsu",
     text: "Faixas de adulto e infantis por idade, graus e a faixa preta com os graus.",
+    href: "/dojo/sistema-para-academia-de-jiu-jitsu",
   },
-  { name: "Judô", text: "Faixas e Dan, com o termo certo em todo o sistema." },
-  { name: "Karatê", text: "Faixas e Dan, ajustáveis ao estilo e à federação." },
-  { name: "Taekwondo", text: "Faixas e Dan, com critério por tempo e exame." },
-  { name: "Muay Thai", text: "Graduação por graus, com os nomes e as cores da sua escola." },
+  {
+    name: "Judô",
+    text: "Faixas e Dan, com o termo certo em todo o sistema.",
+    href: "/dojo/sistema-para-academia-de-judo",
+  },
+  {
+    name: "Karatê",
+    text: "Faixas prontas, ajustáveis ao estilo e à federação.",
+    href: "/dojo/sistema-para-academia-de-karate",
+  },
+  {
+    name: "Taekwondo",
+    text: "Faixas com ponta, com critério por tempo e exame.",
+    href: "/dojo/sistema-para-academia-de-taekwondo",
+  },
+  {
+    name: "Muay Thai",
+    text: "Graduação por graus, com os nomes e as cores da sua escola.",
+    href: "/dojo/sistema-para-academia-de-muay-thai",
+  },
   { name: "Kickboxing", text: "Faixas prontas, ajustáveis à sua federação." },
   { name: "Boxe e MMA", text: "Turmas, presença e mensalidade, sem graduação." },
   { name: "Outras artes", text: "Kung fu, capoeira, krav maga: crie a modalidade e as faixas." },
@@ -437,12 +455,28 @@ function MartialArtsSystemPage() {
           description="Cada modalidade com as próprias faixas e o termo certo (faixa, grau, Dan). O mesmo aluno pode treinar mais de uma."
         >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {MODALITIES.map(({ name, text }, index) => (
+            {MODALITIES.map(({ name, text, href }, index) => (
               <FadeIn key={name} delay={index * 0.03}>
-                <div className="h-full rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-                  <h3 className="text-lg font-bold">{name}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/65">{text}</p>
-                </div>
+                {href ? (
+                  <a
+                    href={href}
+                    className="group block h-full rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition-colors hover:border-[#C1121F]"
+                  >
+                    <h3 className="flex items-center gap-1 text-lg font-bold">
+                      {name}
+                      <ArrowRight
+                        className="h-4 w-4 text-[#ff4d5a] transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-white/65">{text}</p>
+                  </a>
+                ) : (
+                  <div className="h-full rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+                    <h3 className="text-lg font-bold">{name}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-white/65">{text}</p>
+                  </div>
+                )}
               </FadeIn>
             ))}
           </div>

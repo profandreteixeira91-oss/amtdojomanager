@@ -37,11 +37,18 @@ import { Route as DojoParceirosRouteImport } from './routes/dojo.parceiros'
 import { Route as DojoPlanosRouteImport } from './routes/dojo.planos'
 import { Route as DojoPrivacidadeRouteImport } from './routes/dojo.privacidade'
 import { Route as DojoSistemaParaAcademiaDeArtesMarciaisRouteImport } from './routes/dojo.sistema-para-academia-de-artes-marciais'
+import { Route as DojoSistemaParaAcademiaDeJiuJitsuRouteImport } from './routes/dojo.sistema-para-academia-de-jiu-jitsu'
+import { Route as DojoSistemaParaAcademiaDeJudoRouteImport } from './routes/dojo.sistema-para-academia-de-judo'
+import { Route as DojoSistemaParaAcademiaDeKarateRouteImport } from './routes/dojo.sistema-para-academia-de-karate'
+import { Route as DojoSistemaParaAcademiaDeMuayThaiRouteImport } from './routes/dojo.sistema-para-academia-de-muay-thai'
+import { Route as DojoSistemaParaAcademiaDeTaekwondoRouteImport } from './routes/dojo.sistema-para-academia-de-taekwondo'
 import { Route as DojoTermosRouteImport } from './routes/dojo.termos'
 import { Route as FerramentasCalculadoraTicketMedioRouteImport } from './routes/ferramentas.calculadora-ticket-medio'
 import { Route as FerramentasCronometroDeRoundsRouteImport } from './routes/ferramentas.cronometro-de-rounds'
 import { Route as FerramentasGeradorDeChavesRouteImport } from './routes/ferramentas.gerador-de-chaves'
 import { Route as FerramentasGradeDeHorariosRouteImport } from './routes/ferramentas.grade-de-horarios'
+import { Route as GuiasIndexRouteImport } from './routes/guias.index'
+import { Route as GuiasSlugRouteImport } from './routes/guias.$slug'
 import { Route as MatriculaSlugRouteImport } from './routes/matricula.$slug'
 import { Route as ParceiroIndexRouteImport } from './routes/parceiro.index'
 import { Route as ParceiroEntrarRouteImport } from './routes/parceiro.entrar'
@@ -335,6 +342,36 @@ const DojoSistemaParaAcademiaDeArtesMarciaisRoute =
     path: '/sistema-para-academia-de-artes-marciais',
     getParentRoute: () => DojoRoute,
   } as any)
+const DojoSistemaParaAcademiaDeJiuJitsuRoute =
+  DojoSistemaParaAcademiaDeJiuJitsuRouteImport.update({
+    id: '/sistema-para-academia-de-jiu-jitsu',
+    path: '/sistema-para-academia-de-jiu-jitsu',
+    getParentRoute: () => DojoRoute,
+  } as any)
+const DojoSistemaParaAcademiaDeJudoRoute =
+  DojoSistemaParaAcademiaDeJudoRouteImport.update({
+    id: '/sistema-para-academia-de-judo',
+    path: '/sistema-para-academia-de-judo',
+    getParentRoute: () => DojoRoute,
+  } as any)
+const DojoSistemaParaAcademiaDeKarateRoute =
+  DojoSistemaParaAcademiaDeKarateRouteImport.update({
+    id: '/sistema-para-academia-de-karate',
+    path: '/sistema-para-academia-de-karate',
+    getParentRoute: () => DojoRoute,
+  } as any)
+const DojoSistemaParaAcademiaDeMuayThaiRoute =
+  DojoSistemaParaAcademiaDeMuayThaiRouteImport.update({
+    id: '/sistema-para-academia-de-muay-thai',
+    path: '/sistema-para-academia-de-muay-thai',
+    getParentRoute: () => DojoRoute,
+  } as any)
+const DojoSistemaParaAcademiaDeTaekwondoRoute =
+  DojoSistemaParaAcademiaDeTaekwondoRouteImport.update({
+    id: '/sistema-para-academia-de-taekwondo',
+    path: '/sistema-para-academia-de-taekwondo',
+    getParentRoute: () => DojoRoute,
+  } as any)
 const DojoTermosRoute = DojoTermosRouteImport.update({
   id: '/termos',
   path: '/termos',
@@ -364,6 +401,16 @@ const FerramentasGradeDeHorariosRoute =
     path: '/ferramentas/grade-de-horarios',
     getParentRoute: () => rootRouteImport,
   } as any)
+const GuiasIndexRoute = GuiasIndexRouteImport.update({
+  id: '/guias/',
+  path: '/guias/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuiasSlugRoute = GuiasSlugRouteImport.update({
+  id: '/guias/$slug',
+  path: '/guias/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MatriculaSlugRoute = MatriculaSlugRouteImport.update({
   id: '/matricula/$slug',
   path: '/matricula/$slug',
@@ -1199,17 +1246,24 @@ export interface FileRoutesByFullPath {
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
+  '/dojo/sistema-para-academia-de-jiu-jitsu': typeof DojoSistemaParaAcademiaDeJiuJitsuRoute
+  '/dojo/sistema-para-academia-de-judo': typeof DojoSistemaParaAcademiaDeJudoRoute
+  '/dojo/sistema-para-academia-de-karate': typeof DojoSistemaParaAcademiaDeKarateRoute
+  '/dojo/sistema-para-academia-de-muay-thai': typeof DojoSistemaParaAcademiaDeMuayThaiRoute
+  '/dojo/sistema-para-academia-de-taekwondo': typeof DojoSistemaParaAcademiaDeTaekwondoRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
+  '/guias/$slug': typeof GuiasSlugRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/parceiro/entrar': typeof ParceiroEntrarRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/site/$slug': typeof SiteSlugRoute
   '/app/': typeof AppIndexRoute
   '/dojo/': typeof DojoIndexRoute
+  '/guias/': typeof GuiasIndexRoute
   '/parceiro/': typeof ParceiroIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
@@ -1383,16 +1437,23 @@ export interface FileRoutesByTo {
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
+  '/dojo/sistema-para-academia-de-jiu-jitsu': typeof DojoSistemaParaAcademiaDeJiuJitsuRoute
+  '/dojo/sistema-para-academia-de-judo': typeof DojoSistemaParaAcademiaDeJudoRoute
+  '/dojo/sistema-para-academia-de-karate': typeof DojoSistemaParaAcademiaDeKarateRoute
+  '/dojo/sistema-para-academia-de-muay-thai': typeof DojoSistemaParaAcademiaDeMuayThaiRoute
+  '/dojo/sistema-para-academia-de-taekwondo': typeof DojoSistemaParaAcademiaDeTaekwondoRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
+  '/guias/$slug': typeof GuiasSlugRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/parceiro/entrar': typeof ParceiroEntrarRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/site/$slug': typeof SiteSlugRoute
   '/dojo': typeof DojoIndexRoute
+  '/guias': typeof GuiasIndexRoute
   '/parceiro': typeof ParceiroIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
@@ -1559,17 +1620,24 @@ export interface FileRoutesById {
   '/dojo/planos': typeof DojoPlanosRoute
   '/dojo/privacidade': typeof DojoPrivacidadeRoute
   '/dojo/sistema-para-academia-de-artes-marciais': typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
+  '/dojo/sistema-para-academia-de-jiu-jitsu': typeof DojoSistemaParaAcademiaDeJiuJitsuRoute
+  '/dojo/sistema-para-academia-de-judo': typeof DojoSistemaParaAcademiaDeJudoRoute
+  '/dojo/sistema-para-academia-de-karate': typeof DojoSistemaParaAcademiaDeKarateRoute
+  '/dojo/sistema-para-academia-de-muay-thai': typeof DojoSistemaParaAcademiaDeMuayThaiRoute
+  '/dojo/sistema-para-academia-de-taekwondo': typeof DojoSistemaParaAcademiaDeTaekwondoRoute
   '/dojo/termos': typeof DojoTermosRoute
   '/ferramentas/calculadora-ticket-medio': typeof FerramentasCalculadoraTicketMedioRoute
   '/ferramentas/cronometro-de-rounds': typeof FerramentasCronometroDeRoundsRoute
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
+  '/guias/$slug': typeof GuiasSlugRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
   '/parceiro/entrar': typeof ParceiroEntrarRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/site/$slug': typeof SiteSlugRoute
   '/app/': typeof AppIndexRoute
   '/dojo/': typeof DojoIndexRoute
+  '/guias/': typeof GuiasIndexRoute
   '/parceiro/': typeof ParceiroIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
@@ -1747,17 +1815,24 @@ export interface FileRouteTypes {
     | '/dojo/planos'
     | '/dojo/privacidade'
     | '/dojo/sistema-para-academia-de-artes-marciais'
+    | '/dojo/sistema-para-academia-de-jiu-jitsu'
+    | '/dojo/sistema-para-academia-de-judo'
+    | '/dojo/sistema-para-academia-de-karate'
+    | '/dojo/sistema-para-academia-de-muay-thai'
+    | '/dojo/sistema-para-academia-de-taekwondo'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
     | '/ferramentas/gerador-de-chaves'
     | '/ferramentas/grade-de-horarios'
+    | '/guias/$slug'
     | '/matricula/$slug'
     | '/parceiro/entrar'
     | '/pay/$invoiceId'
     | '/site/$slug'
     | '/app/'
     | '/dojo/'
+    | '/guias/'
     | '/parceiro/'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
@@ -1931,16 +2006,23 @@ export interface FileRouteTypes {
     | '/dojo/planos'
     | '/dojo/privacidade'
     | '/dojo/sistema-para-academia-de-artes-marciais'
+    | '/dojo/sistema-para-academia-de-jiu-jitsu'
+    | '/dojo/sistema-para-academia-de-judo'
+    | '/dojo/sistema-para-academia-de-karate'
+    | '/dojo/sistema-para-academia-de-muay-thai'
+    | '/dojo/sistema-para-academia-de-taekwondo'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
     | '/ferramentas/gerador-de-chaves'
     | '/ferramentas/grade-de-horarios'
+    | '/guias/$slug'
     | '/matricula/$slug'
     | '/parceiro/entrar'
     | '/pay/$invoiceId'
     | '/site/$slug'
     | '/dojo'
+    | '/guias'
     | '/parceiro'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
@@ -2106,17 +2188,24 @@ export interface FileRouteTypes {
     | '/dojo/planos'
     | '/dojo/privacidade'
     | '/dojo/sistema-para-academia-de-artes-marciais'
+    | '/dojo/sistema-para-academia-de-jiu-jitsu'
+    | '/dojo/sistema-para-academia-de-judo'
+    | '/dojo/sistema-para-academia-de-karate'
+    | '/dojo/sistema-para-academia-de-muay-thai'
+    | '/dojo/sistema-para-academia-de-taekwondo'
     | '/dojo/termos'
     | '/ferramentas/calculadora-ticket-medio'
     | '/ferramentas/cronometro-de-rounds'
     | '/ferramentas/gerador-de-chaves'
     | '/ferramentas/grade-de-horarios'
+    | '/guias/$slug'
     | '/matricula/$slug'
     | '/parceiro/entrar'
     | '/pay/$invoiceId'
     | '/site/$slug'
     | '/app/'
     | '/dojo/'
+    | '/guias/'
     | '/parceiro/'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
@@ -2283,10 +2372,12 @@ export interface RootRouteChildren {
   FerramentasCronometroDeRoundsRoute: typeof FerramentasCronometroDeRoundsRoute
   FerramentasGeradorDeChavesRoute: typeof FerramentasGeradorDeChavesRoute
   FerramentasGradeDeHorariosRoute: typeof FerramentasGradeDeHorariosRoute
+  GuiasSlugRoute: typeof GuiasSlugRoute
   MatriculaSlugRoute: typeof MatriculaSlugRoute
   ParceiroEntrarRoute: typeof ParceiroEntrarRoute
   PayInvoiceIdRoute: typeof PayInvoiceIdRoute
   SiteSlugRoute: typeof SiteSlugRoute
+  GuiasIndexRoute: typeof GuiasIndexRoute
   ParceiroIndexRoute: typeof ParceiroIndexRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
   ApiPublicDojoManifestDotwebmanifestRoute: typeof ApiPublicDojoManifestDotwebmanifestRoute
@@ -2509,6 +2600,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DojoSistemaParaAcademiaDeArtesMarciaisRouteImport
       parentRoute: typeof DojoRoute
     }
+    '/dojo/sistema-para-academia-de-jiu-jitsu': {
+      id: '/dojo/sistema-para-academia-de-jiu-jitsu'
+      path: '/sistema-para-academia-de-jiu-jitsu'
+      fullPath: '/dojo/sistema-para-academia-de-jiu-jitsu'
+      preLoaderRoute: typeof DojoSistemaParaAcademiaDeJiuJitsuRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/sistema-para-academia-de-judo': {
+      id: '/dojo/sistema-para-academia-de-judo'
+      path: '/sistema-para-academia-de-judo'
+      fullPath: '/dojo/sistema-para-academia-de-judo'
+      preLoaderRoute: typeof DojoSistemaParaAcademiaDeJudoRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/sistema-para-academia-de-karate': {
+      id: '/dojo/sistema-para-academia-de-karate'
+      path: '/sistema-para-academia-de-karate'
+      fullPath: '/dojo/sistema-para-academia-de-karate'
+      preLoaderRoute: typeof DojoSistemaParaAcademiaDeKarateRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/sistema-para-academia-de-muay-thai': {
+      id: '/dojo/sistema-para-academia-de-muay-thai'
+      path: '/sistema-para-academia-de-muay-thai'
+      fullPath: '/dojo/sistema-para-academia-de-muay-thai'
+      preLoaderRoute: typeof DojoSistemaParaAcademiaDeMuayThaiRouteImport
+      parentRoute: typeof DojoRoute
+    }
+    '/dojo/sistema-para-academia-de-taekwondo': {
+      id: '/dojo/sistema-para-academia-de-taekwondo'
+      path: '/sistema-para-academia-de-taekwondo'
+      fullPath: '/dojo/sistema-para-academia-de-taekwondo'
+      preLoaderRoute: typeof DojoSistemaParaAcademiaDeTaekwondoRouteImport
+      parentRoute: typeof DojoRoute
+    }
     '/dojo/termos': {
       id: '/dojo/termos'
       path: '/termos'
@@ -2542,6 +2668,20 @@ declare module '@tanstack/react-router' {
       path: '/ferramentas/grade-de-horarios'
       fullPath: '/ferramentas/grade-de-horarios'
       preLoaderRoute: typeof FerramentasGradeDeHorariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guias/': {
+      id: '/guias/'
+      path: '/guias'
+      fullPath: '/guias/'
+      preLoaderRoute: typeof GuiasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guias/$slug': {
+      id: '/guias/$slug'
+      path: '/guias/$slug'
+      fullPath: '/guias/$slug'
+      preLoaderRoute: typeof GuiasSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/matricula/$slug': {
@@ -4068,6 +4208,11 @@ interface DojoRouteChildren {
   DojoPlanosRoute: typeof DojoPlanosRoute
   DojoPrivacidadeRoute: typeof DojoPrivacidadeRoute
   DojoSistemaParaAcademiaDeArtesMarciaisRoute: typeof DojoSistemaParaAcademiaDeArtesMarciaisRoute
+  DojoSistemaParaAcademiaDeJiuJitsuRoute: typeof DojoSistemaParaAcademiaDeJiuJitsuRoute
+  DojoSistemaParaAcademiaDeJudoRoute: typeof DojoSistemaParaAcademiaDeJudoRoute
+  DojoSistemaParaAcademiaDeKarateRoute: typeof DojoSistemaParaAcademiaDeKarateRoute
+  DojoSistemaParaAcademiaDeMuayThaiRoute: typeof DojoSistemaParaAcademiaDeMuayThaiRoute
+  DojoSistemaParaAcademiaDeTaekwondoRoute: typeof DojoSistemaParaAcademiaDeTaekwondoRoute
   DojoTermosRoute: typeof DojoTermosRoute
   DojoIndexRoute: typeof DojoIndexRoute
   DojoCertificateEditorIdRoute: typeof DojoCertificateEditorIdRoute
@@ -4089,6 +4234,14 @@ const DojoRouteChildren: DojoRouteChildren = {
   DojoPrivacidadeRoute: DojoPrivacidadeRoute,
   DojoSistemaParaAcademiaDeArtesMarciaisRoute:
     DojoSistemaParaAcademiaDeArtesMarciaisRoute,
+  DojoSistemaParaAcademiaDeJiuJitsuRoute:
+    DojoSistemaParaAcademiaDeJiuJitsuRoute,
+  DojoSistemaParaAcademiaDeJudoRoute: DojoSistemaParaAcademiaDeJudoRoute,
+  DojoSistemaParaAcademiaDeKarateRoute: DojoSistemaParaAcademiaDeKarateRoute,
+  DojoSistemaParaAcademiaDeMuayThaiRoute:
+    DojoSistemaParaAcademiaDeMuayThaiRoute,
+  DojoSistemaParaAcademiaDeTaekwondoRoute:
+    DojoSistemaParaAcademiaDeTaekwondoRoute,
   DojoTermosRoute: DojoTermosRoute,
   DojoIndexRoute: DojoIndexRoute,
   DojoCertificateEditorIdRoute: DojoCertificateEditorIdRoute,
@@ -4117,10 +4270,12 @@ const rootRouteChildren: RootRouteChildren = {
   FerramentasCronometroDeRoundsRoute: FerramentasCronometroDeRoundsRoute,
   FerramentasGeradorDeChavesRoute: FerramentasGeradorDeChavesRoute,
   FerramentasGradeDeHorariosRoute: FerramentasGradeDeHorariosRoute,
+  GuiasSlugRoute: GuiasSlugRoute,
   MatriculaSlugRoute: MatriculaSlugRoute,
   ParceiroEntrarRoute: ParceiroEntrarRoute,
   PayInvoiceIdRoute: PayInvoiceIdRoute,
   SiteSlugRoute: SiteSlugRoute,
+  GuiasIndexRoute: GuiasIndexRoute,
   ParceiroIndexRoute: ParceiroIndexRoute,
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,
   ApiPublicDojoManifestDotwebmanifestRoute:

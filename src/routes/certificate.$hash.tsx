@@ -2,6 +2,7 @@ import { formatDegree, degreeSuffix, degreeUnit } from "@/lib/dojo/degree-label"
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { CheckCircle2, XCircle, Download, ArrowLeft, ShieldCheck } from "lucide-react";
 import { brDate } from "@/lib/format";
+import { MadeWithDojo } from "@/components/dojo/site/MadeWithDojo";
 
 type CertPayload = {
   id: string;
@@ -71,6 +72,9 @@ function ValidationShell({ children }: { children: React.ReactNode }) {
           <ArrowLeft className="h-3.5 w-3.5" /> Voltar
         </Link>
         <div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-neutral-100">{children}</div>
+        <p className="mt-6 text-center">
+          <MadeWithDojo place="certificado" />
+        </p>
       </div>
     </div>
   );

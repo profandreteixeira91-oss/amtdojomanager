@@ -24,6 +24,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { BeltAuto } from "@/components/dojo/BeltSpecVisual";
 import { formatBeltFull, formatDegree } from "@/lib/dojo/degree-label";
 import { useForceLightTheme } from "@/hooks/useForceLightTheme";
+import { MadeWithDojo } from "@/components/dojo/site/MadeWithDojo";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -809,9 +810,8 @@ export function PublicEnrollmentPage() {
               ))}
             </ol>
           </main>
-          <p className="mt-8 text-center text-xs text-neutral-500">
-            Matrícula online por{" "}
-            <span className="font-medium text-neutral-700">AMT Dojo Manager</span>
+          <p className="mt-8 text-center">
+            <MadeWithDojo place="matricula" academySlug={slug} className="text-xs" />
           </p>
         </div>
       </div>
@@ -1905,9 +1905,8 @@ export function PublicEnrollmentPage() {
           </aside>
         </div>
 
-        <p className="mt-8 text-center text-xs text-neutral-500">
-          Matrícula online por{" "}
-          <span className="font-medium text-neutral-700">AMT Dojo Manager</span>
+        <p className="mt-8 text-center">
+          <MadeWithDojo place="matricula" academySlug={slug} className="text-xs" />
         </p>
       </div>
     </div>
