@@ -16,10 +16,11 @@ export const DOJO_HOSTS: readonly string[] = [
 /**
  * Páginas fora de /dojo que também existem no domínio do Dojo e não podem ser
  * mandadas para /dojo/... (lá não existem e dariam 404): ferramentas gratuitas,
- * textos legais, verificação de certificado, troca de senha e arquivos de SEO.
+ * guias, textos legais, verificação de certificado, troca de senha e arquivos de SEO.
  */
 export const DOJO_SHARED_PATH_PREFIXES: readonly string[] = [
   "/ferramentas/",
+  "/guias",
   "/privacy",
   "/terms",
   "/data-deletion",

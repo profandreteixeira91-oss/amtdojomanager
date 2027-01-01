@@ -67,7 +67,7 @@ const FONT_DECORATIVE = "https://fonts.googleapis.com/css2?family=Space+Grotesk:
 /** Site da academia (<slug>.amtdojomanager.com.br ou domínio próprio): página da academia, sem pixel, ícones nem PWA do Dojo. */
 const SITE_ROUTE_IDS: readonly string[] = ["/site/$slug", "/site/$slug_/$page"];
 
-const PUBLIC_PAGE_IDS = new Set<string>(["/dojo/", "/dojo/planos", "/ferramentas/calculadora-ticket-medio", "/ferramentas/cronometro-de-rounds", "/ferramentas/gerador-de-chaves", "/ferramentas/grade-de-horarios", "/privacy", "/terms", "/data-deletion", "/dojo/termos", "/dojo/privacidade"]);
+const PUBLIC_PAGE_IDS = new Set<string>(["/dojo/", "/dojo/planos", "/ferramentas/calculadora-ticket-medio", "/ferramentas/cronometro-de-rounds", "/ferramentas/gerador-de-chaves", "/ferramentas/grade-de-horarios", "/privacy", "/terms", "/data-deletion", "/dojo/termos", "/dojo/privacidade", "/guias/", "/guias/$slug", "/dojo/sistema-para-academia-de-artes-marciais", "/dojo/sistema-para-academia-de-jiu-jitsu", "/dojo/sistema-para-academia-de-judo", "/dojo/sistema-para-academia-de-karate", "/dojo/sistema-para-academia-de-muay-thai", "/dojo/sistema-para-academia-de-taekwondo"]);
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: ({ matches }) => {
