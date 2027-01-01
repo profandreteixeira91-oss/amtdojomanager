@@ -4003,6 +4003,52 @@ export type Database = {
           },
         ]
       }
+      dojo_chatbot_conversations: {
+        Row: {
+          bot_paused_until: string | null
+          contact_name: string | null
+          created_at: string
+          id: string
+          jid: string
+          last_message_at: string | null
+          owner_id: string
+          phone: string | null
+          state: Json | null
+          status: string
+          unread: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bot_paused_until?: string | null
+          contact_name?: string | null
+          created_at?: string
+          id?: string
+          jid: string
+          last_message_at?: string | null
+          owner_id: string
+          phone?: string | null
+          state?: Json | null
+          status?: string
+          unread?: number
+          updated_at?: string
+        }
+        Update: {
+          bot_paused_until?: string | null
+          contact_name?: string | null
+          created_at?: string
+          id?: string
+          jid?: string
+          last_message_at?: string | null
+          owner_id?: string
+          phone?: string | null
+          state?: Json | null
+          status?: string
+          unread?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dojo_chatbot_flows: {
         Row: {
           active: boolean
@@ -4036,6 +4082,125 @@ export type Database = {
           owner_id?: string
           published?: Json | null
           published_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dojo_chatbot_messages: {
+        Row: {
+          body: string | null
+          conversation_id: string
+          created_at: string
+          direction: string
+          external_id: string | null
+          id: number
+          media: Json | null
+          origin: string
+          owner_id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          conversation_id: string
+          created_at?: string
+          direction: string
+          external_id?: string | null
+          id?: never
+          media?: Json | null
+          origin: string
+          owner_id: string
+          type?: string
+        }
+        Update: {
+          body?: string | null
+          conversation_id?: string
+          created_at?: string
+          direction?: string
+          external_id?: string | null
+          id?: never
+          media?: Json | null
+          origin?: string
+          owner_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_chatbot_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_chatbot_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dojo_chatbot_settings: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          owner_id: string
+          pause_hours: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          owner_id: string
+          pause_hours?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          owner_id?: string
+          pause_hours?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      dojo_chatbot_subscriptions: {
+        Row: {
+          amtpag_assinatura_id: string | null
+          billing_period: string
+          cancelled_at: string | null
+          created_at: string
+          current_payment_status: string | null
+          current_period_end: string | null
+          id: string
+          next_due_date: string | null
+          owner_id: string
+          payment_method: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amtpag_assinatura_id?: string | null
+          billing_period?: string
+          cancelled_at?: string | null
+          created_at?: string
+          current_payment_status?: string | null
+          current_period_end?: string | null
+          id?: string
+          next_due_date?: string | null
+          owner_id: string
+          payment_method?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amtpag_assinatura_id?: string | null
+          billing_period?: string
+          cancelled_at?: string | null
+          created_at?: string
+          current_payment_status?: string | null
+          current_period_end?: string | null
+          id?: string
+          next_due_date?: string | null
+          owner_id?: string
+          payment_method?: string | null
+          status?: string
           updated_at?: string
         }
         Relationships: []
@@ -11394,6 +11559,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      dojo_whatsapp_sent: {
+        Row: {
+          created_at: string
+          instance_name: string
+          message_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          instance_name: string
+          message_id: string
+        }
+        Update: {
+          created_at?: string
+          instance_name?: string
+          message_id?: string
+        }
+        Relationships: []
       }
       dojo_withdrawals: {
         Row: {
