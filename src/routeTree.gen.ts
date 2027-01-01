@@ -43,6 +43,8 @@ import { Route as FerramentasCronometroDeRoundsRouteImport } from './routes/ferr
 import { Route as FerramentasGeradorDeChavesRouteImport } from './routes/ferramentas.gerador-de-chaves'
 import { Route as FerramentasGradeDeHorariosRouteImport } from './routes/ferramentas.grade-de-horarios'
 import { Route as MatriculaSlugRouteImport } from './routes/matricula.$slug'
+import { Route as ParceiroIndexRouteImport } from './routes/parceiro.index'
+import { Route as ParceiroEntrarRouteImport } from './routes/parceiro.entrar'
 import { Route as PayInvoiceIdRouteImport } from './routes/pay.$invoiceId'
 import { Route as SiteSlugRouteImport } from './routes/site.$slug'
 import { Route as ApiDojoApkUploadRouteImport } from './routes/api/dojo/apk-upload'
@@ -365,6 +367,16 @@ const FerramentasGradeDeHorariosRoute =
 const MatriculaSlugRoute = MatriculaSlugRouteImport.update({
   id: '/matricula/$slug',
   path: '/matricula/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParceiroIndexRoute = ParceiroIndexRouteImport.update({
+  id: '/parceiro/',
+  path: '/parceiro/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParceiroEntrarRoute = ParceiroEntrarRouteImport.update({
+  id: '/parceiro/entrar',
+  path: '/parceiro/entrar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PayInvoiceIdRoute = PayInvoiceIdRouteImport.update({
@@ -1193,10 +1205,12 @@ export interface FileRoutesByFullPath {
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
+  '/parceiro/entrar': typeof ParceiroEntrarRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/site/$slug': typeof SiteSlugRoute
   '/app/': typeof AppIndexRoute
   '/dojo/': typeof DojoIndexRoute
+  '/parceiro/': typeof ParceiroIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
   '/app/agenda': typeof AppStudentAgendaRoute
@@ -1375,9 +1389,11 @@ export interface FileRoutesByTo {
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
+  '/parceiro/entrar': typeof ParceiroEntrarRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/site/$slug': typeof SiteSlugRoute
   '/dojo': typeof DojoIndexRoute
+  '/parceiro': typeof ParceiroIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
   '/app/agenda': typeof AppStudentAgendaRoute
@@ -1549,10 +1565,12 @@ export interface FileRoutesById {
   '/ferramentas/gerador-de-chaves': typeof FerramentasGeradorDeChavesRoute
   '/ferramentas/grade-de-horarios': typeof FerramentasGradeDeHorariosRoute
   '/matricula/$slug': typeof MatriculaSlugRoute
+  '/parceiro/entrar': typeof ParceiroEntrarRoute
   '/pay/$invoiceId': typeof PayInvoiceIdRoute
   '/site/$slug': typeof SiteSlugRoute
   '/app/': typeof AppIndexRoute
   '/dojo/': typeof DojoIndexRoute
+  '/parceiro/': typeof ParceiroIndexRoute
   '/api/dojo/apk-upload': typeof ApiDojoApkUploadRoute
   '/api/public/dojo-manifest.webmanifest': typeof ApiPublicDojoManifestDotwebmanifestRoute
   '/app/_student/agenda': typeof AppStudentAgendaRoute
@@ -1735,10 +1753,12 @@ export interface FileRouteTypes {
     | '/ferramentas/gerador-de-chaves'
     | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
+    | '/parceiro/entrar'
     | '/pay/$invoiceId'
     | '/site/$slug'
     | '/app/'
     | '/dojo/'
+    | '/parceiro/'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
     | '/app/agenda'
@@ -1917,9 +1937,11 @@ export interface FileRouteTypes {
     | '/ferramentas/gerador-de-chaves'
     | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
+    | '/parceiro/entrar'
     | '/pay/$invoiceId'
     | '/site/$slug'
     | '/dojo'
+    | '/parceiro'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
     | '/app/agenda'
@@ -2090,10 +2112,12 @@ export interface FileRouteTypes {
     | '/ferramentas/gerador-de-chaves'
     | '/ferramentas/grade-de-horarios'
     | '/matricula/$slug'
+    | '/parceiro/entrar'
     | '/pay/$invoiceId'
     | '/site/$slug'
     | '/app/'
     | '/dojo/'
+    | '/parceiro/'
     | '/api/dojo/apk-upload'
     | '/api/public/dojo-manifest.webmanifest'
     | '/app/_student/agenda'
@@ -2260,8 +2284,10 @@ export interface RootRouteChildren {
   FerramentasGeradorDeChavesRoute: typeof FerramentasGeradorDeChavesRoute
   FerramentasGradeDeHorariosRoute: typeof FerramentasGradeDeHorariosRoute
   MatriculaSlugRoute: typeof MatriculaSlugRoute
+  ParceiroEntrarRoute: typeof ParceiroEntrarRoute
   PayInvoiceIdRoute: typeof PayInvoiceIdRoute
   SiteSlugRoute: typeof SiteSlugRoute
+  ParceiroIndexRoute: typeof ParceiroIndexRoute
   ApiDojoApkUploadRoute: typeof ApiDojoApkUploadRoute
   ApiPublicDojoManifestDotwebmanifestRoute: typeof ApiPublicDojoManifestDotwebmanifestRoute
   SiteSlugPageRoute: typeof SiteSlugPageRoute
@@ -2523,6 +2549,20 @@ declare module '@tanstack/react-router' {
       path: '/matricula/$slug'
       fullPath: '/matricula/$slug'
       preLoaderRoute: typeof MatriculaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parceiro/': {
+      id: '/parceiro/'
+      path: '/parceiro'
+      fullPath: '/parceiro/'
+      preLoaderRoute: typeof ParceiroIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parceiro/entrar': {
+      id: '/parceiro/entrar'
+      path: '/parceiro/entrar'
+      fullPath: '/parceiro/entrar'
+      preLoaderRoute: typeof ParceiroEntrarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pay/$invoiceId': {
@@ -4078,8 +4118,10 @@ const rootRouteChildren: RootRouteChildren = {
   FerramentasGeradorDeChavesRoute: FerramentasGeradorDeChavesRoute,
   FerramentasGradeDeHorariosRoute: FerramentasGradeDeHorariosRoute,
   MatriculaSlugRoute: MatriculaSlugRoute,
+  ParceiroEntrarRoute: ParceiroEntrarRoute,
   PayInvoiceIdRoute: PayInvoiceIdRoute,
   SiteSlugRoute: SiteSlugRoute,
+  ParceiroIndexRoute: ParceiroIndexRoute,
   ApiDojoApkUploadRoute: ApiDojoApkUploadRoute,
   ApiPublicDojoManifestDotwebmanifestRoute:
     ApiPublicDojoManifestDotwebmanifestRoute,

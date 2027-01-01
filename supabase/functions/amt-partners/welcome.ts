@@ -30,6 +30,8 @@ export function welcomeText(a: WelcomePartner): string {
     "",
     a.pix_key ? `Chave Pix cadastrada: ${a.pix_key}` : "Me manda a sua chave Pix para os pagamentos?",
     "",
+    `Na área do parceiro, ${DOJO_SITE}/parceiro, você acompanha as indicações, o extrato e os repasses e pega o material de divulgação com o seu link. Para entrar, use este número: o código chega aqui no WhatsApp.`,
+    "",
     `As regras estão em ${DOJO_SITE}/dojo/parceiros. Qualquer dúvida, é só responder aqui.`,
     "Sensei André, equipe AMT",
   ].join("\n");

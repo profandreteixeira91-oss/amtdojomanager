@@ -47,8 +47,8 @@ import { dojoPageHead } from "@/lib/dojo/seo";
 // ganha 25% do que a academia pagar nos 12 meses a partir do 1º pagamento, por Pix manual da AMT todo mês. O pedido
 // fica pendente até a AMT aprovar no Control Center (as boas-vindas com o link saem sozinhas no WhatsApp); o link é o
 // do Indique e ganhe (?indicacao=CODIGO) e a academia ganha 30 dias de teste. As regras da conta ficam em
-// supabase/functions/amt-partners/commission.ts: este texto não promete nada além delas (nada de área do parceiro nem
-// material de divulgação enquanto não existirem).
+// supabase/functions/amt-partners/commission.ts: este texto não promete nada além delas. O parceiro acompanha tudo na
+// área do parceiro (/parceiro, fase 2: indicações, extrato, repasses, dados do Pix e material de divulgação).
 
 const RATE = 0.25;
 const MONTHS = 12;
@@ -187,6 +187,10 @@ const FAQ = [
     "Uma vez por mês, por Pix na sua chave, sobre os pagamentos do mês anterior. Junto vai o extrato com as academias e os valores.",
   ],
   [
+    "Onde acompanho as minhas indicações?",
+    "Na área do parceiro (amtdojomanager.com.br/parceiro). Você entra com o WhatsApp cadastrado, recebe um código no WhatsApp e vê as academias indicadas, o extrato do mês e os repasses com o demonstrativo. Lá também ficam a sua chave Pix e o material de divulgação pronto com o seu link e QR Code.",
+  ],
+  [
     "Tem limite de academias?",
     `Não. Cada academia que assinar pelo seu link gera comissão pelos ${MONTHS} meses dela.`,
   ],
@@ -242,8 +246,16 @@ function PartnersPage() {
             </Button>
             <Button
               asChild
+              variant="outline"
               size="sm"
-              className="rounded-full bg-[#C1121F] px-4 font-bold text-white hover:bg-[#a50f1a]"
+              className="rounded-full border-black/15 bg-white px-4 font-semibold text-[#111111] hover:bg-black/5 hover:text-[#111111]"
+            >
+              <Link to="/parceiro/entrar">Área do parceiro</Link>
+            </Button>
+            <Button
+              asChild
+              size="sm"
+              className="hidden rounded-full bg-[#C1121F] px-4 font-bold text-white hover:bg-[#a50f1a] sm:inline-flex"
             >
               <a href="#quero-ser-parceiro">Quero ser parceiro</a>
             </Button>

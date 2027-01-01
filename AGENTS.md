@@ -159,6 +159,16 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   assistente agradece uma vez e passa para a equipe). Mudou a 1ª frase, mude as duas e faça o deploy das duas funções.
   A home (`PartnersBand`, `#parceiros`) e o rodapé levam para `/dojo/parceiros`. Mudou a regra, mude o texto de
   `/dojo/parceiros`, da `PartnersBand` e a entrada `parceiros-amt` do Assistente.
+  Área do parceiro (fase 2, `/parceiro`, fora do robots): o parceiro entra com o WhatsApp cadastrado e um código de 6
+  números (`partner-portal.functions.ts`; resposta igual para qualquer número, limites por número e IP), sem conta no
+  Auth: a sessão é o cookie httpOnly `amt_parceiro`, com só o hash em `dojo_amt_partner_sessions`
+  (`partner-portal/session.server.ts`); ativo e pausado entram, e toda leitura confere sessão e status. Extrato e
+  repasses saem de `partner-portal/data.server.ts`, que importa o mesmo `amt-partners/commission.ts` (nunca refaça a
+  conta). Material: textos, story e post com o QR são gerados no navegador (`partner-portal/shared.ts`,
+  `components/dojo/partner-portal/promo-images.ts`, sem prometer desconto); os arquivos extras vêm de
+  `dojo_amt_partner_materials` (bucket privado `dojo-partner-materials`, pasta `materiais/`, só o servidor lê e grava,
+  link assinado de 1 hora; no tipo texto, `{link}` vira o link do parceiro). O parceiro só muda e-mail, cidade, UF, Pix e
+  documento; nome, WhatsApp e comissão só a AMT.
 - Radar da Academia (card no topo da página inicial do painel do dono, `src/components/dojo/RadarCard.tsx`): as regras
   dos alertas (atraso, alunos sumidos, contas a pagar, comprovantes, experimentais, contratos, trancamento,
   aniversários) ficam só na função pura `src/lib/dojo/radar.ts`; `radar.functions.ts` só busca as linhas (dono logado e

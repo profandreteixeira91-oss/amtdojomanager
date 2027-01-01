@@ -7,7 +7,8 @@ export type MadeByAmtSource =
   | "dojo-ferramentas"
   | "dojo-painel"
   | "dojo-app-aluno"
-  | "dojo-pagamento";
+  | "dojo-pagamento"
+  | "dojo-parceiro";
 
 export function amtSistemasUrl(source: MadeByAmtSource): string {
   return `https://amtsistemas.com.br/?utm_source=${source}&utm_medium=selo&utm_campaign=feito-pela-amt`;

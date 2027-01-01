@@ -2778,6 +2778,106 @@ export type Database = {
         }
         Relationships: []
       }
+      dojo_amt_partner_login_codes: {
+        Row: {
+          affiliate_id: string | null
+          attempts: number
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: string
+          ip: string | null
+          phone: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affiliate_id?: string | null
+          attempts?: number
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip?: string | null
+          phone: string
+          used_at?: string | null
+        }
+        Update: {
+          affiliate_id?: string | null
+          attempts?: number
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip?: string | null
+          phone?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_amt_partner_login_codes_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_amt_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dojo_amt_partner_materials: {
+        Row: {
+          active: boolean
+          body: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          file_name: string | null
+          id: string
+          kind: string
+          mime_type: string | null
+          size_bytes: number | null
+          sort: number
+          storage_path: string | null
+          title: string
+          updated_at: string
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          file_name?: string | null
+          id?: string
+          kind: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          sort?: number
+          storage_path?: string | null
+          title: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          active?: boolean
+          body?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          file_name?: string | null
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          sort?: number
+          storage_path?: string | null
+          title?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: []
+      }
       dojo_amt_partner_payouts: {
         Row: {
           affiliate_id: string
@@ -2849,6 +2949,45 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "dojo_amt_partner_referrals_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "dojo_amt_partners"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dojo_amt_partner_sessions: {
+        Row: {
+          affiliate_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          last_seen_at: string
+          token_hash: string
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affiliate_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          last_seen_at?: string
+          token_hash: string
+          user_agent?: string | null
+        }
+        Update: {
+          affiliate_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_seen_at?: string
+          token_hash?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dojo_amt_partner_sessions_affiliate_id_fkey"
             columns: ["affiliate_id"]
             isOneToOne: false
             referencedRelation: "dojo_amt_partners"

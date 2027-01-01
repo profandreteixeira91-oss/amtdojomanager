@@ -3,6 +3,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { adminClient, assertControlCenterAdmin, corsHeaders, errorResponse, HttpError, json, withCors } from "../_shared/control-center.ts";
 import { periodOf, previousPeriod, statement, type Payment, type Payout, type Referral } from "./commission.ts";
 import { sendWelcome, type WelcomeResult } from "./welcome.ts";
+import { deleteMaterial, listMaterials, materialUploadUrl, saveMaterial } from "./materials.ts";
 
 // Parceiros AMT (fase 1, 31/12/2026) para o Control Center da AMT (amtsistemas.com.br/admin › Parceiros).
 //
@@ -21,6 +22,12 @@ import { sendWelcome, type WelcomeResult } from "./welcome.ts";
 // cadastro pela AMT; `whatsapp` diz se saiu ({ sent, error? }) ou é null quando não era hora de mandar.
 // POST { action: "pay", id, period, note? }           -> { payout }      (o valor é recalculado aqui)
 // POST { action: "unpay", id, period }                -> { ok }
+//
+// Material de divulgação (fase 2, materials.ts; aparece em amtdojomanager.com.br/parceiro › Material):
+// POST { action: "materials" }                        -> { materials }   (arquivos com file_url assinado de 1 hora)
+// POST { action: "material_upload_url", file_name, mime_type, size_bytes } -> { path, token, signedUrl }
+// POST { action: "material_save", id?, title, description?, kind, storage_path?|url?|body?, active, sort } -> { material }
+// POST { action: "material_delete", id }              -> { ok }
 //
 // Deploy: npx supabase functions deploy amt-partners --project-ref gudjmkiyprgwgxmzbgji --use-api --no-verify-jwt
 
@@ -314,6 +321,12 @@ Deno.serve(async (req: Request) => {
     else if (action === "welcome") out = await welcome(admin, requireId(body));
     else if (action === "pay") out = await pay(admin, requireId(body), requirePeriod(body), body.note, userId);
     else if (action === "unpay") out = await unpay(admin, requireId(body), requirePeriod(body));
+    else if (action === "materials") out = await listMaterials(admin);
+    else if (action === "material_upload_url") out = await materialUploadUrl(admin, body);
+    else if (action === "material_save") {
+      if (body.id) requireId(body);
+      out = await saveMaterial(admin, body);
+    } else if (action === "material_delete") out = await deleteMaterial(admin, requireId(body));
     else throw new HttpError(400, "Ação desconhecida.");
     return withCors(req, json(out));
   } catch (error) {

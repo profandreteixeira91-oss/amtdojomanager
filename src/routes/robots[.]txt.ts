@@ -17,6 +17,7 @@ Allow: /llms.txt
 # Áreas logadas, pagamento, contas e APIs
 Disallow: /dojo/app
 Disallow: /dojo/staff
+Disallow: /parceiro
 Disallow: /dojo/auth
 Disallow: /dojo/onboarding
 Disallow: /dojo/checkout

@@ -1502,6 +1502,8 @@ Indicar a própria academia não vale.`,
       "sou professor e quero indicar o sistema",
       "afiliado do dojo manager",
       "comissão por indicação",
+      "área do parceiro",
+      "extrato do parceiro",
     ],
     resposta: `O **Indique e ganhe** (barra lateral, abaixo de **Painel**) é para quem já tem academia no sistema: cada academia indicada que pagar vale **1 mês grátis**.
 
@@ -1509,6 +1511,7 @@ Para quem quer indicar o sistema e receber em dinheiro (professores, contadores,
 - o parceiro recebe **25%** do que cada academia indicada pagar nos primeiros **12 meses**, por Pix, uma vez por mês, com o extrato;
 - a academia que chega pelo link do parceiro testa **30 dias** grátis, com a implantação gratuita;
 - o pedido é feito no formulário da página; a equipe AMT confere e, na aprovação, o link e o código chegam no WhatsApp.
+- o parceiro acompanha tudo na **área do parceiro**, [amtdojomanager.com.br/parceiro](/parceiro): entra com o WhatsApp cadastrado (o código chega no WhatsApp), vê as academias indicadas, o extrato do mês, os repasses com o demonstrativo, atualiza a chave Pix e pega o material de divulgação (textos, story e post com o QR dele e os arquivos da equipe AMT).
 
 Uma academia fica ligada a um programa só: ou ao Indique e ganhe, ou a um parceiro.`,
     relacionadas: ["indique-e-ganhe"],
