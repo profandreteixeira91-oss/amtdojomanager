@@ -162,13 +162,44 @@ export async function evolutionDeleteInstance(instanceName: string): Promise<voi
   await evo("DELETE", `/instance/delete/${enc(instanceName)}`);
 }
 
-export async function evolutionSendText(instanceName: string, number: string, text: string): Promise<void> {
+function sentId(res: any): string | null {
+  const id = res?.key?.id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * Manda um texto e devolve o id da mensagem. Todo envio do sistema pelo número da academia guarda o id
+ * (sent-registry.server.ts): o chatbot usa isso para saber o que a academia digitou no celular.
+ */
+export async function evolutionSendText(instanceName: string, number: string, text: string): Promise<string | null> {
+  let res: any;
   try {
-    await evo("POST", `/message/sendText/${enc(instanceName)}`, { number, text });
+    res = await evo("POST", `/message/sendText/${enc(instanceName)}`, { number, text });
   } catch (err) {
     if (!(err instanceof EvolutionError) || err.status !== 400 || !/textMessage/i.test(err.message)) throw err;
-    await evo("POST", `/message/sendText/${enc(instanceName)}`, { number, textMessage: { text } });
+    res = await evo("POST", `/message/sendText/${enc(instanceName)}`, { number, textMessage: { text } });
   }
+  const id = sentId(res);
+  const { registerSentMessage } = await import("@/lib/whatsapp/sent-registry.server");
+  await registerSentMessage(instanceName, id);
+  return id;
+}
+
+/**
+ * Envio já montado (rota + corpo, como o `envioDaMensagem` do pacote @amtsistemas/atendimento faz para o robô:
+ * texto, imagem, localização, QR do PIX). Só para rotas /message/* da própria instância. Devolve o id e o guarda.
+ */
+export async function evolutionSend(
+  instanceName: string,
+  route: string,
+  body: Record<string, unknown>,
+): Promise<string | null> {
+  if (!route.startsWith("/message/") || !route.endsWith(`/${enc(instanceName)}`))
+    throw new EvolutionError("Envio para outra instância recusado.", 400);
+  const id = sentId(await evo("POST", route, body));
+  const { registerSentMessage } = await import("@/lib/whatsapp/sent-registry.server");
+  await registerSentMessage(instanceName, id);
+  return id;
 }
 
 /** Foto ou PDF recebido numa conversa, em base64 (comprovante de PIX). */

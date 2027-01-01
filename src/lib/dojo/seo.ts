@@ -176,6 +176,7 @@ export const DOJO_FEATURES: string[] = [
   "Vendas avulsas e loja integrada (AMT Store)",
   "Várias unidades com visão consolidada (plano Premium)",
   "Site da academia com 10 modelos, editor de arrastar e endereço próprio (contratado à parte)",
+  "Chatbot da academia no WhatsApp, sem IA: mensalidade e Pix, horários, graduação, planos e aula experimental (incluso no Premium)",
   "Assistente virtual e tutorial guiado dentro do painel",
   "Implantação assistida gratuita: a equipe AMT cadastra planos, turmas e alunos",
 ];

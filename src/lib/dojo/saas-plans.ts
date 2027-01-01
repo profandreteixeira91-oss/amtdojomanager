@@ -145,6 +145,7 @@ export const SAAS_PLANS: Record<SaasPlanCode, SaasPlan> = {
       "2 unidades incluídas · R$ 49,90/mês por unidade extra",
       "Filiais e rede de afiliados",
       "Benefícios corporativos (Gympass, TotalPass)",
+      "Chatbot da academia no WhatsApp incluso",
       "Usuários do sistema ilimitados",
     ],
   },
@@ -341,6 +342,11 @@ export const PLAN_COMPARISON: { group: string; rows: ComparisonRow[] }[] = [
       { label: "App do Aluno (PWA)", hint: "Carteirinha digital, faturas e agenda" },
       { label: "Notificações push" },
       { label: "WhatsApp da academia", hint: "Lembretes e avisos pelo número da academia", feature: "whatsapp" },
+      {
+        label: "Chatbot no WhatsApp",
+        hint: "Robô que atende com mensalidade e PIX, horários, graduação e planos, sem IA",
+        values: { inicio: "—", essencial: "R$ 49,90/mês", profissional: "R$ 49,90/mês", premium: "Incluso" },
+      },
     ],
   },
   {

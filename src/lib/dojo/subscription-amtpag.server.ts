@@ -381,6 +381,20 @@ export async function processAmtpagNotice(
     }
   }
 
+  // Assinatura do Chatbot da academia: também separada (chatbot-billing.server.ts).
+  const { isChatbotMeta } = await import("@/lib/dojo/chatbot/chatbot-billing");
+  if (isChatbotMeta(aviso.assinatura?.metadados ?? aviso.cobranca?.metadados)) {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { applyChatbotNotice } = await import("@/lib/dojo/chatbot/chatbot-billing.server");
+      const applied = await applyChatbotNotice(supabaseAdmin as Admin, aviso, meta);
+      return { status: 200, body: applied ? { ok: true } : { ok: true, ignored: true } };
+    } catch (e) {
+      console.error("[chatbot] aviso do núcleo", aviso.id, e instanceof Error ? e.message : e);
+      return { status: 500, body: { ok: false } };
+    }
+  }
+
   // Cobrança à parte: só espelha a linha (pagar ou não pagar não mexe no acesso nem no período).
   if (
     aviso.cobranca &&

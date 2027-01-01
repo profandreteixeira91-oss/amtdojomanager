@@ -165,6 +165,49 @@ const DECEMBER: WhatsNewRelease = {
 
 export const WHATS_NEW: WhatsNewRelease[] = [
   {
+    id: "2027-01-01-chatbot",
+    title: "Novidade: chatbot da academia no WhatsApp",
+    intro:
+      "Um robô que atende no WhatsApp da academia com o menu que você monta e responde com os dados do sistema. Não usa IA: responde só o que está no fluxo e nos seus dados.",
+    sections: [
+      {
+        title: "Comercial › Chatbot",
+        items: [
+          {
+            title: "Modelo pronto e editor de fluxograma",
+            text: "Clique em “Usar o modelo pronto”: o menu já vem com Mensalidade e PIX, Horários das aulas, Graduação e faixa, Planos e valores, Aula experimental e Falar com a equipe. Ajuste os textos arrastando os blocos e publique.",
+            to: "/dojo/app/chatbot",
+            fresh: true,
+          },
+          {
+            title: "Respostas com os dados de verdade",
+            text: "O aluno (ou o responsável) é reconhecido pelo celular da ficha: recebe a mensalidade em aberto com o PIX da sua chave, a grade (ou o aviso de recesso), a faixa e o que falta para a próxima graduação. Quem pede aula experimental vira aluno experimental e você recebe o aviso.",
+            to: "/dojo/app/chatbot",
+            fresh: true,
+          },
+          {
+            title: "Teste antes de ligar",
+            text: "No editor, clique em “Testar” e escolha um aluno: o simulador responde como o robô responderia para ele, sem mandar nada.",
+            to: "/dojo/app/chatbot",
+            fresh: true,
+          },
+          {
+            title: "Você assume quando quiser",
+            text: "Respondeu pelo celular da academia ou pela tela Conversas, o robô para naquela conversa (pelo tempo que você escolher) e volta quando você devolve. Ele nunca começa conversa, e as cobranças automáticas continuam como são.",
+            to: "/dojo/app/chatbot/conversas",
+            fresh: true,
+          },
+          {
+            title: "Incluso no Premium",
+            text: "No Premium o robô no WhatsApp vem incluso. No Essencial e no Profissional ele é uma assinatura à parte de R$ 49,90 por mês ou R$ 499 por ano. Montar e testar é livre em todos os planos.",
+            to: "/dojo/app/chatbot",
+            fresh: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-31-editor-site",
     title: "Novidade: editor completo do site da academia",
     intro:

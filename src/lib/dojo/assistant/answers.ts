@@ -1349,10 +1349,57 @@ Na mesma aba você tira o site do ar (o rascunho fica salvo) ou cancela a assina
 3. O bloco **Consulta ao sistema** responde com os dados da academia: mensalidade em aberto com o PIX (QR e copia e cola, da chave de Financeiro › Formas de pagamento), a grade de horários (avisa o recesso), a graduação do aluno (aulas e meses desde a última e o que falta), os planos e o pedido de aula experimental. Ele tem três saídas: respondeu, nada encontrado e sem cadastro.
 4. Clique em **Testar** e, no alto do simulador, troque “Contato sem cadastro (interessado)” por um aluno: o simulador responde com os dados de verdade dele, sem gravar nada e sem mandar mensagem. O aluno é reconhecido pelo celular da ficha (ou do responsável).
 5. Clique em **Publicar**. Se faltar algo (uma saída sem ligar, uma consulta sem escolher), o sistema mostra as pendências.
+6. Ligue o robô em **Robô no WhatsApp da academia**, na mesma tela.
 
-Por enquanto o chatbot é montado e testado aqui; ligar no WhatsApp da academia ainda não está disponível.`,
+Montar e testar é livre em todos os planos. O robô no WhatsApp vem incluso no Premium; no Essencial e no Profissional é uma assinatura à parte.`,
     tela: "/dojo/app/chatbot",
-    relacionadas: ["site-academia"],
+    relacionadas: ["chatbot-whatsapp", "chatbot-conversas"],
+  },
+  {
+    id: "chatbot-whatsapp",
+    tema: "Comercial",
+    perguntas: [
+      "Como ligo o chatbot no WhatsApp da academia?",
+      "ligar o robô no whatsapp",
+      "desligar o chatbot",
+      "quanto custa o chatbot",
+      "chatbot está incluso no meu plano",
+      "assinatura do chatbot",
+      "o robô não está respondendo",
+      "cancelar o chatbot",
+    ],
+    resposta: `Em [Chatbot](/dojo/app/chatbot), no quadro **Robô no WhatsApp da academia**:
+1. Conecte o WhatsApp da academia em [WhatsApp](/dojo/app/whatsapp), se ainda não estiver conectado.
+2. Tenha pelo menos um fluxo **ativo e publicado** (o quadro mostra quantos).
+3. Ligue a chave **Ligado**. A partir daí o robô responde quem escrever para o número da academia. Ele nunca começa conversa, e os lembretes e cobranças automáticos continuam como são.
+4. Escolha por quanto tempo o robô para quando a academia assume uma conversa (2, 6, 12 ou 24 horas, ou “Até eu devolver ao robô”).
+
+Quanto custa: no **Premium** vem incluso. No **Essencial** e no **Profissional**, é uma assinatura à parte de R$ 49,90 por mês ou R$ 499 por ano (botões “Assinar”, no Pix Automático ou no cartão); sem pagamento, o robô para 5 dias depois do vencimento e os fluxos ficam guardados. O plano **Início** não tem o WhatsApp da academia: é preciso subir de plano.
+
+O robô também para se a assinatura do sistema estiver bloqueada. Ele só entende texto: áudio e foto (que não seja comprovante de PIX) ficam para a academia responder.`,
+    tela: "/dojo/app/chatbot",
+    relacionadas: ["chatbot", "chatbot-conversas", "whatsapp"],
+  },
+  {
+    id: "chatbot-conversas",
+    tema: "Comercial",
+    perguntas: [
+      "Onde vejo as conversas do chatbot?",
+      "conversas do robô",
+      "assumir a conversa do chatbot",
+      "devolver ao robô",
+      "responder pelo painel",
+      "o aluno pediu para falar com a equipe",
+      "parar o robô numa conversa",
+    ],
+    resposta: `Em [Conversas](/dojo/app/chatbot/conversas) (botão **Conversas** na tela do Chatbot) ficam todas as conversas de quem escreveu para o WhatsApp da academia com o robô ligado.
+1. Clique numa conversa para ver as mensagens do contato, do robô e da academia. Se o número é de um aluno (ou do responsável), o nome aparece com o link para a ficha.
+2. Escreva a resposta e clique em enviar: ela sai pelo WhatsApp da academia e a conversa passa para você (o robô para).
+3. **Assumir** para o robô sem responder. **Devolver ao robô** faz a próxima mensagem do contato começar do início do fluxo.
+
+A conversa também passa para a academia quando alguém responde pelo próprio celular do número e quando o robô encaminha para a equipe (“Falar com a equipe”). Quando o robô encaminha, e quando alguém pede aula experimental, o dono recebe uma notificação no celular (categoria Matrículas & Alunos, se as notificações do painel estiverem ligadas). Quem pede aula experimental vira aluno com status experimental em [Alunos](/dojo/app/students).`,
+    tela: "/dojo/app/chatbot/conversas",
+    relacionadas: ["chatbot", "chatbot-whatsapp"],
   },
   {
     id: "loja",

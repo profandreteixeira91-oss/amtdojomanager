@@ -271,7 +271,20 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   (`phoneKey`); aluno cancelado ou trancado é tratado como interessado, menos na mensalidade em aberto. O PIX sai da chave de Formas de pagamento e só cobre a
   fatura que aceita PIX e não tem cobrança do Asaas; a graduação usa `graduation-progress.ts` (a mesma regra da tela de
   Graduações). O simulador usa os dados de verdade e não grava nada. Fonte nova entra em `FONTES_CHATBOT`, em
-  `responderConsulta` e na entrada `chatbot` do Assistente. Ligar no WhatsApp da academia ainda não existe (fase 3).
+  `responderConsulta` e na entrada `chatbot` do Assistente.
+  No WhatsApp (fase 3): o webhook da Evolution (`hooks/evolution.ts`) manda ao robô (`chatbot/whatsapp.server.ts`) o que
+  não é SAIR/VOLTAR nem comprovante de PIX, só com `dojo_chatbot_settings.enabled`; só receptivo e só texto. Conversas em
+  `dojo_chatbot_conversations`/`dojo_chatbot_messages` (caixa em Chatbot › Conversas). Todo envio do sistema pelo
+  número da academia guarda o id em `dojo_whatsapp_sent` (`evolutionSendText`/`evolutionSend`, 7 dias): mensagem "de
+  mim" fora dessa lista é a academia digitando e pausa o robô na conversa por `pause_hours` (0 = até devolver no
+  painel). Envio novo pelo número da academia passa por essas funções, senão vira "academia assumiu". A aula
+  experimental cria aluno `trial` (sem duplicar o celular) e manda push ao dono (categoria enrollments).
+  Cobrança (fase 4): incluso no Premium e no `legacy`; Essencial e Profissional assinam à parte (R$ 49,90/mês ou
+  R$ 499/ano, `dojo_chatbot_subscriptions`, metadados `tipo: "chatbot"`, `kind = 'chatbot'`), no mesmo passo a passo do
+  Site (`addon-billing.server.ts`, usado pelos dois); Início não tem. Regras só em `chatbot-billing.ts`
+  (`chatbotAccess`: sistema bloqueado para o robô; 5 dias de tolerância). Mudou preço ou regra, atualize os textos de
+  venda (`NewFeatures`, `ModulesShowcase`, `landing-faq`, `seo.ts`, `llms.txt`, comparação de planos), Novidades e as
+  entradas `chatbot`, `chatbot-whatsapp` e `chatbot-conversas` do Assistente.
 - Selo "Desenvolvido pela AMT Sistemas" (divulgação orgânica da AMT Sistemas): `MadeByAmt`
   (`src/components/common/MadeByAmt.tsx`, link e UTM em `src/lib/amt-sistemas.ts`) no rodapé do site, nas ferramentas,
   no rodapé da barra lateral do painel e no login do App do Aluno. Cada lugar tem o seu `utm_source` (`utm_medium=selo`),

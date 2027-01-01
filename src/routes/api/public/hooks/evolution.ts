@@ -7,7 +7,9 @@
 // - messages.upsert: resposta SAIR/PARAR desliga o WhatsApp do aluno (ou do
 //   responsável); VOLTAR religa. Foto ou PDF de quem tem cobrança em aberto
 //   passa pela leitura de comprovante de PIX (payment-proofs.server.ts): o
-//   que confere dá baixa e o responsável recebe a confirmação.
+//   que confere dá baixa e o responsável recebe a confirmação. O resto (e o que
+//   saiu do próprio número) vai para o Chatbot da academia, se ele estiver
+//   ligado (src/lib/dojo/chatbot/whatsapp.server.ts).
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "crypto";
 
@@ -95,13 +97,22 @@ export const Route = createFileRoute("/api/public/hooks/evolution")({
 
         if (event === "messages.upsert") {
           const msg = Array.isArray(data?.messages) ? data.messages[0] : data;
-          if (msg?.key?.fromMe) return Response.json({ ignored: true });
+          const toChatbot = async () => {
+            const { chatbotOnWebhook } = await import("@/lib/dojo/chatbot/whatsapp.server");
+            const r = await chatbotOnWebhook(db, inst, body);
+            return Response.json({ ok: true, chatbot: r.mensagens });
+          };
+          if (msg?.key?.fromMe) return toChatbot();
           const media = mediaOf(msg?.message);
-          if (media) return handleProof(db, inst, instanceName, msg, media.mimetype);
+          if (media) {
+            const proof = await handleProof(db, inst, instanceName, msg, media.mimetype);
+            if (!proof.ignored) return Response.json(proof);
+            return toChatbot();
+          }
           const word = textOf(msg?.message).trim().toUpperCase().replace(/[^A-Z]/g, "");
           const optOut = OPT_OUT.has(word);
           const optIn = OPT_IN.has(word);
-          if (!optOut && !optIn) return Response.json({ ignored: true });
+          if (!optOut && !optIn) return toChatbot();
           const from = senderPhone(msg);
           const key = phoneKey(from);
           if (!from || !key) return Response.json({ ignored: true, reason: "no-phone" });
@@ -152,11 +163,17 @@ export const Route = createFileRoute("/api/public/hooks/evolution")({
  * Comprovante de PIX recebido no WhatsApp da academia: quem mandou precisa ser
  * aluno ou responsável com cobrança em aberto. Responde só quando leu.
  */
-async function handleProof(db: any, inst: any, instanceName: string, msg: any, mimetype: string) {
+async function handleProof(
+  db: any,
+  inst: any,
+  instanceName: string,
+  msg: any,
+  mimetype: string,
+): Promise<{ ignored?: true; reason?: string; ok?: boolean; proof?: string }> {
   const from = senderPhone(msg);
   const { phoneKey } = await import("@/lib/whatsapp/dojo-whatsapp.server");
   const key = phoneKey(from);
-  if (!from || !key || !msg?.key?.id) return Response.json({ ignored: true, reason: "no-phone" });
+  if (!from || !key || !msg?.key?.id) return { ignored: true, reason: "no-phone" };
   const { data: students } = await db
     .from("dojo_students")
     .select("id, phone, guardian_phone")
@@ -164,7 +181,7 @@ async function handleProof(db: any, inst: any, instanceName: string, msg: any, m
   const ids = ((students ?? []) as any[])
     .filter((s) => phoneKey(s.phone) === key || phoneKey(s.guardian_phone) === key)
     .map((s) => s.id as string);
-  if (ids.length === 0) return Response.json({ ignored: true, reason: "unknown-sender" });
+  if (ids.length === 0) return { ignored: true, reason: "unknown-sender" };
 
   try {
     const { evolutionGetMediaBase64, evolutionSendText } = await import("@/lib/whatsapp/evolution.server");
@@ -176,13 +193,13 @@ async function handleProof(db: any, inst: any, instanceName: string, msg: any, m
       .eq("owner_id", inst.owner_id)
       .in("student_id", ids)
       .in("status", ["pending", "overdue"]);
-    if (!count) return Response.json({ ignored: true, reason: "nothing-open" });
+    if (!count) return { ignored: true, reason: "nothing-open" };
 
     const media = await evolutionGetMediaBase64(instanceName, {
       key: { id: String(msg.key.id), remoteJid: msg.key.remoteJid, fromMe: false },
       message: msg.message,
     });
-    if (!media) return Response.json({ ignored: true, reason: "no-media" });
+    if (!media) return { ignored: true, reason: "no-media" };
     const result = await processPaymentProof(db, {
       ownerId: inst.owner_id,
       source: "whatsapp",
@@ -200,9 +217,11 @@ async function handleProof(db: any, inst: any, instanceName: string, msg: any, m
       const reply = proofReplyText(result, profile?.trade_name || profile?.legal_name || null);
       if (reply) await evolutionSendText(instanceName, from, reply).catch(() => undefined);
     }
-    return Response.json({ ok: true, proof: result.status });
+    // Foto que não é comprovante: segue para o chatbot (a academia vê na caixa de conversas).
+    if (result.status === "ignored") return { ignored: true, reason: "not-a-proof" };
+    return { ok: true, proof: result.status };
   } catch (err: any) {
     console.warn("[evolution-webhook] comprovante:", err?.message ?? err);
-    return Response.json({ ok: false });
+    return { ok: false };
   }
 }

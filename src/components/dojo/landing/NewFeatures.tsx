@@ -11,12 +11,18 @@ import {
 } from "lucide-react";
 import { Section, FadeIn } from "./Section";
 
-// Recursos lançados por último (dezembro de 2026), na página inicial. Cada item é um recurso que já está em produção e
+// Recursos lançados por último (dezembro de 2026 e janeiro de 2027), na página inicial. Cada item é um recurso que já está em produção e
 // tem o seu pacote em src/lib/dojo/whats-new.ts; ao lançar algo grande, troque o item mais antigo por ele e mantenha
 // DOJO_FEATURES (seo.ts, featureList e llms.txt) e as perguntas de landing-faq.ts no mesmo tom.
 type Feature = { Icon: LucideIcon; tag: string; title: string; text: string };
 
 const FEATURES: Feature[] = [
+  {
+    Icon: BotMessageSquare,
+    tag: "Chatbot no WhatsApp",
+    title: "Um robô que atende no WhatsApp da academia",
+    text: "Responde a mensalidade com o Pix, os horários, a faixa e o que falta para a próxima graduação e marca a aula experimental, com os dados do sistema e sem IA. Você assume a conversa quando quiser. Incluso no Premium.",
+  },
   {
     Icon: Globe,
     tag: "Site da academia",
@@ -46,12 +52,6 @@ const FEATURES: Feature[] = [
     tag: "Recesso",
     title: "Férias da academia sem dor de cabeça",
     text: "Marque o recesso: os avisos de aula param, as faltas não contam e a frequência dos alunos não cai por causa das férias.",
-  },
-  {
-    Icon: BotMessageSquare,
-    tag: "Assistente virtual",
-    title: "Dúvida no sistema? Pergunte no painel",
-    text: "O Assistente virtual responde como fazer cada coisa, na hora, e o Tutorial guiado mostra o caminho tela por tela.",
   },
 ];
 

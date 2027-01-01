@@ -1,5 +1,5 @@
-// Comercial › Chatbot: os fluxos do robô de atendimento da academia (modelo pronto + editor de fluxograma). Montar e
-// testar no simulador é livre; ligar o robô no WhatsApp da academia vem depois (docs/chatbot/escopo.md, fase 3).
+// Comercial › Chatbot: o robô de atendimento da academia — ligar no WhatsApp (ChatbotWhatsappCard), a caixa de
+// conversas e os fluxos (modelo pronto + editor de fluxograma). Montar e testar no simulador é livre em todos os planos.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,6 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ChatbotWhatsappCard, CHATBOT_WHATSAPP_KEY } from "@/components/dojo/chatbot/ChatbotWhatsappCard";
 import {
   createChatbotFlow,
   deleteChatbotFlow,
@@ -67,7 +68,10 @@ function ChatbotPage() {
 
   const alternar = useMutation({
     mutationFn: (f: { id: string; ativo: boolean }) => ativar({ data: f }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["dojo", "chatbot", "fluxos"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["dojo", "chatbot", "fluxos"] });
+      void qc.invalidateQueries({ queryKey: CHATBOT_WHATSAPP_KEY });
+    },
     onError: (e: Error) => toast.error(e.message || "Não foi possível mudar o fluxo."),
   });
 
@@ -97,12 +101,13 @@ function ChatbotPage() {
             </p>
             <p className="text-sm text-muted-foreground">
               Monte e teste à vontade no simulador, com os dados de verdade dos seus alunos (nada é enviado nem
-              gravado). Ligar o robô no WhatsApp da academia ainda não está disponível: avisamos em Novidades quando
-              estiver.
+              gravado). Quando estiver pronto, publique o fluxo e ligue o robô no WhatsApp da academia.
             </p>
           </div>
         </div>
       </div>
+
+      <ChatbotWhatsappCard />
 
       <div className="rounded-2xl border bg-card p-5 sm:p-6">
         <p className="mb-3 font-medium">Criar um fluxo</p>

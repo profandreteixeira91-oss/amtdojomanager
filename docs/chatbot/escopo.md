@@ -1,6 +1,7 @@
 # Chatbot da academia (AMT Dojo Manager) — escopo
 
-Decisões do dono em 01/01/2027. Ainda não construído.
+Decisões do dono em 01/01/2027. Fases 1 a 4 construídas em 01/01/2027 (regras vigentes no AGENTS.md, item "Chatbot da
+academia").
 
 ## O que é
 
@@ -53,7 +54,8 @@ exato, sem custo.
   bloco **consulta** (fonte: mensalidade, horarios, graduacao, planos, experimental): o motor devolve a ação de
   consulta, o Dojo busca os dados e continua o fluxo com o resultado.
 - **Equipe assume**: mensagem da academia para o contato (painel ou o próprio celular) pausa o robô naquela conversa,
-  como no `support-inbox/takeover.ts`; volta quando a academia devolver ao robô.
+  como no `support-inbox/takeover.ts`; volta quando a academia devolver ao robô ou, se a academia escolher, depois de
+  2, 6, 12 ou 24 horas (padrão 12 h, como no AMT Assist), para uma conversa esquecida não ficar sem robô para sempre.
 - **Limites**: nada de campanha nem sequência; mensagens de cobrança obrigatórias e o SAIR continuam como estão
   (`MANDATORY_WHATSAPP_CATEGORIES`); no recesso o robô não manda aviso de aula.
 

@@ -5,6 +5,7 @@ import { LANDING_FAQS } from "@/lib/dojo/landing-faq";
 import { DOJO_LEGAL } from "@/lib/dojo/legal";
 import { SAAS_PLAN_ORDER, SAAS_PLANS } from "@/lib/dojo/saas-plans";
 import { SITE_ANNUAL_PRICE, SITE_MONTHLY_PRICE } from "@/lib/dojo/site/site-billing";
+import { CHATBOT_ANNUAL_PRICE, CHATBOT_MONTHLY_PRICE } from "@/lib/dojo/chatbot/chatbot-billing";
 import {
   DOJO_FEATURES,
   DOJO_PUBLIC_PAGES,
@@ -50,6 +51,9 @@ Donos de academias, dojos, CTs e escolas de luta de qualquer tamanho, de uma sal
 
 ## Site da academia (contratado à parte)
 Site pronto para a academia com 10 modelos, várias páginas e editor de arrastar. Grade de horários, planos, modalidades, professores e unidades vêm do sistema e ficam sempre atualizados. Endereço suaacademia.amtdojomanager.com.br ou domínio próprio. ${brl(SITE_MONTHLY_PRICE)}/mês ou ${brl(SITE_ANNUAL_PRICE)}/ano.
+
+## Chatbot da academia no WhatsApp (incluso no Premium)
+Robô que atende no WhatsApp da academia com o fluxo que o dono monta (modelo pronto e editor de fluxograma), sem IA. O aluno ou o responsável é reconhecido pelo celular da ficha e recebe a mensalidade em aberto com o Pix da academia, a grade de horários (ou o aviso de recesso), a faixa e o que falta para a próxima graduação; quem não é aluno vê os planos e pede a aula experimental. A academia assume a conversa quando quiser e o robô nunca começa conversa. Incluso no Premium; no Essencial e no Profissional, ${brl(CHATBOT_MONTHLY_PRICE)}/mês ou ${brl(CHATBOT_ANNUAL_PRICE)}/ano.
 
 ## Indicação e parceiros
 - Indique e ganhe (clientes): cada academia indicada que pagar uma mensalidade vale 1 mês grátis para quem indicou, sem limite; a academia indicada testa 30 dias.
