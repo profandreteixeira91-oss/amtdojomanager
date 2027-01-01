@@ -54,8 +54,13 @@
 
 ## Shorts
 
-1. **4:30 a 6:00** (a mensagem do dia seguinte) · texto na tela: "A mensagem que traz o aluno de volta"
-2. **2:30 a 4:30** reduzido a 50 s · texto: "Não deixe o visitante ir embora sem um próximo passo"
+Regras de alcance em `_modelo.md`. Até 45 s cada, abrindo na dor. Todos terminam no bordão que o André
+grava uma vez na sessão (3 s): “Segue o canal: toda quinta tem dica de gestão para academia.” · **Vídeo relacionado (Studio):** G04
+
+1. **Título:** “Ele disse ‘semana que vem eu volto’. Mande isso” · **trecho:** 4:30 a 6:00, cortado para 40 s (só a mensagem do dia seguinte e o 2º contato)
+   - 1º segundo: “Treinou, adorou e nunca mais voltou?” · texto na tela: “ELE NÃO VOLTOU DEPOIS DA AULA GRÁTIS?”
+2. **Título:** “Janeiro é o mês da aula experimental. Não desperdice” · **trecho:** 2:30 a 4:30, reduzido a 45 s (a conversa de 3 minutos e a proposta)
+   - 1º segundo: “Janeiro é o mês em que mais chega visitante na academia.” · texto na tela: “JANEIRO: O MÊS DO VISITANTE”
 
 ## Descrição, capítulos e hashtags
 

@@ -56,9 +56,15 @@
 
 ## Shorts
 
-1. **3:00 a 4:30** (a mensagem dos primeiros dias) · texto na tela: "A mensagem de cobrança que não ofende"
-2. **0:30 a 1:30** · texto: "Cobrar não é favor, é combinado"
-3. **1:30 a 3:00** reduzido · texto: "O lembrete antes do vencimento"
+Regras de alcance em `_modelo.md`. Até 45 s cada, abrindo na dor. Todos terminam no bordão que o André
+grava uma vez na sessão (3 s): “Segue o canal: toda quinta tem dica de gestão para academia.” · **Vídeo relacionado (Studio):** G05
+
+1. **Título:** “Sem graça de cobrar o aluno que é seu amigo?” · **trecho:** 0:30 a 1:30, cortado para 30 s
+   - 1º segundo: “O aluno é seu amigo, treina com você há anos… e está devendo.” · texto na tela: “SEM GRAÇA DE COBRAR?”
+2. **Título:** “A mensalidade venceu dia 10. Mande assim” · **trecho:** 3:00 a 4:30, cortado para 40 s (a mensagem neutra e o que nunca fazer)
+   - 1º segundo: “A mensalidade venceu e você não sabe o que escrever?” · texto na tela: “A COBRANÇA QUE NÃO OFENDE”
+3. **Título:** “Atraso quase sempre é esquecimento” · **trecho:** 1:30 a 3:00, cortado para 35 s
+   - 1º segundo: “A maior parte do atraso não é falta de dinheiro.” · texto na tela: “É ESQUECIMENTO”
 
 ## Descrição, capítulos e hashtags
 

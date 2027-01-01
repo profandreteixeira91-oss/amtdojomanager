@@ -48,9 +48,15 @@
 
 ## Shorts
 
-1. **2:45 a 4:00** · texto na tela: "Ranking de presença na turma kids"
-2. **4:00 a 5:00** · texto: "O aluno vem pela luta e fica pelas pessoas"
-3. **0:30 a 1:30** · texto: "Combine os dias na matrícula"
+Regras de alcance em `_modelo.md`. Até 45 s cada, abrindo na dor. Todos terminam no bordão que o André
+grava uma vez na sessão (3 s): “Segue o canal: toda quinta tem dica de gestão para academia.” · **Vídeo relacionado (Studio):** G07
+
+1. **Título:** “Elogie quem não falta, não só quem ganha” · **trecho:** 2:45 a 4:00, cortado para 40 s
+   - 1º segundo: “Você só elogia quem ganha campeonato?” · texto na tela: “E QUEM NUNCA FALTA?”
+2. **Título:** “O aluno vem pela luta e fica pelas pessoas” · **trecho:** 4:00 a 5:00, cortado para 35 s
+   - 1º segundo: “Por que o aluno que faz amigo no tatame não sai?”
+3. **Título:** “Aluno que treina ‘quando dá’ acaba parando” · **trecho:** 0:30 a 1:30, cortado para 30 s
+   - 1º segundo: “Aluno sem dia fixo de treino um dia para de vir.” · texto na tela: “COMBINE OS DIAS NA MATRÍCULA”
 
 ## Descrição, capítulos e hashtags
 

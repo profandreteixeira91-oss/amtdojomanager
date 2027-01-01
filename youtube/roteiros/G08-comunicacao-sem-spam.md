@@ -53,9 +53,15 @@
 
 ## Shorts
 
-1. **2:45 a 4:15** (o antes × depois) · texto na tela: "O aviso que todo mundo lê"
-2. **0:30 a 1:30** · texto: "O grupo de WhatsApp que ninguém lê"
-3. **5:15 a 6:00** · texto: "Aviso informa. Conversa fideliza."
+Regras de alcance em `_modelo.md`. Até 45 s cada, abrindo na dor. Todos terminam no bordão que o André
+grava uma vez na sessão (3 s): “Segue o canal: toda quinta tem dica de gestão para academia.” · **Vídeo relacionado (Studio):** G08
+
+1. **Título:** “O aviso do Carnaval que todo mundo lê” · **trecho:** 2:45 a 4:15, cortado para 45 s (o antes × depois)
+   - 1º segundo: “Pessoal, atenção, recado importante…” e ninguém leu. · texto na tela: “NINGUÉM LEU O SEU AVISO?”
+2. **Título:** “O grupo de WhatsApp da academia que ninguém lê” · **trecho:** 0:30 a 1:30 (ou 1:30 a 2:45), cortado para 40 s
+   - 1º segundo: “300 mensagens no grupo, e o seu aviso no meio.” · texto na tela: “O GRUPO QUE NINGUÉM LÊ”
+3. **Título:** “Aviso informa. Conversa fideliza.” · **trecho:** 5:15 a 6:00 (45 s)
+   - 1º segundo: “O que mais segura aluno não é o grupo da academia.”
 
 ## Descrição, capítulos e hashtags
 

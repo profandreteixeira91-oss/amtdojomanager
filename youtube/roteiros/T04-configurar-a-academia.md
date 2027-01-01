@@ -13,6 +13,8 @@
 
 ## Gancho (0:00 a 0:25)
 
+**1º segundo (faixa na tela):** “Preguiça de cadastrar aluno por aluno num sistema novo?” Só depois o vídeo diz o que vai mostrar.
+
 > Começar a usar um sistema novo dá preguiça: cadastrar plano, turma, aluno por aluno…
 > Hoje eu mostro dois caminhos: você mesmo configura em uns 10 minutos, ou você manda os dados e a equipe da AMT
 > cadastra tudo de graça.
@@ -58,10 +60,27 @@
 > Faz o teste: 14 dias grátis, sem cartão, e se preferir a implantação é por nossa conta. Link na descrição.
 > Na quinta: como transformar a aula experimental em matrícula, justo no mês que mais chega gente nova.
 
+**Faixa final:** “Segue o canal: tutorial toda terça, dica de gestão toda quinta.”
+
 ## Shorts
 
-1. **1:05 a 2:20** · texto na tela: "A AMT cadastra sua academia de graça"
-2. Trecho da planilha (Primeiros passos › Alunos › "Baixar modelo CSV") · texto: "Já tem os alunos numa planilha?"
+Regras de alcance em `_modelo.md`. Até 45 s cada, com a dor na 1ª faixa. Última faixa: “Segue o canal: toda semana tem dica de gestão para academia.”
+· **Vídeo relacionado (Studio):** T04
+
+1. **Título:** “Sem tempo de cadastrar a academia no sistema?” · **trecho:** 1:05 a 2:20, cortado para 40 s (a implantação assistida)
+   - 1º segundo: faixa “Sem tempo de cadastrar tudo no sistema?”
+2. **Título:** “Seus alunos estão todos numa planilha?” · **trecho:** Primeiros passos › Alunos › “Baixar modelo CSV”, 25 s
+   - 1º segundo: faixa “Seus alunos estão todos numa planilha?”
+
+3. **Short na câmera (André, 30 s)** · **título:** “Começo de ano sem cadastrar aluno por aluno” · gravar na sessão do G04
+   Os Shorts com o rosto dele são os que mais alcançam; este leva o público para o tutorial.
+
+   > Começo de ano, você quer organizar a academia, mas só de pensar em cadastrar aluno por aluno já desanima.
+   > Então não cadastra: manda a planilha, as turmas e os planos, e a equipe da AMT monta tudo para você, de graça.
+   > E, se você pedir, o seu teste só começa a contar quando a academia estiver pronta.
+   > Segue o canal: toda semana tem dica de gestão para academia.
+
+   Sem tela do sistema: só a câmera, com o texto da dor nos 2 primeiros segundos.
 
 ## Descrição, capítulos e hashtags
 

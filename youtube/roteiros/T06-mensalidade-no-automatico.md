@@ -10,6 +10,8 @@
 
 ## Gancho (0:00 a 0:20)
 
+**1º segundo (faixa na tela):** “Ainda cobra mensalidade um por um no WhatsApp?” Só depois o vídeo diz o que vai mostrar.
+
 > Na quinta eu falei de como cobrar sem constrangimento. Hoje eu mostro como deixar a cobrança quase toda no
 > automático: o aluno paga pelo Pix, boleto ou cartão, a baixa é sozinha, e os lembretes saem sem você mandar nada.
 
@@ -53,10 +55,27 @@
 > Plano configurado, pagamento online e lembrete automático: a cobrança passa a ser a exceção, não a rotina.
 > 14 dias grátis, sem cartão, link na descrição. Na quinta: por que o aluno some, e como perceber antes.
 
+**Faixa final:** “Segue o canal: tutorial toda terça, dica de gestão toda quinta.”
+
 ## Shorts
 
-1. **5:05 a 6:05** · texto na tela: "Quem está devendo? Uma aba"
-2. **4:05 a 5:05** · texto: "Lembrete de mensalidade no celular do aluno"
+Regras de alcance em `_modelo.md`. Até 45 s cada, com a dor na 1ª faixa. Última faixa: “Segue o canal: toda semana tem dica de gestão para academia.”
+· **Vídeo relacionado (Studio):** T06
+
+1. **Título:** “Você sabe agora quem está devendo na academia?” · **trecho:** 5:05 a 6:05, cortado para 35 s (a lista de Vencidas)
+   - 1º segundo: faixa “Você sabe agora quem está devendo?”
+2. **Título:** “O aluno esqueceu de pagar de novo?” · **trecho:** 4:05 a 5:05, cortado para 35 s (o lembrete no celular do aluno)
+   - 1º segundo: faixa “O aluno esqueceu de pagar de novo?”
+
+3. **Short na câmera (André, 30 s)** · **título:** “Pare de cobrar mensalidade um por um” · gravar na sessão do G06
+   Os Shorts com o rosto dele são os que mais alcançam; este leva o público para o tutorial.
+
+   > Fim do mês e você passando de conversa em conversa no WhatsApp para cobrar mensalidade?
+   > No Dojo Manager o lembrete sai sozinho antes do vencimento, o aluno paga pelo Pix, cartão ou boleto, e a baixa é automática.
+   > Você só olha quem ficou em aberto.
+   > Segue o canal: toda semana tem dica de gestão para academia.
+
+   Sem tela do sistema: só a câmera, com o texto da dor nos 2 primeiros segundos.
 
 ## Descrição, capítulos e hashtags
 

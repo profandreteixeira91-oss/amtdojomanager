@@ -60,8 +60,13 @@
 
 ## Shorts
 
-1. **3:30 a 5:30** (a mensagem das duas semanas) · texto na tela: "O aluno sumiu há 2 semanas. Mande isso."
-2. **2:00 a 3:30** · texto: "O sinal que vem antes da desistência"
+Regras de alcance em `_modelo.md`. Até 45 s cada, abrindo na dor. Todos terminam no bordão que o André
+grava uma vez na sessão (3 s): “Segue o canal: toda quinta tem dica de gestão para academia.” · **Vídeo relacionado (Studio):** G06
+
+1. **Título:** “O aluno sumiu há 2 semanas? Mande isso” · **trecho:** 3:30 a 5:30, cortado para 40 s (só a mensagem das duas semanas)
+   - 1º segundo: “Faz duas semanas que ele não aparece no tatame?” · texto na tela: “ELE SUMIU HÁ 2 SEMANAS”
+2. **Título:** “Nenhum aluno avisa que vai parar” · **trecho:** 2:00 a 3:30, cortado para 40 s
+   - 1º segundo: “Quase nenhum aluno chega e diz: professor, vou parar.” · texto na tela: “OS SINAIS QUE VÊM ANTES”
 
 ## Descrição, capítulos e hashtags
 

@@ -6,6 +6,9 @@ constância, não com volume.
 
 Grave com **2 semanas de folga**: na semana 1 já devem estar prontos os vídeos das semanas 1 e 2.
 
+Shorts: títulos, cortes e regras de alcance nos roteiros (`roteiros/_modelo.md`, métricas de 31/12/2026): até
+45 s, a dor no 1º segundo e um Short com o André na câmera por semana.
+
 Legenda: 📝 roteiro completo em `roteiros/` · 💡 só a ideia (roteiro a escrever) · 🎬 gravado · ✅ publicado
 
 ## Semana 0 (07 a 13/12): preparar o canal
@@ -42,35 +45,35 @@ Legenda: 📝 roteiro completo em `roteiros/` · 💡 só a ideia (roteiro a esc
 |---|---|---|---|---|
 | 4 | seg 04/01 | S | Short de G03: a meta de alunos ativos | |
 | 4 | ter 05/01 | T04 | Configurando a academia do zero (ou peça a implantação grátis) | 📝 |
-| 4 | qua 06/01 | S | Short de T04: "a AMT cadastra tudo para você de graça" | |
+| 4 | qua 06/01 | S | Short de T04: "Sem tempo de cadastrar a academia no sistema?" (+ Short na câmera: "Começo de ano sem cadastrar aluno por aluno") | |
 | 4 | qui 07/01 | G04 | Aula experimental que vira matrícula: o que fazer antes, durante e depois | 📝 |
-| 4 | sáb 09/01 | S | Short de G04: a mensagem do dia seguinte à aula experimental | |
-| 5 | seg 11/01 | S | Short de G04: "não deixe o visitante ir embora sem um próximo passo" | |
+| 4 | sáb 09/01 | S | Short de G04: "Ele disse ‘semana que vem eu volto’. Mande isso" | |
+| 5 | seg 11/01 | S | Short de G04: "Janeiro é o mês da aula experimental. Não desperdice" | |
 | 5 | ter 12/01 | T05 | Matrícula online: o aluno se matricula pelo celular (página de matrícula e visitante) | 📝 |
-| 5 | qua 13/01 | S | Short de T05: o link de matrícula na bio do Instagram | |
+| 5 | qua 13/01 | S | Short de T05: "O aluno te achou no Instagram. E agora?" (+ Short na câmera: "Janeiro: a matrícula que o aluno faz no celular") | |
 | 5 | qui 14/01 | G05 | Como cobrar aluno atrasado sem constranger ninguém | 📝 |
-| 5 | sáb 16/01 | S | Short de G05: cobrar não é favor, é combinado | |
-| 6 | seg 18/01 | S | Short de G05: o lembrete antes do vencimento | |
+| 5 | sáb 16/01 | S | Short de G05: "Sem graça de cobrar o aluno que é seu amigo?" | |
+| 6 | seg 18/01 | S | Short de G05: "A mensalidade venceu dia 10. Mande assim" | |
 | 6 | ter 19/01 | T06 | Mensalidade no automático: Pix, boleto, cartão, lembretes e bloqueio por atraso | 📝 |
-| 6 | qua 20/01 | S | Short de T06: a lista de "Vencidas" e o botão de compartilhar | |
+| 6 | qua 20/01 | S | Short de T06: "Você sabe agora quem está devendo na academia?" (+ Short na câmera: "Pare de cobrar mensalidade um por um") | |
 | 6 | qui 21/01 | G06 | Por que o aluno some? Como perceber a desistência antes dela acontecer | 📝 |
-| 6 | sáb 23/01 | S | Short de G06: o aluno que faltou 2 semanas | |
-| 7 | seg 25/01 | S | Short de G06: a ligação que salva a matrícula | |
+| 6 | sáb 23/01 | S | Short de G06: "O aluno sumiu há 2 semanas? Mande isso" | |
+| 7 | seg 25/01 | S | Short de G06: "Nenhum aluno avisa que vai parar" | |
 | 7 | ter 26/01 | T07 | Check-in por QR Code, tablet na recepção e GPS: como funciona | 📝 |
-| 7 | qua 27/01 | S | Short de T07: o tablet de check-in (kiosk) | |
+| 7 | qua 27/01 | S | Short de T07: "E o aluno que não tem celular?" (+ Short na câmera: "Você só percebe que o aluno sumiu quando ele já saiu") | |
 | 7 | qui 28/01 | G07 | Frequência é retenção: como fazer o aluno vir mais vezes | 📝 |
-| 7 | sáb 30/01 | S | Short de G07: ranking de presença na turma kids | |
+| 7 | sáb 30/01 | S | Short de G07: "Elogie quem não falta, não só quem ganha" | |
 
 ## Fevereiro: comunicação, contratos e equipe
 
 | Semana | Dia | Cód. | Vídeo | Status |
 |---|---|---|---|---|
-| 8 | seg 01/02 | S | Short de G07: "elogie a constância, não só o talento" | |
+| 8 | seg 01/02 | S | Short de G07: "O aluno vem pela luta e fica pelas pessoas" | |
 | 8 | ter 02/02 | T08 | Avisos, notificações e WhatsApp da academia (exemplo: aviso do Carnaval) | 📝 |
-| 8 | qua 03/02 | S | Short de T08: agendar o aviso do feriado | |
+| 8 | qua 03/02 | S | Short de T08: "O aviso do Carnaval que sai sozinho" (+ Short na câmera: "O aviso que não some no grupo") | |
 | 8 | qui 04/02 | G08 | Comunicação com os alunos sem virar spam: grupo, aviso e conversa individual | 📝 |
-| 8 | sáb 06/02 | S | Short de G08: o grupo de WhatsApp que ninguém lê | |
-| 9 | seg 08/02 | S | Short de G08: aviso curto, com data e com o que o aluno precisa fazer | |
+| 8 | sáb 06/02 | S | Short de G08: "O grupo de WhatsApp da academia que ninguém lê" | |
+| 9 | seg 08/02 | S | Short de G08: "O aviso do Carnaval que todo mundo lê" | |
 | 9 | ter 09/02 | T09 | App do aluno: o que ele vê e como divulgar com o QR do app (Carnaval: audiência menor, vídeo de apoio) | 💡 |
 | 9 | qua 10/02 | S | Short de T09: o aluno não baixa nada da loja | |
 | 9 | qui 11/02 | G09 | Contrato e termo de responsabilidade: o que toda academia deveria ter assinado | 💡 |

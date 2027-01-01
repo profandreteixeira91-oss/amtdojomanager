@@ -12,6 +12,8 @@
 
 ## Gancho (0:00 a 0:20)
 
+**1º segundo (faixa na tela):** “Avisou o Carnaval no grupo e metade da turma não viu?” Só depois o vídeo diz o que vai mostrar.
+
 > Semana que vem é Carnaval. Você vai avisar no grupo, e metade da turma vai aparecer na terça porque não viu.
 > Hoje: o aviso que chega no celular de cada aluno, agendado para sair no dia certo, e os lembretes que saem sozinhos.
 
@@ -47,10 +49,26 @@
 > Aviso agendado, notificação no celular e WhatsApp no automático, sem depender do grupo. 14 dias grátis, sem cartão,
 > link na descrição. Na quinta: comunicação com os alunos sem virar spam.
 
+**Faixa final:** “Segue o canal: tutorial toda terça, dica de gestão toda quinta.”
+
 ## Shorts
 
-1. **1:50 a 2:50** · texto na tela: "Agende o aviso do feriado"
-2. **3:30 a 4:30** · texto: "Lembrete de aula no celular do aluno"
+Regras de alcance em `_modelo.md`. Até 45 s cada, com a dor na 1ª faixa. Última faixa: “Segue o canal: toda semana tem dica de gestão para academia.”
+· **Vídeo relacionado (Studio):** T08
+
+1. **Título:** “O aviso do Carnaval que sai sozinho” · **trecho:** 1:50 a 2:50, cortado para 35 s (o aviso agendado)
+   - 1º segundo: faixa “Carnaval chegando: já avisou os alunos?”
+2. **Título:** “O aluno esqueceu que tinha aula hoje?” · **trecho:** 3:30 a 4:30, cortado para 35 s (o lembrete de aula)
+   - 1º segundo: faixa “O aluno esqueceu que tinha aula hoje?”
+
+3. **Short na câmera (André, 30 s)** · **título:** “O aviso que não some no grupo” · gravar na sessão do G08
+   Os Shorts com o rosto dele são os que mais alcançam; este leva o público para o tutorial.
+
+   > Aviso no grupo some no meio de 300 mensagens.
+   > No Dojo Manager você escreve uma vez, agenda para o dia certo, e ele chega como notificação no celular de cada aluno, e no WhatsApp também.
+   > Segue o canal: toda semana tem dica de gestão para academia.
+
+   Sem tela do sistema: só a câmera, com o texto da dor nos 2 primeiros segundos.
 
 ## Descrição, capítulos e hashtags
 

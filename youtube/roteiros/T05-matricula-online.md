@@ -9,6 +9,8 @@
 
 ## Gancho (0:00 a 0:20)
 
+**1º segundo (faixa na tela):** “O aluno quer fechar a matrícula e você entrega uma ficha de papel?” Só depois o vídeo diz o que vai mostrar.
+
 > Na quinta eu falei da aula experimental. O aluno gostou e quer fechar: em vez de ficha de papel e cobrança no
 > WhatsApp, você manda um link. Ele preenche tudo no celular, escolhe o plano e já recebe a primeira cobrança.
 
@@ -45,10 +47,27 @@
 > descrição.
 > Na quinta: como cobrar aluno atrasado sem constranger ninguém.
 
+**Faixa final:** “Segue o canal: tutorial toda terça, dica de gestão toda quinta.”
+
 ## Shorts
 
-1. **1:10 a 2:10** · texto na tela: "Link de matrícula na bio do Instagram"
-2. **2:10 a 3:40** reduzido a 40 s · texto: "A matrícula que o aluno faz sozinho"
+Regras de alcance em `_modelo.md`. Até 45 s cada, com a dor na 1ª faixa. Última faixa: “Segue o canal: toda semana tem dica de gestão para academia.”
+· **Vídeo relacionado (Studio):** T05
+
+1. **Título:** “O aluno te achou no Instagram. E agora?” · **trecho:** 1:10 a 2:10, cortado para 35 s (o link de matrícula na bio)
+   - 1º segundo: faixa “O aluno te achou no Instagram. E agora?”
+2. **Título:** “Ficha de papel na matrícula ainda?” · **trecho:** 2:10 a 3:40, reduzido a 40 s (a matrícula que o aluno faz sozinho)
+   - 1º segundo: faixa “Ficha de papel na matrícula ainda?”
+
+3. **Short na câmera (André, 30 s)** · **título:** “Janeiro: a matrícula que o aluno faz no celular” · gravar na sessão do G05
+   Os Shorts com o rosto dele são os que mais alcançam; este leva o público para o tutorial.
+
+   > Janeiro chega gente nova querendo treinar, e a matrícula ainda é ficha de papel, foto de documento no WhatsApp e cobrança depois.
+   > No Dojo Manager você manda um link: o aluno preenche no celular, escolhe o plano e já recebe a primeira cobrança.
+   > Você só recebe o aviso de que tem aluno novo.
+   > Segue o canal: toda semana tem dica de gestão para academia.
+
+   Sem tela do sistema: só a câmera, com o texto da dor nos 2 primeiros segundos.
 
 ## Descrição, capítulos e hashtags
 

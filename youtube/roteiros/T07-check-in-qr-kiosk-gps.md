@@ -9,6 +9,8 @@
 
 ## Gancho (0:00 a 0:20)
 
+**1º segundo (faixa na tela):** “Ainda marca presença em lista de papel?” Só depois o vídeo diz o que vai mostrar.
+
 > Na quinta eu disse que a frequência é o primeiro sinal de que o aluno vai desistir. Só que ninguém controla
 > frequência com lista de papel. Hoje: o check-in do Dojo Manager, do QR na parede ao tablet na recepção.
 
@@ -47,10 +49,26 @@
 > Presença registrada sem papel e frequência de cada aluno na mão. 14 dias grátis, sem cartão, link na descrição.
 > Na quinta: frequência é retenção, como fazer o aluno vir mais vezes.
 
+**Faixa final:** “Segue o canal: tutorial toda terça, dica de gestão toda quinta.”
+
 ## Shorts
 
-1. **1:20 a 2:20** · texto na tela: "QR na parede, presença registrada"
-2. **2:20 a 3:20** · texto: "Check-in para quem não tem celular"
+Regras de alcance em `_modelo.md`. Até 45 s cada, com a dor na 1ª faixa. Última faixa: “Segue o canal: toda semana tem dica de gestão para academia.”
+· **Vídeo relacionado (Studio):** T07
+
+1. **Título:** “Lista de presença de papel ainda?” · **trecho:** 1:20 a 2:20, cortado para 35 s (o QR na parede)
+   - 1º segundo: faixa “Lista de presença de papel ainda?”
+2. **Título:** “E o aluno que não tem celular?” · **trecho:** 2:20 a 3:20, cortado para 35 s (o tablet na recepção)
+   - 1º segundo: faixa “E o aluno que não tem celular?”
+
+3. **Short na câmera (André, 30 s)** · **título:** “Você só percebe que o aluno sumiu quando ele já saiu” · gravar na sessão do G07
+   Os Shorts com o rosto dele são os que mais alcançam; este leva o público para o tutorial.
+
+   > Você só percebe que o aluno está sumindo quando ele já saiu. Sabe por quê? Lista de presença em papel ninguém soma.
+   > Com o QR na parede, o aluno faz o check-in pelo celular, e você vê a frequência de cada um e quem está faltando.
+   > Segue o canal: toda semana tem dica de gestão para academia.
+
+   Sem tela do sistema: só a câmera, com o texto da dor nos 2 primeiros segundos.
 
 ## Descrição, capítulos e hashtags
 
