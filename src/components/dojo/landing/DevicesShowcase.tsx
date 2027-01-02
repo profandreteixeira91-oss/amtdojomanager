@@ -232,7 +232,7 @@ export function DevicesShowcase() {
             <span className="inline-flex items-center gap-1.5">
               <Smartphone className="h-3.5 w-3.5" /> Celular
             </span>
-            <span>Telas reais, com uma academia de demonstração</span>
+            <span>Telas reais, com uma academia de exemplo</span>
           </p>
         </div>
       </div>

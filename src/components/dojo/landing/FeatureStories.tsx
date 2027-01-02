@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, Check, Eye } from "lucide-react";
+import { ArrowRight, Check, MessageCircle } from "lucide-react";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 import { SHOT, type ShotKey } from "./shots";
 
 // Blocos alternados de benefício na página inicial: um resultado por bloco, três provas e a tela REAL do sistema
@@ -209,19 +210,21 @@ export function FeatureStories() {
       <div className="mx-auto mt-24 flex max-w-5xl flex-col items-center gap-4 rounded-3xl bg-[#111111] px-6 py-8 text-center text-white md:mt-32 md:flex-row md:justify-between md:px-10 md:text-left">
         <div>
           <p className="text-lg font-bold md:text-xl">
-            Melhor que ver a foto: navegue no sistema de verdade.
+            Ficou com alguma dúvida? Fale com quem fez o sistema.
           </p>
           <p className="mt-1 text-sm text-white/65">
-            Uma academia de exemplo com alunos, mensalidades, check-ins e graduações. Sem cadastro e
-            sem salvar nada.
+            A equipe AMT responde no WhatsApp e mostra como o sistema funciona na rotina da sua
+            academia.
           </p>
         </div>
         <a
-          href="/dojo/demonstracao"
+          href={dojoWhatsappUrl()}
+          target="_blank"
+          rel="noreferrer"
           className="group inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-[#C1121F] px-6 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg shadow-[#C1121F]/30 transition-colors hover:bg-[#a30f1a]"
         >
-          <Eye className="h-4 w-4" aria-hidden="true" />
-          Abrir a demonstração
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          Tirar dúvidas no WhatsApp
           <ArrowRight
             className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
             aria-hidden="true"

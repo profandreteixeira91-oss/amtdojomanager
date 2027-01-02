@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ChevronDown, Eye } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, MessageCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ContentHeader } from "@/components/dojo/landing/ContentHeader";
@@ -8,6 +8,7 @@ import { FadeIn, Section } from "@/components/dojo/landing/Section";
 import { ShotFrame } from "@/components/dojo/landing/ShotFrame";
 import { SHOT } from "@/components/dojo/landing/shots";
 import { dojoCanonical } from "@/lib/dojo-hosts";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 import { findGuide, guidePath, type Guide } from "@/lib/dojo/guides";
 import { MODALITY_PAGES, findModalityPage, type ModalityPage } from "@/lib/dojo/modality-pages";
 import { SAAS_PLANS, formatBRL } from "@/lib/dojo/saas-plans";
@@ -129,9 +130,9 @@ export function ModalityLanding({ slug }: { slug: string }) {
                   variant="outline"
                   className="min-h-14 w-full rounded-full border-2 border-[#111111] bg-white px-7 text-base font-extrabold uppercase text-[#111111] hover:bg-[#111111] hover:text-white sm:w-auto"
                 >
-                  <a href="/dojo/demonstracao">
-                    <Eye className="mr-1 h-5 w-5" aria-hidden="true" />
-                    Ver o painel por dentro
+                  <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+                    <MessageCircle className="mr-1 h-5 w-5" aria-hidden="true" />
+                    Tirar dúvidas
                   </a>
                 </Button>
               </div>

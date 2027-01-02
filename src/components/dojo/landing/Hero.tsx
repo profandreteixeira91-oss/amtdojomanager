@@ -5,12 +5,13 @@ import {
   Award,
   BellRing,
   CheckCircle2,
-  Eye,
+  MessageCircle,
   MousePointerClick,
   QrCode,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 import { HERO_ROTATION, SHOT } from "./shots";
 
 export function Hero() {
@@ -50,27 +51,21 @@ export function Hero() {
                 />
               </a>
             </Button>
-            {/* Demonstração aberta: o sistema por dentro, sem cadastro (academia de exemplo, nada é salvo). */}
+            {/* Dúvidas com a equipe no WhatsApp (o site não tem mais demonstração aberta, 02/01/2027). */}
             <Button
               asChild
               size="lg"
               variant="outline"
               className="group min-h-14 w-full rounded-full border-2 border-[#111111] bg-white px-4 text-[0.9rem] font-extrabold uppercase text-[#111111] hover:bg-[#111111] hover:text-white sm:w-auto sm:px-7 sm:text-base sm:tracking-wide"
             >
-              <a href="/dojo/demonstracao">
-                <Eye className="mr-1 h-5 w-5" aria-hidden="true" />
-                Ver o sistema por dentro
+              <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+                <MessageCircle className="mr-1 h-5 w-5" aria-hidden="true" />
+                Tirar dúvidas no WhatsApp
               </a>
             </Button>
           </div>
           <p className="mt-4 text-center text-sm font-medium text-[#111111]/60 sm:text-left">
-            14 dias grátis • Sem cartão •{" "}
-            <a
-              href="/dojo/demonstracao"
-              className="font-semibold text-[#C1121F] underline-offset-4 hover:underline"
-            >
-              Demonstração na hora, sem cadastro
-            </a>
+            14 dias grátis • Sem cartão • Implantação gratuita
           </p>
           <a
             href="#quem-criou"
@@ -112,7 +107,7 @@ const CHIPS = [
   },
 ];
 
-/** Telas reais do sistema trocando sozinhas (HERO_ROTATION), com o selo da demonstração aberta. */
+/** Telas reais do sistema trocando sozinhas (HERO_ROTATION); clicar leva ao teste grátis. */
 function HeroShowcase() {
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -145,11 +140,11 @@ function HeroShowcase() {
             amtdojomanager.com.br/dojo/app
           </span>
         </div>
-        {/* A imagem é a porta da demonstração: clicar abre o painel de verdade, com uma academia de exemplo. */}
+        {/* Clicar na imagem leva ao teste grátis (o site não tem mais demonstração aberta, 02/01/2027). */}
         <a
-          href="/dojo/demonstracao"
+          href="/dojo/planos"
           className="group relative block aspect-[16/10] overflow-hidden bg-neutral-100"
-          aria-label="Abrir a demonstração do painel, sem cadastro"
+          aria-label="Começar o teste grátis de 14 dias"
         >
           <img
             src={SHOT.dashboard}
@@ -180,12 +175,12 @@ function HeroShowcase() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
-            Demonstração aberta
+            Telas reais do sistema
           </span>
           <span className="absolute inset-x-0 bottom-4 flex justify-center">
             <span className="inline-flex items-center gap-2 rounded-full bg-[#C1121F] px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-xl shadow-[#C1121F]/40 transition-transform group-hover:scale-105">
               <MousePointerClick className="h-4 w-4" aria-hidden="true" />
-              Clique e explore o painel
+              Teste grátis por 14 dias
             </span>
           </span>
         </a>

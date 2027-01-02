@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { Eye, Menu, X } from "lucide-react";
+import { Menu, MessageCircle, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DojoLogo } from "@/components/dojo/DojoLogo";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 
 // wide: só aparece na barra a partir de lg (no md não cabe); no menu do celular aparece sempre.
 const links: Array<{ href: string; label: string; wide?: boolean }> = [
@@ -44,9 +45,9 @@ export function LandingNav() {
             size="sm"
             className="rounded-full border-[#111111]/25 px-4 font-semibold text-[#111111] hover:bg-[#111111] hover:text-white"
           >
-            <a href="/dojo/demonstracao">
-              <Eye className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Ver demonstração
+            <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+              <MessageCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Tirar dúvidas
             </a>
           </Button>
           <Button
@@ -93,12 +94,14 @@ export function LandingNav() {
               </a>
             ))}
             <a
-              href="/dojo/demonstracao"
+              href={dojoWhatsappUrl()}
+              target="_blank"
+              rel="noreferrer"
               onClick={() => setOpen(false)}
               className="mt-2 flex items-center justify-center gap-2 rounded-full border-2 border-[#111111] px-3 py-2.5 text-sm font-bold text-[#111111]"
             >
-              <Eye className="h-4 w-4" aria-hidden="true" />
-              Ver o sistema por dentro (sem cadastro)
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              Tirar dúvidas no WhatsApp
             </a>
             <div className="mt-2 flex gap-2">
               <Button asChild variant="outline" size="sm" className="flex-1">

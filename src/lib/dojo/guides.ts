@@ -49,7 +49,6 @@ const CALCULADORA = {
   text: "Descubra quanto cada aluno precisa pagar para a academia fechar no azul. Funciona sem cadastro, e nada do que você digita sai do seu navegador.",
 };
 
-const DEMO = { label: "Ver o painel por dentro", href: "/dojo/demonstracao" };
 const SISTEMA = {
   label: "Sistema para academia de artes marciais",
   href: "/dojo/sistema-para-academia-de-artes-marciais",
@@ -187,7 +186,7 @@ export const GUIDES: Guide[] = [
         "O critério de cada faixa fica configurado no sistema: tempo, aulas, avaliação ou mérito. A tela de graduações mostra o progresso de cada aluno e tem o filtro “Critério cumprido”, que lista só quem já atingiu as metas.",
         "Você marca os alunos, registra a faixa nova de todos de uma vez e emite os certificados em lote, com verificação online. A faixa nova aparece no App do Aluno.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -306,7 +305,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager você acompanha a receita do mês e quem está pagando no painel. O aviso do reajuste pode ser agendado no Quadro de Avisos para sair no dia certo, com notificação no celular de cada aluno.",
         "Os planos trimestral, semestral e anual ficam cadastrados com o valor de cada ciclo, e as mensalidades são geradas sozinhas no dia de vencimento de cada aluno.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -415,7 +414,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager esses números aparecem sozinhos: o painel inicial mostra recebimentos, inadimplência, check-ins por dia e os alunos que mais treinaram no mês. O Radar da Academia, no topo do painel, avisa atrasos e alunos sumidos.",
         "O financeiro tem fluxo de caixa e relatórios por período, e o check-in mostra a frequência de cada aluno.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -515,7 +514,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager a aula experimental fica registrada, e o Radar da Academia, no topo do painel, mostra as experimentais para você fazer o contato no tempo certo.",
         "Se o visitante fechar, você manda o link da matrícula online: ele preenche os dados e a ficha de saúde no celular, escolhe o plano, e você recebe a matrícula para aprovar.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -612,7 +611,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager as mensalidades são geradas sozinhas todo mês, no dia de vencimento de cada aluno. O lembrete de vencimento e o de atraso saem no WhatsApp da academia, e o aluno paga por Pix, cartão ou boleto.",
         "Em Contas a receber você vê quem deve e desde quando, e o comprovante de Pix enviado pelo aluno é conferido pelo sistema antes da baixa.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -718,7 +717,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager o Radar da Academia, no topo do painel, mostra os alunos sumidos, e a lista de Ausências do check-in aponta quem está faltando muito, com a mesma regra. Os dias de recesso da academia não contam como falta.",
         "Se o aluno precisar parar um tempo, dá para trancar a matrícula sem bagunçar a cobrança nem a frequência.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -806,7 +805,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager o check-in conta as aulas de cada aluno e o ranking da turma aparece no App do Aluno. O critério de graduação por aulas mostra quanto falta para a próxima faixa.",
         "O lembrete de aula chega no celular do aluno antes do horário, e no recesso da academia ele não sai.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {
@@ -902,7 +901,7 @@ export const GUIDES: Guide[] = [
         "No AMT Dojo Manager os avisos oficiais ficam no Quadro de Avisos do App do Aluno: chegam como notificação e podem ser agendados e enviados só para uma turma ou graduação. Lembretes de aula e de mensalidade saem sozinhos, pelo app ou pelo WhatsApp da academia, e quem responde SAIR deixa de receber os avisos gerais.",
         "Assim o grupo fica livre para o que ele faz de melhor: a comunidade.",
       ],
-      links: [SISTEMA, DEMO],
+      links: [SISTEMA],
     },
     faqs: [
       {

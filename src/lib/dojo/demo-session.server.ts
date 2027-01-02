@@ -36,6 +36,31 @@ async function demoPassword(): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Chave de entrada da demonstração. Desde 02/01/2027 (decisão do dono) a demonstração não é mais aberta ao público:
+ * o site oferece só o teste grátis e o contato com a equipe. A conta continua para o gerador de vídeos do YouTube
+ * (youtube/gerador/lib/demo.mjs), que calcula esta mesma chave com a chave de serviço do .env.local e a manda no
+ * cabeçalho `x-demo-key`. Sem segredo novo na hospedagem.
+ */
+export async function demoEntryKey(): Promise<string | null> {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) return null;
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`dojo-demo-entrada:${secret}`),
+  );
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** A chave recebida confere (comparação sem atalho por tamanho de prefixo). */
+export async function isDemoEntryKey(received: string | null): Promise<boolean> {
+  const expected = await demoEntryKey();
+  if (!expected || !received || received.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ received.charCodeAt(i);
+  return diff === 0;
+}
+
 export async function openDemoSession(): Promise<{ access_token: string; refresh_token: string }> {
   const account = await demoAccount();
   const password = await demoPassword();

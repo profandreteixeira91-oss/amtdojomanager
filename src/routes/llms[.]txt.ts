@@ -46,7 +46,7 @@ Donos de academias, dojos, CTs e escolas de luta de qualquer tamanho, de uma sal
 - Feito para artes marciais por um professor faixa-preta com mais de 30 anos de tatame.
 - Teste grátis de 14 dias, sem cartão, e implantação assistida gratuita (a equipe AMT cadastra planos, turmas e alunos).
 - App do Aluno incluído no plano, sem custo para os alunos.
-- Demonstração aberta: ${dojoCanonical("/dojo/demonstracao")} mostra o painel por dentro, sem cadastro, numa academia de exemplo.
+- Dúvidas antes de testar: a equipe AMT responde no WhatsApp, pelo botão "Tirar dúvidas" do site.
 - Sem fidelidade nem multa.
 
 ## Site da academia (contratado à parte)

@@ -9,7 +9,6 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clapperboard,
-  Eye,
   GraduationCap,
   Handshake,
   Infinity as InfinityIcon,
@@ -139,9 +138,9 @@ const EASY_SELL: Array<{ Icon: IconT; title: string; text: string }> = [
     text: "A equipe AMT cadastra planos, turmas e alunos. O dono não precisa começar do zero.",
   },
   {
-    Icon: Eye,
-    title: "Demonstração aberta",
-    text: "Dá para mostrar o painel por dentro na hora, sem cadastro, numa academia de exemplo.",
+    Icon: MessageCircle,
+    title: "A equipe AMT tira as dúvidas",
+    text: "A academia indicada fala direto com a equipe no WhatsApp e testa 30 dias grátis, com implantação gratuita.",
   },
   {
     Icon: ShieldCheck,
@@ -644,10 +643,10 @@ function EasyToSell() {
       </div>
       <div className="mt-10 text-center">
         <a
-          href="/dojo/demonstracao"
+          href="/dojo"
           className="inline-flex items-center gap-2 text-sm font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline"
         >
-          <Eye className="h-4 w-4" aria-hidden="true" /> Ver o painel por dentro, sem cadastro
+          Conhecer o AMT Dojo Manager <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </a>
       </div>
     </section>
@@ -819,8 +818,8 @@ function ApplicationForm() {
             ))}
           </ol>
           <Button asChild variant="outline" className="mt-8 rounded-full">
-            <a href="/dojo/demonstracao">
-              <Eye className="mr-2 h-4 w-4" aria-hidden="true" /> Conhecer o painel por dentro
+            <a href="/dojo">
+              Conhecer o AMT Dojo Manager <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
             </a>
           </Button>
         </div>

@@ -1,5 +1,6 @@
-import { Eye } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 
 export function FinalCTA() {
   return (
@@ -9,8 +10,8 @@ export function FinalCTA() {
           Leve a gestão do seu dojo para outro nível.
         </h2>
         <p className="mx-auto mt-5 max-w-2xl text-base text-white/65 md:text-lg">
-          Veja o painel por dentro agora, com uma academia de exemplo e sem cadastro. Gostou?
-          Escolha seu plano e teste 14 dias grátis.
+          Escolha seu plano e teste 14 dias grátis, com a implantação feita pela nossa equipe. Ficou
+          alguma dúvida? Fale com a gente no WhatsApp.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button
@@ -26,9 +27,9 @@ export function FinalCTA() {
             variant="outline"
             className="min-h-14 w-full rounded-full border-2 border-white/70 bg-transparent px-7 text-base font-extrabold uppercase text-white hover:bg-white hover:text-[#111111] sm:w-auto"
           >
-            <a href="/dojo/demonstracao">
-              <Eye className="mr-1 h-5 w-5" aria-hidden="true" />
-              Ver o sistema por dentro
+            <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+              <MessageCircle className="mr-1 h-5 w-5" aria-hidden="true" />
+              Tirar dúvidas no WhatsApp
             </a>
           </Button>
         </div>

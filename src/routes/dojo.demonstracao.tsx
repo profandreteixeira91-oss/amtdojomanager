@@ -8,9 +8,20 @@ import { Button } from "@/components/ui/button";
 import { isDemoUser } from "@/lib/dojo/demo";
 
 /**
- * Demonstração aberta do painel do dono: abre, sem cadastro, a conta de demonstração (academia fictícia, só para
- * olhar; nada é salvo) e leva ao painel. Quem já está logado na própria conta escolhe se quer sair dela antes.
+ * Entrada da conta de demonstração do painel do dono (academia fictícia, só para olhar; nada é salvo). Desde
+ * 02/01/2027 não é mais aberta ao público (decisão do dono: o site oferece só o teste grátis e o contato com a
+ * equipe): só entra quem tem a chave em `localStorage` (o gerador de vídeos do YouTube, youtube/gerador/lib/demo.mjs).
+ * Sem a chave, a página manda para /dojo/planos. Quem já está logado na própria conta escolhe se quer sair dela antes.
  */
+const DEMO_KEY_STORAGE = "amt-dojo-demo-chave";
+
+function storedDemoKey(): string | null {
+  try {
+    return localStorage.getItem(DEMO_KEY_STORAGE);
+  } catch {
+    return null;
+  }
+}
 export const Route = createFileRoute("/dojo/demonstracao")({
   head: () => ({
     meta: [
@@ -42,7 +53,14 @@ function enterDemo(): Promise<string | null> {
 }
 
 async function openSession(): Promise<string | null> {
-  const res = await fetch("/api/public/dojo/demonstracao", { method: "POST" });
+  const res = await fetch("/api/public/dojo/demonstracao", {
+    method: "POST",
+    headers: { "x-demo-key": storedDemoKey() ?? "" },
+  });
+  if (res.status === 404) {
+    window.location.replace("/dojo/planos");
+    return null;
+  }
   const body = (await res.json().catch(() => ({}))) as {
     access_token?: string;
     refresh_token?: string;
@@ -66,6 +84,10 @@ function DemoEntryPage() {
 
   useEffect(() => {
     let cancelled = false;
+    if (!storedDemoKey()) {
+      window.location.replace("/dojo/planos");
+      return;
+    }
     (async () => {
       const { data } = await supabase.auth.getSession();
       const user = data.session?.user;

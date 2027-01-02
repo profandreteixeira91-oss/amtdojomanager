@@ -177,8 +177,13 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   aniversários) ficam só na função pura `src/lib/dojo/radar.ts`; `radar.functions.ts` só busca as linhas (dono logado e
   unidade escolhida). Alerta novo entra em `buildRadar`, ganha ícone e atalho no card e atualiza a entrada `radar` do
   Assistente virtual.
-- Demonstração aberta (`/dojo/demonstracao`, botões "Ver o painel por dentro" no site e em `/dojo/planos`): o visitante
-  entra, sem cadastro, na conta de demonstração (Auth com `user_metadata.demo = true`, id em `app_settings.dojo_demo` e
+- Demonstração (`/dojo/demonstracao`): **desde 02/01/2027 não é mais aberta ao público** (decisão do dono: a
+  demonstração impedia o cliente de entrar em contato para tirar dúvidas). O site oferece só o teste grátis de 14 dias e
+  o botão "Tirar dúvidas" no WhatsApp do suporte (`src/lib/dojo/contact.ts`, texto que a support-inbox reconhece como
+  origem "Site"); não recoloque links para a demonstração. A entrada exige a chave `x-demo-key` (`demoEntryKey` em
+  `demo-session.server.ts`, derivada da chave de serviço); só o gerador de vídeos do YouTube tem
+  (`youtube/gerador/lib/chave-demo.mjs`, pelo `localStorage`); sem ela a página vai para `/dojo/planos`. A conta
+  continua igual para os vídeos: entra na conta de demonstração (Auth com `user_metadata.demo = true`, id em `app_settings.dojo_demo` e
   em `dojo_demo_owner_id()`), que vê uma academia fictícia recriada todo dia às 03:30 por `dojo_demo_reseed()` (cron
   `dojo-demo-reseed`; o gerador fica fora do Git e a função vive na migration). Nada é salvo: o trigger
   `zz_dojo_demo_guard` em toda tabela do `public` recusa gravação com o token da demonstração (tabela nova precisa do

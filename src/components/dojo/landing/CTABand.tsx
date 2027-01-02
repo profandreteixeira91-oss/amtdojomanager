@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Eye } from "lucide-react";
+import { ArrowRight, MessageCircle } from "lucide-react";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 
 type Props = {
   title?: string;
@@ -49,14 +50,14 @@ export function CTABand({
               : "border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white"
           }`}
         >
-          <a href="/dojo/demonstracao">
-            <Eye className="mr-1 h-4 w-4" />
-            VER O SISTEMA POR DENTRO
+          <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+            <MessageCircle className="mr-1 h-4 w-4" />
+            TIRAR DÚVIDAS NO WHATSAPP
           </a>
         </Button>
       </div>
       <p className={`text-xs ${dark ? "text-white/60" : "text-[#111111]/60"}`}>
-        14 dias grátis • Sem cartão • Demonstração sem cadastro
+        14 dias grátis • Sem cartão • Implantação gratuita
       </p>
     </motion.div>
   );

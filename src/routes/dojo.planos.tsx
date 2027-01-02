@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Minus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DojoLogo } from "@/components/dojo/DojoLogo";
 import { Footer } from "@/components/dojo/landing/Footer";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 import { dojoPageHead, dojoSoftwareApplication } from "@/lib/dojo/seo";
 import {
   PLAN_COMPARISON,
@@ -268,10 +269,12 @@ function PlansPage() {
               Sem cartão e sem taxa de setup. AMT Pay com 2% por transação em todos os planos.
             </p>
             <a
-              href="/dojo/demonstracao"
+              href={dojoWhatsappUrl("Olá! Vim pelo site do AMT Dojo Manager e quero tirar uma dúvida antes de começar o teste.")}
+              target="_blank"
+              rel="noreferrer"
               className="text-sm font-semibold text-[#111111]/70 underline-offset-4 hover:text-[#C1121F] hover:underline"
             >
-              Quer ver antes? Abra o painel de uma academia de exemplo, sem cadastro
+              Ficou alguma dúvida antes de começar? Fale com a equipe no WhatsApp
             </a>
           </div>
         </section>

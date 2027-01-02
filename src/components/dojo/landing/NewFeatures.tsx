@@ -88,10 +88,10 @@ export function NewFeatures() {
           Implantação assistida grátis: a nossa equipe cadastra planos, turmas e alunos para você.
         </p>
         <a
-          href="/dojo/demonstracao"
+          href="/dojo/planos"
           className="inline-flex items-center gap-1.5 text-sm font-bold text-[#C1121F] underline-offset-4 hover:underline"
         >
-          Ver tudo isso por dentro <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          Testar tudo isso por 14 dias <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </a>
       </FadeIn>
     </Section>

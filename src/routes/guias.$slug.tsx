@@ -1,5 +1,13 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { ArrowRight, Calculator, Check, ChevronDown, Clock, Eye, Lightbulb } from "lucide-react";
+import {
+  ArrowRight,
+  Calculator,
+  Check,
+  ChevronDown,
+  Clock,
+  Lightbulb,
+  MessageCircle,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ContentHeader } from "@/components/dojo/landing/ContentHeader";
@@ -7,6 +15,7 @@ import { FinalCTA } from "@/components/dojo/landing/FinalCTA";
 import { Footer } from "@/components/dojo/landing/Footer";
 import { YouTubeVideo } from "@/components/dojo/landing/YouTubeVideo";
 import { dojoCanonical } from "@/lib/dojo-hosts";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 import {
   GUIDES_PATH,
   findGuide,
@@ -310,26 +319,24 @@ function GuidePage() {
                   variant="outline"
                   className="min-h-12 rounded-full border-white/30 bg-transparent px-6 font-bold text-white hover:bg-white hover:text-[#111111]"
                 >
-                  <a href="/dojo/demonstracao">
-                    <Eye className="mr-1 h-4 w-4" aria-hidden="true" /> Ver o painel por dentro
+                  <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+                    <MessageCircle className="mr-1 h-4 w-4" aria-hidden="true" /> Tirar dúvidas
                   </a>
                 </Button>
               </div>
               <p className="mt-5 text-sm text-white/55">
                 Veja também:{" "}
-                {guide.system.links
-                  .filter((l) => l.href !== "/dojo/demonstracao")
-                  .map((l, index) => (
-                    <span key={l.href}>
-                      {index > 0 && " · "}
-                      <a
-                        href={l.href}
-                        className="font-semibold text-white/80 underline-offset-4 hover:underline"
-                      >
-                        {l.label}
-                      </a>
-                    </span>
-                  ))}
+                {guide.system.links.map((l, index) => (
+                  <span key={l.href}>
+                    {index > 0 && " · "}
+                    <a
+                      href={l.href}
+                      className="font-semibold text-white/80 underline-offset-4 hover:underline"
+                    >
+                      {l.label}
+                    </a>
+                  </span>
+                ))}
               </p>
             </aside>
 

@@ -7,10 +7,10 @@ import {
   Check,
   ChevronDown,
   ClipboardList,
-  Eye,
   FileSignature,
   Gauge,
   Medal,
+  MessageCircle,
   PauseCircle,
   Smartphone,
   Trophy,
@@ -20,6 +20,7 @@ import {
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { dojoWhatsappUrl } from "@/lib/dojo/contact";
 import { DojoLogo } from "@/components/dojo/DojoLogo";
 import { Comparison } from "@/components/dojo/landing/Comparison";
 import { FinalCTA } from "@/components/dojo/landing/FinalCTA";
@@ -254,8 +255,8 @@ const MODALITIES: Array<{ name: string; text: string; href?: string }> = [
 
 const STEPS = [
   {
-    title: "Veja por dentro",
-    text: "Abra a demonstração: um painel completo com uma academia de exemplo, sem cadastro.",
+    title: "Tire suas dúvidas",
+    text: "Fale com a equipe AMT no WhatsApp: mostramos como o sistema funciona na sua academia.",
   },
   {
     title: "Teste 14 dias grátis",
@@ -345,9 +346,9 @@ function MartialArtsSystemPage() {
                   variant="outline"
                   className="min-h-14 w-full rounded-full border-2 border-[#111111] bg-white px-7 text-base font-extrabold uppercase text-[#111111] hover:bg-[#111111] hover:text-white sm:w-auto"
                 >
-                  <a href="/dojo/demonstracao">
-                    <Eye className="mr-1 h-5 w-5" aria-hidden="true" />
-                    Ver o painel por dentro
+                  <a href={dojoWhatsappUrl()} target="_blank" rel="noreferrer">
+                    <MessageCircle className="mr-1 h-5 w-5" aria-hidden="true" />
+                    Tirar dúvidas
                   </a>
                 </Button>
               </div>
