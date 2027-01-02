@@ -58,7 +58,10 @@ Separado do repositório `amtfightwear` em 2026-11-01, **sem dependências da Lo
   marcação pelo próprio colaborador exigiria REP homologado (Portaria 671/2021) e não deve ser criada sem isso.
 - Funil de vendas (relatório no Control Center › Sistemas › Dojo Manager): `DojoVisitTracker` conta as páginas públicas
   (`isFunnelPath` em `src/lib/dojo/funnel.ts`: sitemap + `/dojo/auth`) em `/api/public/dojo/visita` →
-  `dojo_funnel_visits`, sem IP, cookie nem quem tem sessão aberta; a primeira origem (UTM/site) fica no navegador
+  `dojo_funnel_visits`, sem IP, cookie nem quem tem sessão aberta. Só conta visita de pessoa: a página espera o 1º gesto
+  (toque, clique, tecla ou roda do mouse; mousemove não, o Chrome dispara um sozinho) e manda `gesture: true`, que o
+  servidor exige; leitor de link (Meta, YouTube) abre a página com navegador comum e não gesticula (em 01/01/2027
+  virou 105 de 116 visitas). A primeira origem (UTM/site) fica no navegador
   (`funnel-origin.ts`) e vai no cadastro do dono para `dojo_signup_attribution`. Todo caminho novo que cria dono
   precisa mandar `origin`. Os agregados saem de `platform_dojo_funnel` pela Edge Function `platform-overview`.
 - Ritmo das mensagens automáticas do WhatsApp do suporte (`support-inbox/pacing.ts`): no máximo UMA mensagem das

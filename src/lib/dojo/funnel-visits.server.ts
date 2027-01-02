@@ -1,6 +1,7 @@
 // Grava as visitas das páginas públicas do Dojo Manager (dojo_funnel_visits), recebidas em /api/public/dojo/visita.
-// Descarta robôs, domínios de fora e páginas que não são do funil. Não guarda IP nem user-agent: só o tipo de
-// aparelho. O domínio de teste é gravado (para conferir a coleta), mas o relatório conta só os de produção.
+// Descarta robôs (pelo user-agent e pela falta do gesto de pessoa), domínios de fora e páginas que não são do
+// funil. Não guarda IP nem user-agent: só o tipo de aparelho. O domínio de teste é gravado (para conferir a
+// coleta), mas o relatório conta só os de produção.
 
 import { DOJO_HOSTS, requestHostnames } from "@/lib/dojo-hosts";
 import { cleanPath, isFunnelPath, referrerHostOf } from "@/lib/dojo/funnel";
@@ -29,6 +30,8 @@ export async function recordFunnelVisit(
 
   const ua = request.headers.get("user-agent") ?? "";
   if (!ua || BOT_UA.test(ua)) return "robo";
+  // O DojoVisitTracker só manda depois de um gesto de pessoa; sem a marca é leitor de link (ou script antigo).
+  if (payload.gesture !== true) return "sem-gesto";
 
   const sessionId = str(payload.session_id, 64);
   if (!SESSION_RE.test(sessionId)) return "sessao-invalida";
